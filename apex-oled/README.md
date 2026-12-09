@@ -15,7 +15,7 @@ Pillow talking to `/dev/hidrawN`.
 
 ## The protocol
 
-This is the part worth reading if you're here to port it somewhere else.
+This is the part worth reading for a port somewhere else.
 
 The keyboard exposes five HID interfaces. **Interface 1** (vendor usage page
 `0xFFC0`) declares a *feature* report — that's the screen. Its size and
@@ -75,7 +75,7 @@ font fallback, so on its own those draw as empty boxes. Text goes through a
 `FontChain` instead: each character gets the first face that has it — DejaVu,
 then `[fonts] fallback` (default Noto Sans CJK JP, Noto Emoji), then
 fontconfig's ranking of every installed font, preferring the per-script Noto
-Sans faces. Install fonts for the scripts you need (`media-fonts/noto`,
+Sans faces. Install fonts for the scripts needed (`media-fonts/noto`,
 `media-fonts/noto-cjk`, `media-fonts/noto-emoji`).
 
 Lines in scripts without spaces (Japanese, Chinese, Thai) wrap between
@@ -85,14 +85,14 @@ a line. Korean wraps at its spaces.
 For Arabic letters to join and Indic vowel signs to sit in the right place,
 Pillow also needs **libraqm** (`USE=raqm` on Gentoo). Without it right-to-left
 text is still put in reading order, but unshaped. `apex-oled info` shows which
-you have.
+are present.
 
 ```bash
-git clone https://github.com/milescoviello/apex-oled ~/apex-oled
-~/apex-oled/install.sh
+git clone https://github.com/milescoviello/steelmc ~/steelmc
+~/steelmc/apex-oled/install.sh
 ```
 
-That symlinks the tools into `~/.local/bin`, installs a udev rule so you don't
+That symlinks the tools into `~/.local/bin`, installs a udev rule so it doesn't
 need root, and drops a config file and an autostart entry.
 
 ## CLI
@@ -102,7 +102,7 @@ apex-oled text "line one" "line two"
 apex-oled image cover.png            # auto-resized and dithered
 apex-oled marquee "long scrolling text"
 apex-oled watch "sensors | grep Tctl" --interval 2
-journalctl -f | apex-oled pipe       # rolling tail on your keyboard
+journalctl -f | apex-oled pipe       # rolling tail on the keyboard
 apex-oled clear
 apex-oled info                       # device, protocol, daemon status
 ```
@@ -116,7 +116,7 @@ apex = SourceFileLoader('apex', '/path/to/apex-oled').load_module()
 with apex.Display() as d:
     d.text('hello', 'world')
     d.show(some_pil_image)        # any PIL image, resized + dithered
-    d.send(raw_640_byte_fb)       # or drive it yourself
+    d.send(raw_640_byte_fb)       # or drive it directly
 ```
 
 ## Daemon

@@ -12,15 +12,15 @@ python3 -m unittest
 
 ```
 ./install.sh          # symlink on PATH, plus a udev rule if access is missing
-apex-analog info      # the keyboard, your access, and every key's settings
-apex-analog health    # rest drift, noise and range on every switch; keep your hands off for 2 seconds
+apex-analog info      # the keyboard, device access, and every key's settings
+apex-analog health    # rest drift, noise and range on every switch; hands off the keys for 2 seconds
 ```
 
 The tool refuses to run on firmware other than 4.16.8, with no override, because on other firmware the same bytes could mean something else.
 
 ## Don't send commands the tool doesn't already send
 
-The keyboard's command set includes reset, reboot to bootloader, flash saves and calibration writes, and some commands sit one bit away from safe reads. Sending every command byte once put one keyboard into its emergency bootloader, and it took SteelSeries GG on Windows to get it back. If you add a command, read its firmware handler first and add it to the Safety table in the README.
+The keyboard's command set includes reset, reboot to bootloader, flash saves and calibration writes, and some commands sit one bit away from safe reads. Sending every command byte once put one keyboard into its emergency bootloader, and it took SteelSeries GG on Windows to get it back. Before adding a command, read its firmware handler and add it to the Safety table in the README.
 
 ## House rules
 

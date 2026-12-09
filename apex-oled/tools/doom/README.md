@@ -40,7 +40,7 @@ Tunable at runtime, no rebuild:
 The Apex keyboard's evdev node is grabbed with `EVIOCGRAB`, so WASD does not
 type into whatever window has focus. A game should own input; this is the one
 place that trade is worth it. The grab is per-fd, so it dies with the process
-even on a crash, and your laptop's built-in keyboard is a separate device that
+even on a crash, and a laptop's built-in keyboard is a separate device that
 stays usable as an escape hatch.
 
 `linux/input-event-codes.h` and `doomkeys.h` both define `KEY_*` with different
