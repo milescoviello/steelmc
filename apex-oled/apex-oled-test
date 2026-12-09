@@ -13,12 +13,17 @@ import sys
 import tempfile
 import threading
 from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 
 from PIL import Image, ImageDraw
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
-apex = SourceFileLoader('apex_oled', os.path.join(_HERE, 'apex-oled')).load_module()
-oledd = SourceFileLoader('apex_oledd', os.path.join(_HERE, 'apex-oledd')).load_module()
+_loader = SourceFileLoader('apex_oledd', os.path.join(_HERE, 'apex-oledd'))
+_spec = spec_from_loader(_loader.name, _loader)
+oledd = module_from_spec(_spec)
+sys.modules[_spec.name] = oledd
+_loader.exec_module(oledd)
+apex = oledd.apex
 
 W, H = apex.WIDTH, apex.HEIGHT
 FAILS, RUN = [], []
