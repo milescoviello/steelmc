@@ -1,12 +1,12 @@
 # apex-analog
 
-Linux control for the SteelSeries Apex Pro Gen 3. See how far every key is pressed, in millimetres, and wire it to a game, the mouse, keystrokes, or your own program. Set per-key lighting, actuation and rapid tap, with no vendor software.
+Linux control for the SteelSeries Apex Pro Gen 3. See how far every key is pressed, in millimetres, and wire it to a game, the mouse, keystrokes, or another program. Set per-key lighting, actuation and rapid tap, with no vendor software.
 
-[![tests](https://github.com/milescoviello/apex-analog/actions/workflows/tests.yml/badge.svg)](https://github.com/milescoviello/apex-analog/actions/workflows/tests.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![tests](https://github.com/milescoviello/steelmc/actions/workflows/tests.yml/badge.svg)](https://github.com/milescoviello/steelmc/actions/workflows/tests.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ```
-git clone https://github.com/milescoviello/apex-analog
-cd apex-analog
+git clone https://github.com/milescoviello/steelmc
+cd steelmc/apex-analog
 ./install.sh
 apex-analog
 ```
@@ -17,11 +17,11 @@ Press a key slowly and watch its bar. Ctrl-C quits. There is nothing to configur
 
 The original Apex Pro (`1038:1610`) and Apex Pro TKL (`1038:1614`) run firmware 4.16.8 too. Compared command by command, their firmware runs the same code as the Apex Pro Gen 3's for everything this tool sends, with the same keys on the same sensors. So everything works on them: key depth and all that's built on it, and changing actuation, rapid tap, bindings and lighting.
 
-Changing settings on them is **experimental**: nobody has tried it on a real one yet, and the first change each time says so. A change that isn't saved goes away when you unplug the keyboard. If you have one, please report what worked.
+Changing settings on them is **experimental**: nobody has tried it on a real one yet, and the first change each time says so. A change that isn't saved goes away when the keyboard is unplugged. Reports from owners of one are welcome.
 
 ## Requirements
 
-Linux, Python 3.8 or newer, and nothing else to install: the only dependency is the standard library. It needs an Apex Pro Gen 3 (`1038:1640`) on firmware 4.16.8, and refuses to run on any other firmware. `./install.sh` sets up access with a udev rule, so you don't need root to use it.
+Linux, Python 3.8 or newer, and nothing else to install: the only dependency is the standard library. It needs an Apex Pro Gen 3 (`1038:1640`) on firmware 4.16.8, and refuses to run on any other firmware. `./install.sh` sets up access with a udev rule, so it doesn't need root.
 
 ## Use the keys as a controller
 
@@ -48,14 +48,14 @@ Each rule is `KEY=OUTPUT`.
 | Controller sticks | `lx-` `lx+` `ly-` `ly+` `rx-` `rx+` `ry-` `ry+` |
 | Controller triggers | `lt` `rt` |
 | Controller buttons | `a` `b` `x` `y` `lb` `rb` `back` `start` `guide` `ls` `rs` `dpad-up` `dpad-down` `dpad-left` `dpad-right` |
-| Mouse movement and scroll, faster the deeper you press | `mouse-x-` `mouse-x+` `mouse-y-` `mouse-y+` `wheel-` `wheel+` `hwheel-` `hwheel+` |
+| Mouse movement and scroll, faster the deeper the press | `mouse-x-` `mouse-x+` `mouse-y-` `mouse-y+` `wheel-` `wheel+` `hwheel-` `hwheel+` |
 | Mouse buttons | `mouse-left` `mouse-right` `mouse-middle` |
 | Keystrokes | `key:F13`, `key:LSHIFT`, `key:UP` |
 | A second controller | put `p2:` in front: `I=p2:rt`, `J=p2:lx-`, `K=p2:a` |
 | Pedals on their own device, with no default bindings | `clutch` `handbrake` `pedal3` `pedal4` `pedal5` `pedal6` |
-| A keystroke that repeats faster the deeper you press | `tap:RIGHT` |
-| Desktop controls, faster the deeper you press | `volume+` `volume-` `brightness+` `brightness-` |
-| Any command, repeating the same way | `run:your-command` |
+| A keystroke that repeats faster the deeper the press | `tap:RIGHT` |
+| Desktop controls, faster the deeper the press | `volume+` `volume-` `brightness+` `brightness-` |
+| Any command, repeating the same way | `run:COMMAND` |
 
 Buttons and keystrokes switch on at 1 mm. Add `@mm` to choose the depth, which lets one key do two things:
 
@@ -67,7 +67,7 @@ More examples:
 
 ```
 apex-analog map mouse                            # IJKL move the cursor, U and O scroll, H and ; click
-apex-analog map drive Q=a E=b                    # a preset plus your own rules
+apex-analog map drive Q=a E=b                    # a preset plus custom rules
 apex-analog map drive --curve 1.5                # finer control near the top of the press
 apex-analog map drive --deadzone 0.5 --full 3.0  # where the axis starts and where it reaches full
 apex-analog map J=key:F13@0.5 --rapid 0.2        # re-trigger after moving 0.2 mm either way, anywhere in the travel
@@ -75,22 +75,22 @@ apex-analog map drive --no-swallow               # let the mapped keys keep typi
 apex-analog map drive2                           # two players on one keyboard: WASD and IJKL. stick2 is the walking version
 apex-analog map manual                           # drive, plus LSHIFT as an analog clutch and SPACE as an analog handbrake
 apex-analog map "]=volume+" "[=volume-"          # hold harder to change volume faster
-apex-analog map "X=tap:LEFT" "C=tap:RIGHT"       # scrub through a video, faster the deeper you press
+apex-analog map "X=tap:LEFT" "C=tap:RIGHT"       # scrub through a video, faster the deeper the press
 ```
 
 ### Shortcuts on the SteelSeries key
 
-Hold the SteelSeries key and press another key to fire something. The keyboard stops that key typing by itself while the SteelSeries key is held, so nothing has to grab your keyboard, and shortcuts run alongside everything else.
+Hold the SteelSeries key and press another key to fire something. The keyboard stops that key typing by itself while the SteelSeries key is held, so nothing has to grab the keyboard, and shortcuts run alongside everything else.
 
 ```
-apex-analog shortcut add J volume+               # also key:F13, macro:NAME, run:your-command
+apex-analog shortcut add J volume+               # also key:F13, macro:NAME, run:COMMAND
 apex-analog shortcut list
 apex-analog shortcut remove J
 ```
 
-The keys the keyboard uses for its own settings light up red while you hold it. Those are refused here: Q, I, O, T and the left Meta key.
+The keys the keyboard uses for its own settings light up red while it is held. Those are refused here: Q, I, O, T and the left Meta key.
 
-`manual` puts the clutch and handbrake on a separate pedals device, so they can't collide with any controller bindings. Bind those two axes once in your game's controls menu.
+`manual` puts the clutch and handbrake on a separate pedals device, so they can't collide with any controller bindings. Bind those two axes once in the game's controls menu.
 
 Save a setup as a file with one rule or option per line, then use it with `apex-analog map @myprofile.txt`.
 
@@ -102,9 +102,9 @@ Run `apex-analog map --help` for everything.
 apex-analog midi
 ```
 
-This opens a MIDI port called `Apex Analog`. Connect it from your DAW or synth, or with `aconnect`. No sound comes out until something is listening.
+This opens a MIDI port called `Apex Analog`. Connect it from a DAW or synth, or with `aconnect`. No sound comes out until something is listening.
 
-The Z row and Q row are laid out like piano keys, with the black keys on the row above each. How fast you press sets how loud the note starts, and how deep you hold it sends pressure for that one note. SPACE sustains, LSHIFT is the mod wheel, and TAB and CAPS bend pitch up and down.
+The Z row and Q row are laid out like piano keys, with the black keys on the row above each. How fast a key is pressed sets how loud the note starts, and how deep it is held sends pressure for that one note. SPACE sustains, LSHIFT is the mod wheel, and TAB and CAPS bend pitch up and down.
 
 ```
 apex-analog midi --layout grid       # every key a note, rows a fourth apart, like a guitar: about 4 octaves
@@ -120,7 +120,7 @@ apex-analog midi --soft 5 --hard 200 # tune how press speed maps to loudness
 apex-analog type
 ```
 
-Type lightly for lowercase, and press past 3.2 mm for a capital or the other symbol on that key, with no Shift. A key's keystroke goes out once its depth is settled, and keys always go out in the order you pressed them. Holding Ctrl, Alt or Win keeps shortcuts instant.
+Type lightly for lowercase, and press past 3.2 mm for a capital or the other symbol on that key, with no Shift. A key's keystroke goes out once its depth is settled, and keys always go out in the order they were pressed. Holding Ctrl, Alt or Win keeps shortcuts instant.
 
 Choose something else for a deep press, per key, with `--combo`:
 
@@ -134,10 +134,10 @@ apex-analog type --combo J=LCTRL+J --combo K=F13
 apex-analog lights
 ```
 
-The whole keyboard goes dark, then each key glows brighter the deeper you press it and fades when you let go. Ctrl-C puts your normal lighting back. Add `--lights` to `gamepad`, `map` or `midi` to make their keys glow while you use them.
+The whole keyboard goes dark, then each key glows brighter the deeper it is pressed and fades on release. Ctrl-C puts the normal lighting back. Add `--lights` to `gamepad`, `map` or `midi` to make their keys glow while in use.
 
 ```
-apex-analog lights --keep            # keep your normal lighting: pressed keys glow whiter the deeper you press, then go back to normal
+apex-analog lights --keep            # keep the normal lighting: pressed keys glow whiter the deeper the press, then go back to normal
 apex-analog lights --color 00C8FF --fade 0.5
 apex-analog lights --base 0A0A14     # keep the rest of the board dimly lit instead of dark
 apex-analog lights --keys WASD
@@ -147,25 +147,25 @@ apex-analog lights --off             # normal lighting again, if something quit 
 More effects, also available on `gamepad`, `map` and `midi` with `--lights --effect NAME`:
 
 ```
-apex-analog lights --effect ripple              # a wave spreads from each key you press, stronger the faster you press
+apex-analog lights --effect ripple              # a wave spreads from each pressed key, stronger the faster the press
 apex-analog lights --effect music               # bars that move with whatever this computer is playing
 apex-analog lights --effect stats               # CPU on the F row and RAM on the number row. Also: --stats cpu,ram,temp,battery
-apex-analog lights --effect heatmap             # each key by how much you use it, updating as you type
-apex-analog lights --effect rev                 # BeamNG RPM across the number row, flashing at the shift point, with your gear on the F row
+apex-analog lights --effect heatmap             # each key by how much it is used, updating while typing
+apex-analog lights --effect rev                 # BeamNG RPM across the number row, flashing at the shift point, with the gear on the F row
 apex-analog gamepad --lights --effect rev       # the same while driving with W S A D
 ```
 
-`ripple`, `music` and `heatmap` take `--keep` to run over your normal lighting. `stats` and `rev` only touch the rows they use.
+`ripple`, `music` and `heatmap` take `--keep` to run over the normal lighting. `stats` and `rev` only touch the rows they use.
 
 The heatmap covers every key. ESC, the F row, the nav keys, arrows and numpad have no sensor, so their key presses are counted instead.
 
-For `rev`, turn on OutGauge in BeamNG under Options, Other, Protocols, with address `127.0.0.1` and the same port as `--port` (default 4444). It needs nothing else from the game. `music` uses `parec` to listen to your output and doesn't record anything.
+For `rev`, turn on OutGauge in BeamNG under Options, Other, Protocols, with address `127.0.0.1` and the same port as `--port` (default 4444). It needs nothing else from the game. `music` uses `parec` to listen to the audio output and doesn't record anything.
 
-## Set colours from your own program
+## Set colours from another program
 
 ```
 echo '{"W": "FF0000", "ESC": [0, 255, 0]}' | apex-analog paint --stay
-your-program | apex-analog paint          # one JSON object per line. {"all": "000000"} and {"clear": true} work too
+my-program | apex-analog paint          # one JSON object per line. {"all": "000000"} and {"clear": true} work too
 ```
 
 ```python
@@ -190,7 +190,7 @@ apex-analog rapid-tap on A/D W/S     # rapid tap: of two keys held together, the
 apex-analog rapid-tap                # whether it's on, and its pairs
 ```
 
-**Rapid trigger** and **rapid tap** are two different things. With rapid trigger on, a key fires as soon as it moves down by its distance from where it last turned, and lets go as soon as it moves back up by it, anywhere in its travel. The keyboard's own menu calls this RAPID TAP. Rapid tap, as GG names it, is about pairs of keys: of two held together, only one counts. Out of the box that's the last one pressed (hold A, press D, and only D counts until you let go), and `A/D:first`, `:second` or `:neither` pick the first key, the second, or neither instead. Up to 10 pairs. SteelSeries + Q on the keyboard turns rapid tap on and off too.
+**Rapid trigger** and **rapid tap** are two different things. With rapid trigger on, a key fires as soon as it moves down by its distance from where it last turned, and lets go as soon as it moves back up by it, anywhere in its travel. The keyboard's own menu calls this RAPID TAP. Rapid tap, as GG names it, is about pairs of keys: of two held together, only one counts. Out of the box that's the last one pressed (hold A, press D, and only D counts until it is released), and `A/D:first`, `:second` or `:neither` pick the first key, the second, or neither instead. Up to 10 pairs. SteelSeries + Q on the keyboard turns rapid tap on and off too.
 
 Each uses what the firmware offers and reads the result back to check it. LGUI's actuation can't be changed this way.
 
@@ -224,7 +224,7 @@ Holding the SteelSeries key is what turns on its layer, so there are three ways 
 - `apex-analog bind SS media:mute --layer ss`: on the keyboard itself, firing on every press, combos included.
 - `apex-analog layer-key SCRLK`: move the layer to another key, and then bind the SteelSeries key like any other. The keyboard's own functions on that layer, like SteelSeries + Q for rapid tap, can be rebound too, and `default` puts them back.
 
-Bindings stay in the keyboard's memory until you unplug it, like actuation. `apex-analog save` keeps them.
+Bindings stay in the keyboard's memory until it is unplugged, like actuation. `apex-analog save` keeps them.
 
 ## Keep setups on this computer
 
@@ -255,21 +255,21 @@ apex-analog map J=macro:hello                               # fire it from a key
 apex-analog map J=macro:hello@3.0                           # only on a deep press
 ```
 
-Macros are saved on this computer and only run while `apex-analog` does. A recording stores what you press, in order, in a private file, so don't type passwords during one. Text assumes a US layout.
+Macros are saved on this computer and only run while `apex-analog` does. A recording stores key presses, in order, in a private file, so don't type passwords during one. Text assumes a US layout.
 
 ## Start at login
 
 ```
-apex-analog autostart on     # start the daemon at login, which brings back your lights and recording
+apex-analog autostart on     # start the daemon at login, which brings back the lights and recording
 apex-analog autostart off
 ```
 
-The lights it brings back are whatever you last chose, `lights --keep` until you choose something else. `apex-analog off lights` keeps them off.
+The lights it brings back are whatever was last chosen, `lights --keep` until something else is. `apex-analog off lights` keeps them off.
 
 ## On the keyboard's own screen
 
 ```
-apex-analog oled          # the deepest key's name, depth and actuation point, while you press
+apex-analog oled          # the deepest key's name, depth and actuation point, while pressing
 apex-analog oled --map    # a live pressure map of every key
 ```
 
@@ -283,30 +283,30 @@ apex-analog magnet
 
 Shows how far every one of the 70 sensors has moved from rest, including the ones with no switch fitted. A strong magnet can act like a key press, so use a weak one and keep it away from anything that matters.
 
-## Put it on your stream
+## Put it on a stream
 
 ```
 apex-analog overlay
 ```
 
-Add `http://127.0.0.1:8765/overlay` as an OBS browser source. It shows W A S D, SPACE, LSHIFT and LCTRL filling up as you press them, on a transparent background. Choose keys with `--keys`. Viewers can read anything you show, so be careful with `--keys all`.
+Add `http://127.0.0.1:8765/overlay` as an OBS browser source. It shows W A S D, SPACE, LSHIFT and LCTRL filling up as they are pressed, on a transparent background. Choose keys with `--keys`. Viewers can read anything shown, so be careful with `--keys all`.
 
-## Learn how you type
+## Learn a typing style
 
 ```
 apex-analog profile
 ```
 
-It records all the time in the background. This tells you how deep and fast you press, how often you bottom out, how many presses stopped short of your actuation point, and what that means for your settings. `--off` and `--on` stop and start recording, and `--reset` clears it. Keys with no sensor only count how often you press them. It stores per-key totals only, never the order of keys, so it can't be read back as text.
+It records all the time in the background. This shows how deep and fast keys are pressed, how often they bottom out, how many presses stopped short of the actuation point, and what that means for the settings. `--off` and `--on` stop and start recording, and `--reset` clears it. Keys with no sensor only count how often they are pressed. It stores per-key totals only, never the order of keys, so it can't be read back as text.
 
-## Check your switches
+## Check the switches
 
 ```
-apex-analog health               # rest drift, noise and range on every switch, keep your hands off for 2 seconds
+apex-analog health               # rest drift, noise and range on every switch, hands off the keys for 2 seconds
 apex-analog health --press 60    # also press every key once to find any that don't reach the bottom
 ```
 
-## Recognise you by how you press
+## Recognise a typist by how they press
 
 An experiment, not security.
 
@@ -316,11 +316,11 @@ apex-analog typeprint check      # try to pass, then see whether anyone else can
 apex-analog typeprint forget     # delete it
 ```
 
-It compares how deep, how fast and how long you press each key, and the gaps between keys. `check` exits 0 on a match and 1 otherwise. The phrase is fixed on purpose, so a real password can't end up in its file.
+It compares how deep, how fast and how long each key is pressed, and the gaps between keys. `check` exits 0 on a match and 1 otherwise. The phrase is fixed on purpose, so a real password can't end up in its file.
 
-## Wire it into your own program
+## Wire it into another program
 
-**Python.** Copy `apex_analog.py` next to your script, or `pip install git+https://github.com/milescoviello/apex-analog`.
+**Python.** Copy `apex_analog.py` next to the script, or `pip install "git+https://github.com/milescoviello/steelmc#subdirectory=apex-analog"`.
 
 ```python
 import apex_analog
@@ -368,15 +368,15 @@ new WebSocket("ws://127.0.0.1:8765").onmessage = e => console.log(JSON.parse(e.d
 
 `curl 127.0.0.1:8765` gets the latest reading. These run in the background, alongside anything else that's on. `apex-analog off stream` stops them.
 
-These tools can see everything you type, so network outputs make you choose keys with `--keys`. `--keys all` only works on this machine. `--serve` listens on 127.0.0.1 only and refuses web pages from other sites.
+These tools can see everything typed, so network outputs require choosing keys with `--keys`. `--keys all` only works on this machine. `--serve` listens on 127.0.0.1 only and refuses web pages from other sites.
 
-**Check what you've got:** `apex-analog info`, or `apex-analog info --json`, shows your access and each key's press and release points.
+**Check the setup:** `apex-analog info`, or `apex-analog info --json`, shows device access and each key's press and release points.
 
 ## How it runs
 
-A small daemon owns the keyboard, and every command goes through it. It starts by itself the first time you need it, and `apex-analog autostart on` starts it at login.
+A small daemon owns the keyboard, and every command goes through it. It starts by itself the first time it is needed, and `apex-analog autostart on` starts it at login.
 
-Long-running commands (`gamepad`, `map`, `midi`, `type`, `lights`, `auto`, `oled`, `overlay`, and `stream` with a network output) run as background jobs. Your terminal comes straight back, and several can run at once:
+Long-running commands (`gamepad`, `map`, `midi`, `type`, `lights`, `auto`, `oled`, `overlay`, and `stream` with a network output) run as background jobs. The terminal comes straight back, and several can run at once:
 
 ```
 apex-analog gamepad                  # the prompt comes straight back
@@ -387,7 +387,7 @@ apex-analog stop                     # turn everything off, including the daemon
 apex-analog gamepad --watch          # stay in this terminal and show live values instead
 ```
 
-`gamepad`, `map`, `midi` and `type` share one slot because they all take over the keyboard, so starting one replaces another. `lights` and `auto` share another. Your lights setting and typing recording come back at login; a controller never does, so your keys can't start the day not typing.
+`gamepad`, `map`, `midi` and `type` share one slot because they all take over the keyboard, so starting one replaces another. `lights` and `auto` share another. The lights setting and typing recording come back at login; a controller never does, so the keys can't start the day not typing.
 
 `apex-analog help` lists everything, `apex-analog help COMMAND` gives the details of one, and `apex-analog --version` prints the version.
 
@@ -418,7 +418,7 @@ Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland, Python
 
 ## Safety
 
-Unless you run something that sets colours or settings, this only reads the keyboard. Every command it can send is listed here, and each one's firmware handler was read first. Only `apex-analog save` reaches flash, and none of them reset the keyboard.
+Unless something that sets colours or settings runs, this only reads the keyboard. Every command it can send is listed here, and each one's firmware handler was read first. Only `apex-analog save` reaches flash, and none of them reset the keyboard.
 
 These thirteen only copy memory into the reply:
 
@@ -438,7 +438,7 @@ These thirteen only copy memory into the reply:
 | `9A` | 1 byte | whether rapid tap is on |
 | `9B <n> <first slot>` | `9B 0 <n>`, then `<slot> <key A> <key B> <mode> 0 0` per pair | rapid tap's pairs |
 
-These eleven change something in the keyboard's memory, and only when you ask:
+These eleven change something in the keyboard's memory, and only on request:
 
 | Send | | Used by |
 |---|---|---|
@@ -456,7 +456,7 @@ These eleven change something in the keyboard's memory, and only when you ask:
 
 Before `63` or `64` goes out, each binding is checked: only layers 0 to 2 (the firmware treats any other layer byte as the normal one), keys the firmware's own table lists, and kinds of action whose effect was read in its key handling. On-board macros and the kinds that weren't traced are refused, though a key's own default can always be put back.
 
-This one writes flash, and only `apex-analog save` sends it, after asking you:
+This one writes flash, and only `apex-analog save` sends it, after asking first:
 
 | Send | | |
 |---|---|---|
@@ -466,7 +466,7 @@ It refuses to run on any firmware but 4.16.8, and there's no override, because o
 
 **Don't probe this keyboard blindly.** Its commands include reset, reboot to bootloader, flash saves and calibration writes, and some sit one bit away from safe reads. Sending every command byte once put mine in its emergency bootloader, and it took SteelSeries GG on Windows to get it back.
 
-Taking over the keyboard to hold back mapped keys can't lock you out: the kernel releases it the moment the program ends, however it ends.
+Taking over the keyboard to hold back mapped keys can't lock the user out: the kernel releases it the moment the program ends, however it ends.
 
 ## How depth works
 

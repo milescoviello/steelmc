@@ -11,11 +11,11 @@ Configure SteelSeries gear on Linux with no vendor software. Not affiliated with
 | [`aerox`](aerox/README.md) | `aerox`: battery, DPI, polling, sleep, button bindings, lighting | Aerox 9 Wireless mouse |
 | [`arctis`](arctis/README.md) | `arctis`: battery, ChatMix, sidetone, mic gain, EQ, surround and the sleep timer | Arctis 9 Wireless headset |
 | [`apex-analog`](apex-analog/README.md) | `apex-analog`: live key depth, actuation, rapid trigger, rapid tap, key bindings, lighting, shortcuts, and using key depth as analog input | Apex Pro Gen 3 keyboard |
-| [`apex-oled`](apex-oled/README.md) | `apex-oled`: the keyboard's screen: system stats, lyrics, notifications, your own frames | Apex Pro Gen 3 keyboard, full size or TKL |
+| [`apex-oled`](apex-oled/README.md) | `apex-oled`: the keyboard's screen: system stats, lyrics, notifications, custom frames | Apex Pro Gen 3 keyboard, full size or TKL |
 
 ## Install
 
-**Any distro, for you:**
+**Any distro:**
 
 ```
 git clone https://github.com/milescoviello/steelmc
@@ -23,19 +23,19 @@ cd steelmc
 ./install.sh
 ```
 
-It installs anything missing with your distro's own packages (Python, PySide6 for the app, Pillow for the keyboard's screen) on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo and Alpine. Where the distro has no PySide6 (Ubuntu 24.04, say), it offers to get it from PyPI just for the app. It asks for your password once for the udev rules, so your devices open without sudo, and it puts SteelMC in your app menu. The commands point into the clone, so `git pull` updates them. `./install.sh --yes` doesn't ask anything. To install just some tools, run the `install.sh` in their folders.
+It installs anything missing with the distro's own packages (Python, PySide6 for the app, Pillow for the keyboard's screen) on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo and Alpine. Where the distro has no PySide6 (Ubuntu 24.04, say), it offers to get it from PyPI just for the app. It asks for the password once for the udev rules, so the devices open without sudo, and it puts SteelMC in the app menu. The commands point into the clone, so `git pull` updates them. `./install.sh --yes` doesn't ask anything. To install just some tools, run the `install.sh` in their folders.
 
 **Any distro, system-wide:** `sudo make install` puts everything under `/usr/local`, and `sudo make uninstall` takes it out again. Packagers: `make DESTDIR="$pkgdir" PREFIX=/usr install`. `packaging/aur` has the Arch packages.
 
 The command-line tools need only Python 3.8 or newer. The app needs PySide6, and `apex-oled` needs Pillow.
 
-**Updating:** `steelmc-update` updates steelmc the way you installed it. In a clone, it pulls and runs `install.sh` again. With a package, it gets the newest release's package for your distro, checks it against the release's SHA256SUMS and installs it with your package manager. After `make install`, it gets the release's source and runs `make install` again. `steelmc-update --check` only says whether there's something new. When steelmc came from a package or `make install`, the app also shows a slim line at the top when a new release is out: Update runs `steelmc-update`, and Not now hides it until the next release. The app asks GitHub once a day at most, and `STEELMC_NO_UPDATE_CHECK=1` turns that off.
+**Updating:** `steelmc-update` updates steelmc the way it was installed. In a clone, it pulls and runs `install.sh` again. With a package, it gets the newest release's package for the distro, checks it against the release's SHA256SUMS and installs it with the package manager. After `make install`, it gets the release's source and runs `make install` again. `steelmc-update --check` only says whether there's something new. When steelmc came from a package or `make install`, the app also shows a slim line at the top when a new release is out: Update runs `steelmc-update`, and Not now hides it until the next release. The app asks GitHub once a day at most, and `STEELMC_NO_UPDATE_CHECK=1` turns that off.
 
 ## The app
 
-Run `steelmc`, or find SteelMC in your application menu.
+Run `steelmc`, or find SteelMC in the application menu.
 
-**Mouse:** rebind any button, set DPI stages, polling rate and sleep time, and change lighting. Changes apply as you make them and last until the mouse powers off. **Save to mouse** keeps them, and **Undo changes** goes back to how things were when the page loaded.
+**Mouse:** rebind any button, set DPI stages, polling rate and sleep time, and change lighting. Changes apply as they are made and last until the mouse powers off. **Save to mouse** keeps them, and **Undo changes** goes back to how things were when the page loaded.
 
 ![The mouse page](docs/real-mouse.png)
 
@@ -48,14 +48,14 @@ Run `steelmc`, or find SteelMC in your application menu.
 ![Another device's settings, with sample data](docs/devices.png)
 
 **Keyboard:**
-- Each key shows where it fires, fills as you press it, and sinks once it passes that point.
+- Each key shows where it fires, fills as it is pressed, and sinks once it passes that point.
 - Drag across keys to pick several, or drag from an empty spot (beside the keys too) to box them, then set their actuation or rapid trigger and its distance.
 - **Rapid tap**: of two keys held together, the last one pressed wins, for clean strafing. Pairs like A/D W/S.
-- The keyboard's screen is mirrored live. You can choose what it shows, turn it off, or send it a message.
+- The keyboard's screen is mirrored live. The page chooses what it shows, turn it off, or send it a message.
 - **Bindings** rebinds any key on the keyboard itself, numpad and wheel included, so it works with no software running. Each key has three layers: normally, while the SteelSeries key is held, and on a deeper press.
 - Keys bound on the SteelSeries layer glow while it's held, like the keyboard's own; pick the glow colour. **Your bindings** lists every change with a Remove button.
-- Shortcuts fire when you hold the SteelSeries key and press another key. The keys the keyboard keeps for itself light up red while you hold it, and can't be used.
-- **Controller…** opens a window that turns keys into a game controller: any stick direction, trigger or button, an axis of their own (up to 64), or two keys sharing one axis. Holding the SteelSeries key and a toggle key you pick turns it off and on, and that key glows to show which.
+- Shortcuts fire while the SteelSeries key is held and another key is pressed. The keys the keyboard keeps for itself light up red while it is held, and can't be used.
+- **Controller…** opens a window that turns keys into a game controller: any stick direction, trigger or button, an axis of their own (up to 64), or two keys sharing one axis. Holding the SteelSeries key and a chosen toggle key turns it off and on, and that key glows to show which.
 
 ![The Controller window, with sample data](docs/controller.png)
 

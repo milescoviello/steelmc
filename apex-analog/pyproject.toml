@@ -21,10 +21,10 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/milescoviello/apex-analog"
-Repository = "https://github.com/milescoviello/apex-analog"
-Issues = "https://github.com/milescoviello/apex-analog/issues"
-Changelog = "https://github.com/milescoviello/apex-analog/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/milescoviello/steelmc/tree/main/apex-analog"
+Repository = "https://github.com/milescoviello/steelmc"
+Issues = "https://github.com/milescoviello/steelmc/issues"
+Changelog = "https://github.com/milescoviello/steelmc/blob/main/apex-analog/CHANGELOG.md"
 
 [project.scripts]
 apex-analog = "apex_analog:main"
