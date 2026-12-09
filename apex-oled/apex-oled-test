@@ -14,6 +14,8 @@ import tempfile
 import threading
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
@@ -1275,6 +1277,33 @@ def t_mango_fps():
     m._scanned = 0
     m.read(time.time())
     eq(os.path.exists(log), False, 'old session logs pruned')
+
+
+@check('CPU temperature uses the AMD die or control reading and supports Intel packages')
+def t_cpu_temp():
+    with tempfile.TemporaryDirectory() as root:
+        hwmon = Path(root) / 'hwmon0'
+        hwmon.mkdir()
+        (hwmon / 'name').write_text('k10temp')
+        (hwmon / 'temp1_label').write_text('Tctl')
+        (hwmon / 'temp1_input').write_text('52000')
+        (hwmon / 'temp2_label').write_text('Tccd1')
+        (hwmon / 'temp2_input').write_text('37000')
+        real_glob = oledd.glob.glob
+
+        def cpu_temp():
+            sensors = oledd.Sensors.__new__(oledd.Sensors)
+            sensors._cpu_temp_path = None
+            return sensors.cpu_temp()
+
+        with patch.object(oledd.glob, 'glob',
+                          side_effect=lambda pattern: real_glob(pattern.replace('/sys/class/hwmon', root))):
+            eq(cpu_temp(), 52, 'AMD without Tdie')
+            (hwmon / 'temp2_label').write_text('Tdie')
+            eq(cpu_temp(), 37, 'AMD with Tdie')
+            (hwmon / 'name').write_text('coretemp')
+            (hwmon / 'temp1_label').write_text('Package id 0')
+            eq(cpu_temp(), 52, 'Intel package')
 
 
 @check('GameSource claims the screen on a live MangoHud log, without gamemode')
