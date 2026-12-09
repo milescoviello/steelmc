@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"  # never on screen, whatever the session is
 
@@ -1377,6 +1378,45 @@ class KeyboardCommand(unittest.TestCase):
             f.write("#!/bin/sh\n" + body)
         os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
         return gui.KeyboardDevice(path)
+
+    def test_bundled_command_through_gui_symlink_without_user_bin_in_path(self):
+        fake = self.script('printf "%s|" "$@"\n')
+        root = os.path.dirname(fake.exe)
+        os.mkdir(os.path.join(root, "gui"))
+        os.mkdir(os.path.join(root, "apex-analog"))
+        source = os.path.join(root, "gui", "gui.py")
+        with open(source, "w"):
+            pass
+        bundled = os.path.join(root, "apex-analog", "apex_analog.py")
+        os.rename(fake.exe, bundled)
+        launcher = os.path.join(root, "steelmc")
+        os.symlink(source, launcher)
+        with patch.object(gui, "__file__", launcher), patch.dict(os.environ, {"PATH": "/usr/bin"}):
+            device = gui.KeyboardDevice()
+            self.assertEqual(os.path.realpath(device.exe), bundled)
+            self.assertEqual(device.run("info", "--json"), "info|--json|")
+            stream = gui.DepthStream(device.stream_command())
+            self.addCleanup(stream.stop)
+            stream.start()
+            self.assertIsNotNone(stream.process)
+            self.assertTrue(stream.process.waitForStarted(1000))
+            self.assertTrue(stream.process.waitForFinished(1000))
+            self.assertEqual(device.stream_command(), [device.exe, "stream", "--hz", "60"])
+
+    def test_packaged_command_falls_back_to_path(self):
+        fake = self.script('printf "%s|" "$@"\n')
+        root = os.path.dirname(fake.exe)
+        command = os.path.join(root, "apex-analog")
+        os.rename(fake.exe, command)
+        with patch.object(gui, "__file__", os.path.join(root, "gui.py")), patch.dict(os.environ, {"PATH": root}):
+            device = gui.KeyboardDevice()
+            self.assertEqual(device.exe, command)
+            self.assertEqual(device.run("info"), "info|")
+
+    def test_missing_default_command(self):
+        with patch.object(gui, "__file__", "/nonexistent/gui.py"), patch.dict(os.environ, {"PATH": ""}):
+            with self.assertRaisesRegex(gui.KeyboardError, "isn't installed"):
+                gui.KeyboardDevice().run("info")
 
     def test_arguments_arrive_as_they_are(self):
         device = self.script('printf "%s|" "$@"\n')

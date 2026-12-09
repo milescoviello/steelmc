@@ -479,7 +479,10 @@ class KeyboardError(Exception):
 class KeyboardDevice:
     """Drives the apex-analog command. The tool does its own checks and read-backs."""
 
-    def __init__(self, exe="apex-analog"):
+    def __init__(self, exe=None):
+        if exe is None:
+            bundled = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "apex-analog", "apex_analog.py")
+            exe = shutil.which(bundled) or shutil.which("apex-analog") or "apex-analog"
         self.exe = exe
 
     def run(self, *args, timeout=25):
