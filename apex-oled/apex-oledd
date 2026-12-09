@@ -502,16 +502,20 @@ class Sensors:
         self._thread.start()
 
     def _resolve(self):
+        labels_by_driver = {'coretemp': ('Package id 0',), 'k10temp': ('Tdie', 'Tctl')}
         for h in glob.glob('/sys/class/hwmon/hwmon*'):
-            try:
-                if open(h + '/name').read().strip() != 'coretemp':
-                    continue
-                for lbl in sorted(glob.glob(h + '/temp*_label')):
-                    if open(lbl).read().strip() == 'Package id 0':
-                        self._cpu_temp_path = lbl.replace('_label', '_input')
-                        break
-            except OSError:
+            preferred = labels_by_driver.get(self._read(h + '/name'))
+            if not preferred:
                 continue
+            inputs = {self._read(label): label.replace('_label', '_input')
+                      for label in sorted(glob.glob(h + '/temp*_label'))}
+            for name in preferred:
+                path = inputs.get(name)
+                if path and os.access(path, os.R_OK):
+                    self._cpu_temp_path = path
+                    break
+            if self._cpu_temp_path:
+                break
         p = '/sys/class/powercap/intel-rapl:0/energy_uj'
         self._rapl = p if os.access(p, os.R_OK) else None
 
