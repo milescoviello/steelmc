@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Tests for steelmc-update. Nothing here touches the network or installs anything."""
 import hashlib
+import io
 import json
 import os
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -83,6 +85,50 @@ class Packages(unittest.TestCase):
                              run=lambda argv, **kw: subprocess.CompletedProcess(argv, 1, "", ""), say=said.append)
         self.assertEqual(code, 0)
         self.assertIn("Up to date", said[-1])
+
+
+class MakeInstall(unittest.TestCase):
+    """A make install updates from the release's source: built as the user, installed as root."""
+
+    def update(self, build_status):
+        tarball = io.BytesIO()
+        with tarfile.open(fileobj=tarball, mode="w:gz") as tar:
+            folder = tarfile.TarInfo("steelmc-9.9.9")
+            folder.type = tarfile.DIRTYPE
+            tar.addfile(folder)
+        urls = {up.API: release("9.9.9"), "https://example/tarball": tarball.getvalue()}
+        ran = []
+
+        def run(argv, **kw):
+            ran.append(argv)
+            if argv[0] == "tar":
+                return subprocess.run(argv, check=True)
+            return subprocess.CompletedProcess(argv, build_status if argv[:2] == ["make", "-C"] and len(argv) == 3 else 0)
+
+        with tempfile.TemporaryDirectory() as prefix:
+            root = os.path.join(prefix, "lib", "steelmc")
+            os.makedirs(os.path.join(root, "devices"))
+            with open(os.path.join(root, "devices", "steelmc_devices.py"), "w") as f:
+                f.write('__version__ = "1.0.0"\n')
+            with mock.patch("os.geteuid", lambda: 1000), mock.patch.object(up, "install_kind", lambda *a: "make"):
+                try:
+                    up.update(root=root, fetch=lambda url, accept=None: urls[url], run=run, say=lambda *_: None, yes=True)
+                except up.UpdateError as e:
+                    return ran, e
+        return ran, None
+
+    def test_builds_then_installs_as_root(self):
+        ran, error = self.update(build_status=0)
+        self.assertIsNone(error)
+        build, install = [argv for argv in ran if "make" in argv]
+        self.assertEqual(build[0], "make")
+        self.assertEqual(install[:2], ["sudo", "make"])
+        self.assertEqual(install[-1], "install")
+
+    def test_a_failed_build_installs_nothing(self):
+        ran, error = self.update(build_status=2)
+        self.assertIn("Nothing was changed", str(error))
+        self.assertFalse([argv for argv in ran if argv[-1] == "install"])
 
 
 class Kinds(unittest.TestCase):

@@ -1,0 +1,19 @@
+[package]
+name = "arctis"
+description = "Configure a SteelSeries Arctis 9 Wireless from Linux, with no vendor software"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap.workspace = true
+steelmc-common.workspace = true
+steelmc-hid.workspace = true
+
+[dev-dependencies]
+steelmc-hid = { workspace = true, features = ["fixtures"] }
+
+[lints]
+workspace = true

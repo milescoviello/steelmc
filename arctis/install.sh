@@ -1,15 +1,16 @@
 #!/bin/sh
-# Put arctis on your PATH and make sure it can reach the transmitter. Safe to run again.
+# Build arctis, put it on your PATH and make sure it can reach the transmitter. Safe to run again.
 set -eu
 
 repo=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 bin="$HOME/.local/bin"
 rule=/etc/udev/rules.d/70-arctis.rules
 
+built=$(sh "$repo/../build-rust.sh" arctis)
 mkdir -p "$bin"
-chmod +x "$repo/arctis.py"
-ln -sfn "$repo/arctis.py" "$bin/arctis"
-echo "Linked $bin/arctis"
+rm -f "$bin/arctis"  # an older install linked arctis.py here
+install -m 0755 "$built" "$bin/arctis"
+echo "Installed $bin/arctis"
 
 if cmp -s "$repo/udev/70-arctis.rules" "$rule"; then
     echo "The udev rule is already installed."

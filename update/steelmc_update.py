@@ -3,7 +3,7 @@
 
 From a git clone it pulls and runs install.sh again. From a package (.deb, .rpm or Arch), it fetches the newest GitHub
 release's package for this system, checks it against the release's SHA256SUMS, and installs it with the package manager.
-From `make install` it fetches the release's source and runs make install again. It only ever talks to GitHub.
+From `make install` it fetches the release's source, builds it with make and runs make install again. It only ever talks to GitHub.
 """
 import argparse
 import hashlib
@@ -186,6 +186,9 @@ def update(check_only=False, yes=False, graphical=False, root=ROOT, fetch=_get, 
             run(["tar", "-xzf", tarball, "-C", folder], check=True)
             source = next(os.path.join(folder, d) for d in os.listdir(folder) if os.path.isdir(os.path.join(folder, d)))
             prefix = os.path.dirname(os.path.dirname(root))  # PREFIX/lib/steelmc -> PREFIX
+            if run(["make", "-C", source]).returncode != 0:  # builds the tools in Rust, as this user, never as root
+                raise UpdateError("Building the tools in Rust didn't finish (it needs cargo, Rust 1.85 or newer). "
+                                  "Nothing was changed.")
             argv = elevate(["make", "-C", source, f"PREFIX={prefix}", "install"], graphical)
         else:
             path = download(pick_asset(kind, release["assets"]), release["assets"], folder, fetch)
