@@ -44,6 +44,15 @@ pub const MODELS: [(&str, &str, Changes); 3] = [
 ];
 pub const BOOTLOADERS: [&str; 3] = ["1641", "1611", "1615"];
 
+/// What a person is told before changing settings on a model whose changes are experimental.
+pub fn experimental_note(model: &str) -> String {
+    format!(
+        "Changing settings on the {model} is experimental. Its firmware runs the same code as the Apex Pro Gen 3's for \
+         this, but nobody has tried it on a real one yet. A change that isn't saved goes away when you unplug the \
+         keyboard. Please report whether it worked."
+    )
+}
+
 /// Where a key fires, from the keyboard's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
@@ -174,7 +183,7 @@ impl<L: Link> Keyboard<L> {
     }
 
     /// Sends a command that gets no reply, once it passes its check.
-    fn write(&mut self, payload: &[u8]) -> Result<(), Error> {
+    pub fn write_command(&mut self, payload: &[u8]) -> Result<(), Error> {
         if !payload.first().is_some_and(|&c| commands::is_write(c)) {
             return Err(Error::Invalid(format!(
                 "refused to send [{}]: not a known write command",
@@ -314,7 +323,7 @@ impl<L: Link> Keyboard<L> {
         for part in names.chunks(20) {
             let mut payload = vec![0x31, part.len() as u8];
             payload.extend(part.iter().flat_map(|n| [hid_of(n), press, release]));
-            self.write(&payload)?;
+            self.write_command(&payload)?;
         }
         Ok(())
     }
@@ -325,7 +334,7 @@ impl<L: Link> Keyboard<L> {
         for part in names.chunks(30) {
             let mut payload = vec![0x32, part.len() as u8];
             payload.extend(part.iter().flat_map(|n| [hid_of(n), mode]));
-            self.write(&payload)?;
+            self.write_command(&payload)?;
         }
         Ok(())
     }
@@ -350,7 +359,7 @@ impl<L: Link> Keyboard<L> {
         for part in names.chunks(30) {
             let mut payload = vec![0x34, part.len() as u8];
             payload.extend(part.iter().flat_map(|n| [hid_of(n), tenths]));
-            self.write(&payload)?;
+            self.write_command(&payload)?;
         }
         Ok(f64::from(tenths) / 10.0)
     }
@@ -405,10 +414,10 @@ impl<L: Link> Keyboard<L> {
                     payload.extend([0, 0]);
                 }
             }
-            self.write(&payload)?;
+            self.write_command(&payload)?;
         }
         if let Some(on) = on {
-            self.write(&[0x1A, u8::from(on)])?;
+            self.write_command(&[0x1A, u8::from(on)])?;
         }
         Ok(())
     }
@@ -445,7 +454,7 @@ impl<L: Link> Keyboard<L> {
         for part in names.chunks(20) {
             let mut payload = vec![0x33, 2, part.len() as u8];
             payload.extend(part.iter().flat_map(|n| [hid_of(n), press, release]));
-            self.write(&payload)?;
+            self.write_command(&payload)?;
         }
         Ok(())
     }
@@ -461,7 +470,7 @@ impl<L: Link> Keyboard<L> {
             .ok()
             .filter(|s| (1..=5).contains(s))
             .ok_or_else(|| Error::Invalid(format!("config slot must be 1 to 5, not {slot}")))?;
-        self.write(&[SAVE, slot])?;
+        self.write_command(&[SAVE, slot])?;
         let deadline = Instant::now() + Duration::from_secs(8);
         loop {
             match self.ask(&[0xE2], None) {
@@ -523,7 +532,7 @@ impl<L: Link> Keyboard<L> {
         for part in items.chunks(10) {
             let mut payload = vec![0x63, layer, part.len() as u8];
             payload.extend(part.iter().flat_map(|(hid, record)| std::iter::once(*hid).chain(*record)));
-            self.write(&payload)?;
+            self.write_command(&payload)?;
         }
         if layer == 1 {
             let mut lights = self.layer_lights()?;
@@ -552,7 +561,7 @@ impl<L: Link> Keyboard<L> {
     }
 
     pub fn set_layer_light_color(&mut self, rgb: [u8; 3]) -> Result<(), Error> {
-        self.write(&[0x4E, rgb[0], rgb[1], rgb[2]])
+        self.write_command(&[0x4E, rgb[0], rgb[1], rgb[2]])
     }
 
     /// Lights exactly these keys while the SteelSeries layer is on.
@@ -561,7 +570,7 @@ impl<L: Link> Keyboard<L> {
         payload.extend(
             (0..32).map(|byte| (0..8).fold(0u8, |m, bit| m | u8::from(hids.contains(&(byte * 8 + bit))) << bit)),
         );
-        self.write(&payload)
+        self.write_command(&payload)
     }
 
     /// What turning the volume wheel does, normally (0) or while the SteelSeries key is held (1): (up, down).
@@ -577,7 +586,7 @@ impl<L: Link> Keyboard<L> {
     pub fn set_wheel(&mut self, layer: u8, up: Record, down: Record) -> Result<(), Error> {
         let mut payload = vec![0x64, layer];
         payload.extend(up.iter().chain(&down));
-        self.write(&payload)
+        self.write_command(&payload)
     }
 
     /// The HID usage of the key that turns on the SteelSeries layer while held.
@@ -589,7 +598,7 @@ impl<L: Link> Keyboard<L> {
         let name = bind_key(key)?;
         let hid =
             bind_hid(name).ok_or_else(|| Error::Invalid(format!("{name} can't turn on the SteelSeries layer")))?;
-        self.write(&[0x60, hid])
+        self.write_command(&[0x60, hid])
     }
 
     fn send_colors(&mut self, items: &[[u8; 4]]) -> Result<(), Error> {
@@ -605,7 +614,7 @@ impl<L: Link> Keyboard<L> {
         if !commands::is_light(payload[0]) {
             return Err(Error::Invalid(format!("refused to send [{}]: not a lighting command", payload[0])));
         }
-        self.write(payload)
+        self.write_command(payload)
     }
 
     /// Sets key colours until changed, cleared, or the keyboard is replugged.
@@ -628,6 +637,20 @@ impl<L: Link> Keyboard<L> {
 }
 
 /// D7 replies carry no ID. A stray report (menu use on the keyboard sends some) is mostly zeros; sensors never read 0.
-fn valid_bank(reply: &[u8]) -> bool {
+pub(crate) fn valid_bank(reply: &[u8]) -> bool {
     reply.len() >= 56 && reply[..56].chunks(2).all(|v| (1..4096).contains(&u16::from_le_bytes([v[0], v[1]])))
+}
+
+impl<T: steelmc_hid::Transport + Send> crate::daemon::Device for Keyboard<crate::Direct<T>> {
+    fn exchange_once(&mut self, payload: &[u8]) -> Result<Vec<u8>, Error> {
+        self.link.exchange_once(payload)
+    }
+
+    fn write_command(&mut self, payload: &[u8]) -> Result<(), Error> {
+        Keyboard::write_command(self, payload)
+    }
+
+    fn identity(&self) -> (&str, &str, &str) {
+        (&self.node, &self.firmware, &self.product)
+    }
 }

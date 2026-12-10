@@ -88,11 +88,7 @@ impl Link for Remote {
 
     fn experimental(&mut self, model: &str) {
         if !WARNED.swap(true, Ordering::Relaxed) {
-            eprintln!(
-                "Changing settings on the {model} is experimental. Its firmware runs the same code as the Apex Pro Gen \
-                 3's for this, but nobody has tried it on a real one yet. A change that isn't saved goes away when you \
-                 unplug the keyboard. Please report whether it worked."
-            );
+            eprintln!("{}", crate::keyboard::experimental_note(model));
         }
     }
 }

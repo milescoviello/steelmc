@@ -7,4 +7,4 @@ mod repr;
 
 pub use json::Json;
 pub use number::{float_repr, py_round};
-pub use repr::py_repr;
+pub use repr::{py_bytes_repr, py_repr};

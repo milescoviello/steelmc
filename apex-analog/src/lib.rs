@@ -4,8 +4,11 @@
 //! the firmware they were checked on. The one flash write, [`commands::SAVE`], runs only when asked.
 
 pub mod bindings;
+pub mod cli;
 pub mod commands;
+pub mod config;
 pub mod curve;
+pub mod daemon;
 pub mod keyboard;
 pub mod keys;
 pub mod remote;
@@ -89,6 +92,16 @@ fn packet(payload: &[u8]) -> [u8; 65] {
 
 fn lost(e: &std::io::Error) -> Error {
     Error::Disconnected(format!("Lost the keyboard: {e}"))
+}
+
+impl<T: Transport> Direct<T> {
+    /// One command and whatever comes back first, for the daemon, which sorts replies out for its clients. Empty when
+    /// nothing came.
+    pub fn exchange_once(&mut self, payload: &[u8]) -> Result<Vec<u8>, Error> {
+        while self.io.read(64, Duration::ZERO).map_err(|e| lost(&e))?.is_some() {}
+        self.io.write(&packet(payload)).map_err(|e| lost(&e))?;
+        Ok(self.io.read(64, REPLY_TIMEOUT).map_err(|e| lost(&e))?.unwrap_or_default())
+    }
 }
 
 impl<T: Transport> Link for Direct<T> {

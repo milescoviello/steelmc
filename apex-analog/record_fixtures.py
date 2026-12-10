@@ -8,6 +8,7 @@ import os
 import socket
 import struct
 import sys
+import tempfile
 from unittest import mock
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -244,9 +245,186 @@ CASES = [
     case("other-firmware", [], firmware="0417"),
 ]
 
+# ---- the command line --------------------------------------------------------------------------------------------
+
+PROGRAM = "/usr/bin/apex-analog"  # where shutil.which finds it, for autostart
+real_write = os.write
+
+
+def read_tree(root):
+    out = {}
+    for folder, _, files in os.walk(root):
+        for name in sorted(files):
+            path = os.path.join(folder, name)
+            with open(path) as f:
+                out[os.path.relpath(path, root)] = f.read()
+    return dict(sorted(out.items()))
+
+
+def cli(name, argv, input=None, files=None, setup=None, loose=False, product="1640", **sim):
+    """One command line, run by apex_analog.main against the simulated keyboard with no daemon, in an empty home: what it
+    sent, printed and returned, and the files it left. files are written there first; setup changes the keyboard's
+    state first. loose cases are argparse's own text, compared by status only."""
+    ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    keyboard = SimKeyboard(theirs, **sim)
+    if setup:
+        setup(keyboard)
+    tracer = record.Tracer(ours.fileno())
+    real_access, real_open = os.access, os.open
+
+    def write(fd, data):
+        if fd != tracer.fd:
+            return real_write(fd, data)
+        keyboard.receive(data)
+        return len(data)
+
+    def opened(path, *rest):
+        if path != "/dev/fake":
+            return real_open(path, *rest)
+        tracer.fd = os.dup(ours.fileno())
+        return tracer.fd
+
+    with tempfile.TemporaryDirectory() as home:
+        for relpath, content in (files or {}).items():
+            os.makedirs(os.path.dirname(os.path.join(home, relpath)), exist_ok=True)
+            with open(os.path.join(home, relpath), "w") as f:
+                f.write(content)
+        env = {"XDG_CONFIG_HOME": os.path.join(home, "config"), "XDG_STATE_HOME": os.path.join(home, "state"),
+               "XDG_RUNTIME_DIR": os.path.join(home, "run")}
+        try:
+            with mock.patch.dict(os.environ, env), \
+                    mock.patch.object(a, "_find_control_node", lambda: ("/dev/fake", "0416", product)), \
+                    mock.patch.object(a.os, "open", opened), mock.patch.object(a.fcntl, "flock", lambda *_: None), \
+                    mock.patch("os.write", write), mock.patch("time.sleep", lambda *_: None), \
+                    mock.patch.object(a, "daemon_client", lambda start=True: None), \
+                    mock.patch.object(a, "_physical_key_nodes", lambda: []), \
+                    mock.patch.object(a.shutil, "which", lambda name: PROGRAM if name == "apex-analog" else None), \
+                    mock.patch("os.access", lambda path, mode: path == "/dev/uinput" or real_access(path, mode)):
+                result = record.run(name, argv, lambda: a.main(argv), tracer, input=input)
+            result["files"] = files or {}
+            result["after"] = read_tree(home)
+            result["product"] = product
+        finally:
+            ours.close()
+            theirs.close()
+    if loose:
+        result["stdout"] = ""
+        result["loose"] = True
+    return result
+
+
+def changed_bindings(kb):
+    kb.bindings[0][0x39] = a.parse_binding("esc")
+    kb.bindings[1][0x0D] = a.parse_binding("media:mute")
+    kb.wheel[0] = (a.parse_binding("media:next"), a.DEFAULT_WHEEL[0][1])
+    kb.layer_key = 0x39
+
+
+def changed_keys(kb):
+    changed_bindings(kb)
+    kb.layer_key = 0xF0
+    kb.bindings[2][0x39] = a.parse_binding("ctrl")
+
+
+def rapid_keys(kb):
+    for name in "WASD":
+        kb.modes[a.BY_NAME[name][1]] = a.RAPID_TRIGGER_MODE
+    kb.tenths[a.BY_NAME["W"][1]] = 4
+    kb.deep[a.BY_NAME["Q"][1]] = (84, 77)
+    kb.rapid_on, kb.pairs[0] = True, (0x04, 0x07, 0)
+
+
+PRESETS = '{"fast": {"W": [21, 18, 2], "A": [21, 18, 2], "LGUI": [60, 55, 0], "INT1": [50, 46, 0]}}'
+CLI_CASES = [
+    cli("help", ["help"]),
+    cli("help-topic", ["help", "bind"], loose=True),
+    cli("help-unknown", ["help", "nope"]),
+    cli("version", ["--version"]),
+    cli("status-no-daemon", ["status"]),
+    cli("off-no-daemon", ["off", "lights"]),
+    cli("stop-no-daemon", ["stop"]),
+    cli("autostart-status-off", ["autostart", "status"]),
+    cli("autostart-on", ["autostart", "on"]),
+    cli("autostart-on-lights", ["autostart", "on", "lights", "--effect", "ripple"]),
+    cli("autostart-status-on", ["autostart", "status"],
+        files={"config/autostart/apex-analog.desktop": "[Desktop Entry]\nExec=/usr/bin/apex-analog daemon\n"}),
+    cli("autostart-off", ["autostart", "off"],
+        files={"config/autostart/apex-analog.desktop": "[Desktop Entry]\nExec=/usr/bin/apex-analog daemon\n"}),
+    cli("info", ["info"]),
+    cli("info-json", ["info", "--json"], setup=rapid_keys),
+    cli("info-rapid", ["info"], setup=rapid_keys, pressed={"W": 200}),
+    cli("info-experimental", ["info"], product="1610"),
+    cli("save-experimental", ["save", "--yes"], product="1614"),
+    cli("actuation", ["actuation"], setup=rapid_keys),
+    cli("actuation-set", ["actuation", "W", "1.5"]),
+    cli("actuation-set-lgui", ["actuation", "W,LGUI", "2"]),
+    cli("actuation-set-all", ["actuation", "all", "1.0"]),
+    cli("actuation-no-depth", ["actuation", "W"]),
+    cli("actuation-unfitted", ["actuation", "INT1", "1.0"]),
+    cli("actuation-out-of-range", ["actuation", "W", "9"]),
+    cli("actuation-deep", ["actuation", "WASD", "3.0", "--deep"]),
+    cli("actuation-deep-shallow", ["actuation", "W", "0.4", "--deep"]),
+    cli("actuation-deep-off", ["actuation", "Q,LGUI", "0", "--deep"], setup=rapid_keys),
+    cli("rapid", ["rapid"], setup=rapid_keys),
+    cli("rapid-none", ["rapid"]),
+    cli("rapid-json", ["rapid", "--json"], setup=rapid_keys),
+    cli("rapid-on", ["rapid", "WASD", "on", "--distance", "0.4"]),
+    cli("rapid-off-all", ["rapid", "all", "off"], setup=rapid_keys),
+    cli("rapid-distance-only", ["rapid", "W", "--distance", "0.25"]),
+    cli("rapid-no-state", ["rapid", "W"]),
+    cli("rapid-tap", ["rapid-tap"], setup=rapid_keys),
+    cli("rapid-tap-json", ["rapid-tap", "--json"], setup=rapid_keys),
+    cli("rapid-tap-on-default", ["rapid-tap", "on"]),
+    cli("rapid-tap-on-pairs", ["rapid-tap", "on", "A/D", "W/S:first", "Q/E:neither"]),
+    cli("rapid-tap-off", ["rapid-tap", "off"], setup=rapid_keys),
+    cli("rapid-tap-pairs-only", ["rapid-tap", "A/D"]),
+    cli("rapid-tap-bad-pair", ["rapid-tap", "on", "A-D"]),
+    cli("bindings", ["bindings"]),
+    cli("bindings-changed", ["bindings"], setup=changed_bindings),
+    cli("bindings-full-ss", ["bindings", "--full", "--layer", "ss"]),
+    cli("bindings-json", ["bindings", "--json", "--layer", "base"], setup=changed_bindings),
+    cli("bind", ["bind", "caps", "esc"]),
+    cli("bind-default", ["bind", "CAPS", "default"], setup=changed_bindings),
+    cli("bind-wheel", ["bind", "WHEEL_UP", "media:next"]),
+    cli("bind-wheel-deep", ["bind", "WHEEL_UP", "esc", "--layer", "deep"]),
+    cli("bind-deep-no-sensor", ["bind", "F1", "esc", "--layer", "deep"]),
+    cli("bind-deep", ["bind", "J", "mouse4", "--layer", "deep"]),
+    cli("bind-layer-key", ["bind", "SS", "esc"]),
+    cli("bind-ss", ["bind", "J", "media:mute", "--layer", "ss"]),
+    cli("bind-unknown-action", ["bind", "J", "nope"]),
+    cli("unbind-nothing", ["unbind", "CAPS"]),
+    cli("unbind-changed", ["unbind", "CAPS"], setup=changed_bindings),
+    cli("unbind-layer", ["unbind", "J", "--layer", "ss"], setup=changed_bindings),
+    cli("unbind-every-layer", ["unbind", "CAPS"], setup=changed_keys),
+    cli("unbind-wheel", ["unbind", "WHEEL_UP"], setup=changed_keys),
+    cli("bindings-deep", ["bindings", "--layer", "deep"], setup=changed_keys),
+    cli("ss-lights", ["ss-lights"]),
+    cli("ss-lights-sync", ["ss-lights", "sync"], setup=changed_bindings),
+    cli("ss-lights-color", ["ss-lights", "--color", "#00ffff"]),
+    cli("ss-lights-bad-color", ["ss-lights", "--color", "teal"]),
+    cli("layer-key", ["layer-key"], setup=changed_bindings),
+    cli("layer-key-set", ["layer-key", "CAPS"]),
+    cli("layer-key-back", ["layer-key", "SS"], setup=changed_bindings),
+    cli("layer-key-wheel", ["layer-key", "WHEEL_PRESS"]),
+    cli("preset-list-none", ["preset", "list"]),
+    cli("preset-list", ["preset", "list"], files={"config/apex-analog/presets.json": PRESETS}),
+    cli("preset-save", ["preset", "save", "mine"], setup=rapid_keys),
+    cli("preset-use", ["preset", "use", "fast"], files={"config/apex-analog/presets.json": PRESETS}),
+    cli("preset-use-missing", ["preset", "use", "slow"], files={"config/apex-analog/presets.json": PRESETS}),
+    cli("preset-delete", ["preset", "delete", "fast"], files={"config/apex-analog/presets.json": PRESETS}),
+    cli("preset-no-name", ["preset", "save"]),
+    cli("save-yes", ["save", "--yes"]),
+    cli("save-asks", ["save"], input="yes"),
+    cli("save-no", ["save"], input="no"),
+    cli("save-slot", ["save", "--slot", "4", "--yes"]),
+    cli("save-bad-slot", ["save", "--slot", "6", "--yes"]),
+    cli("unknown-command", ["nope"]),
+]
+
 if __name__ == "__main__":
     os.makedirs(os.path.join(HERE, "tests"), exist_ok=True)
     with open(os.path.join(HERE, "tests", "keyboard.json"), "w") as f:
         json.dump(CASES, f, indent=1, ensure_ascii=False)
         f.write("\n")
-    print(f"{len(CASES)} cases, {sum(len(c['calls']) for c in CASES)} calls")
+    record.save(os.path.join(HERE, "tests", "cli.json"), CLI_CASES)
+    print(f"{len(CASES)} keyboard cases, {sum(len(c['calls']) for c in CASES)} calls; {len(CLI_CASES)} command lines")
