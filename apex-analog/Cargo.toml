@@ -1,0 +1,22 @@
+[package]
+name = "apex-analog"
+description = "Live key depth, actuation, rapid trigger, bindings and lighting for the SteelSeries Apex Pro Gen 3 on Linux"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "apex_analog"
+
+[dependencies]
+steelmc-common.workspace = true
+steelmc-hid.workspace = true
+
+[dev-dependencies]
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+steelmc-hid = { workspace = true, features = ["fixtures"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,616 @@
+//! The keyboard's sensors and settings. Keys are named like `W`, `SPACE`, `LSHIFT`; distances are millimetres, 0.0 to
+//! 4.0. Only the allowlisted commands in [`crate::commands`] are ever sent, and only to firmware 4.16.8.
+
+use crate::bindings::Record;
+use crate::commands::{self, DEEP_OFF, RAPID_TAP_MODES, RAPID_TAP_PAIRS, SAVE};
+use crate::curve::{AT_REST_MM, actuation_level, curve_mm};
+use crate::keys::{self, Keys, SENSORS, bind_hid, bind_key, key_name, key_names, led_hid, sensor, sensor_by_hid};
+use crate::{Check, Error, Link};
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
+use steelmc_common::{float_repr, py_round};
+
+pub const VENDOR: u16 = 0x1038;
+/// bcdDevice of firmware 4.16.8, the only version these commands were read from.
+pub const FIRMWARE: &str = "0416";
+/// Calibration the firmware leaves on channels with no switch fitted.
+const NO_MAGNET: (u16, u16) = (2900, 928);
+pub const BANK_SIZE: usize = 14;
+
+/// How far changing settings on a model is proven.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Changes {
+    Tested,
+    /// Runs the same firmware code as the Gen 3 for every command here, but nobody has changed one yet.
+    Experimental,
+    ReadOnly,
+}
+
+impl Changes {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Changes::Tested => "tested",
+            Changes::Experimental => "experimental",
+            Changes::ReadOnly => "read-only",
+        }
+    }
+}
+
+/// Product ID -> (name, how far changing its settings is proven).
+pub const MODELS: [(&str, &str, Changes); 3] = [
+    ("1640", "Apex Pro Gen 3", Changes::Tested),
+    ("1610", "Apex Pro", Changes::Experimental),
+    ("1614", "Apex Pro TKL", Changes::Experimental),
+];
+pub const BOOTLOADERS: [&str; 3] = ["1641", "1611", "1615"];
+
+/// Where a key fires, from the keyboard's settings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Point {
+    pub press: f64,
+    pub release: f64,
+    pub press_raw: u8,
+    pub release_raw: u8,
+}
+
+impl Point {
+    fn from_raw(press: u8, release: u8) -> Point {
+        Point {
+            press: py_round(curve_mm(f64::from(press)), 2),
+            release: py_round(curve_mm(f64::from(release)), 2),
+            press_raw: press,
+            release_raw: release,
+        }
+    }
+}
+
+/// A rapid tap pair: two keys and which one counts when both are held.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pair {
+    pub a: String,
+    pub b: String,
+    pub mode: String,
+}
+
+/// Values per key, in the order the keyboard reported them.
+pub type PerKey<T> = Vec<(&'static str, T)>;
+
+fn put<T>(map: &mut PerKey<T>, key: &'static str, value: T) {
+    match map.iter_mut().find(|(k, _)| *k == key) {
+        Some(entry) => entry.1 = value,
+        None => map.push((key, value)),
+    }
+}
+
+fn hid_of(name: &str) -> u8 {
+    sensor(name).expect("key_names only gives keys with sensors").hid
+}
+
+pub fn check_firmware(firmware: &str) -> Result<(), Error> {
+    if firmware == FIRMWARE {
+        return Ok(());
+    }
+    Err(Error::Apex(format!(
+        "Refusing to run: this keyboard's firmware is {firmware}, and the commands here were only checked on {FIRMWARE} \
+         (4.16.8). On other firmware they could do something else."
+    )))
+}
+
+pub struct Keyboard<L: Link> {
+    link: L,
+    pub node: String,
+    pub firmware: String,
+    pub product: String,
+    pub model: String,
+    pub changes: Changes,
+    calibration: BTreeMap<&'static str, (u16, u16)>,
+    /// Every key with a sensor fitted, in channel order.
+    pub keys: Vec<&'static str>,
+}
+
+impl<L: Link> Keyboard<L> {
+    /// A keyboard over `link`, once its calibration is read. The firmware has been checked by whoever opened it.
+    pub fn new(link: L, node: &str, firmware: &str, product: &str) -> Result<Keyboard<L>, Error> {
+        let (model, changes) = MODELS
+            .iter()
+            .find(|(p, _, _)| *p == product)
+            .map_or_else(|| (format!("keyboard {product}"), Changes::ReadOnly), |(_, m, c)| ((*m).to_owned(), *c));
+        let mut keyboard = Keyboard {
+            link,
+            node: node.to_owned(),
+            firmware: firmware.to_owned(),
+            product: product.to_owned(),
+            model,
+            changes,
+            calibration: BTreeMap::new(),
+            keys: Vec::new(),
+        };
+        keyboard.load_calibration()?;
+        Ok(keyboard)
+    }
+
+    pub fn writable(&self) -> bool {
+        self.changes != Changes::ReadOnly
+    }
+
+    fn load_calibration(&mut self) -> Result<(), Error> {
+        let names: Vec<&'static str> = SENSORS.iter().map(|s| s.name).collect();
+        for (name, value) in self.per_key(0xDA, 5, 5, &names)? {
+            let top = u16::from_le_bytes([value[0], value[1]]);
+            let rest = u16::from_le_bytes([value[2], value[3]]);
+            if (top, rest) != NO_MAGNET && top > rest && rest > 0 {
+                self.calibration.insert(name, (top, rest));
+            }
+        }
+        self.keys = SENSORS.iter().map(|s| s.name).filter(|n| self.calibration.contains_key(n)).collect();
+        Ok(())
+    }
+
+    fn ask(&mut self, payload: &[u8], valid: Check) -> Result<Vec<u8>, Error> {
+        if !payload.first().is_some_and(|&c| commands::is_read(c)) {
+            return Err(Error::Invalid(format!(
+                "refused to send [{}]: not a known read command",
+                payload.first().map_or_else(String::new, u8::to_string)
+            )));
+        }
+        self.link.ask(payload, valid)
+    }
+
+    /// Sends a command that gets no reply, once it passes its check.
+    fn write(&mut self, payload: &[u8]) -> Result<(), Error> {
+        if !payload.first().is_some_and(|&c| commands::is_write(c)) {
+            return Err(Error::Invalid(format!(
+                "refused to send [{}]: not a known write command",
+                payload.first().map_or_else(String::new, u8::to_string)
+            )));
+        }
+        if !self.writable() {
+            return Err(Error::Apex(format!(
+                "Changing settings isn't on the {} yet. Reading key depth and everything built on it works.",
+                self.model
+            )));
+        }
+        if self.changes == Changes::Experimental {
+            self.link.experimental(&self.model);
+        }
+        commands::check_write(payload)?;
+        self.link.write(payload)
+    }
+
+    /// Asks a per-key read command about these keys, 12 at a time: (name, the reply bytes after the key code).
+    fn per_key(
+        &mut self,
+        command: u8,
+        request_stride: usize,
+        reply_stride: usize,
+        names: &[&'static str],
+    ) -> Result<Vec<(&'static str, Vec<u8>)>, Error> {
+        let mut out = Vec::new();
+        for part in names.chunks(12) {
+            let hids: Vec<u8> = part.iter().map(|n| hid_of(n)).collect();
+            let mut request = vec![command, part.len() as u8];
+            for &hid in &hids {
+                request.push(hid);
+                request.extend(std::iter::repeat_n(0, request_stride - 1));
+            }
+            let valid = |r: &[u8]| {
+                r.len() >= hids.len() * reply_stride && hids.iter().enumerate().all(|(i, &h)| r[i * reply_stride] == h)
+            };
+            let reply = self.ask(&request, Some(&valid))?;
+            for (i, name) in part.iter().enumerate() {
+                out.push((*name, reply[i * reply_stride + 1..(i + 1) * reply_stride].to_vec()));
+            }
+        }
+        Ok(out)
+    }
+
+    /// The names asked about, or every key fitted when that's none: a read of nothing reads everything.
+    fn names_or_all(&self, keys: &Keys) -> Result<Vec<&'static str>, Error> {
+        Ok(key_names(keys)?.filter(|names| !names.is_empty()).unwrap_or_else(|| self.keys.clone()))
+    }
+
+    /// The names to change: exactly those given (none changes nothing), or every key fitted for [`Keys::All`].
+    fn names_to_change(&self, keys: &Keys) -> Result<Vec<&'static str>, Error> {
+        Ok(key_names(keys)?.unwrap_or_else(|| self.keys.clone()))
+    }
+
+    fn bank(&mut self, bank: u8) -> Result<[u16; BANK_SIZE], Error> {
+        let reply = self.ask(&[0xD7, bank], Some(&valid_bank))?;
+        Ok(std::array::from_fn(|i| u16::from_le_bytes([reply[28 + 2 * i], reply[29 + 2 * i]])))
+    }
+
+    /// Filtered sensor values, before calibration, in channel order.
+    pub fn raw(&mut self, keys: &Keys) -> Result<PerKey<u16>, Error> {
+        let names = self.names_or_all(keys)?;
+        let missing: Vec<&str> = names.iter().filter(|n| !self.calibration.contains_key(*n)).copied().collect();
+        if !missing.is_empty() {
+            return Err(Error::Invalid(format!("no sensor fitted on this keyboard for: {}", missing.join(" "))));
+        }
+        let channels: BTreeMap<usize, &'static str> =
+            names.iter().map(|n| (usize::from(sensor(n).expect("fitted").channel), *n)).collect();
+        let banks: BTreeSet<usize> = channels.keys().map(|c| c / BANK_SIZE).collect();
+        let mut out = Vec::new();
+        for bank in banks {
+            for (i, value) in self.bank(bank as u8 + 1)?.into_iter().enumerate() {
+                if let Some(name) = channels.get(&(bank * BANK_SIZE + i)) {
+                    out.push((*name, value));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Depth of each key in mm: 0.0 when untouched, 4.0 at the bottom.
+    pub fn read(&mut self, keys: &Keys) -> Result<PerKey<f64>, Error> {
+        let raw = self.raw(keys)?;
+        Ok(raw
+            .into_iter()
+            .map(|(name, value)| {
+                let (top, rest) = self.calibration[name];
+                let mm = curve_mm(255.0 * (f64::from(value) - f64::from(rest)) / (f64::from(top) - f64::from(rest)));
+                (name, if mm >= AT_REST_MM { mm } else { 0.0 })
+            })
+            .collect())
+    }
+
+    /// Filtered sensor value of all 70 channels, including those with no switch fitted.
+    pub fn channels(&mut self) -> Result<Vec<(usize, u16)>, Error> {
+        let mut out = Vec::new();
+        for bank in 0..5 {
+            for (i, value) in self.bank(bank as u8 + 1)?.into_iter().enumerate() {
+                out.push((bank * BANK_SIZE + i, value));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Each key's press and release points and its mode byte.
+    pub fn actuation(&mut self, keys: &Keys) -> Result<PerKey<(Point, u8)>, Error> {
+        let names = self.names_or_all(keys)?;
+        let mut out: PerKey<(Point, u8)> = Vec::new();
+        for (name, value) in self.per_key(0xB1, 3, 3, &names)? {
+            put(&mut out, name, (Point::from_raw(value[0], value[1]), 0));
+        }
+        for (name, value) in self.per_key(0xB2, 2, 2, &names)? {
+            if let Some(entry) = out.iter_mut().find(|(k, _)| *k == name) {
+                entry.1.1 = value[0];
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether the OLED's ACTUATION ICON setting is on.
+    pub fn actuation_icon(&mut self) -> Result<bool, Error> {
+        Ok(self.ask(&[0x9E], None)?[0] != 0)
+    }
+
+    /// Sets where these keys actuate, at the nearest firmware level, and returns the level used. LGUI can't be changed.
+    pub fn set_actuation(&mut self, keys: &Keys, mm: f64) -> Result<f64, Error> {
+        let (level, press, release) = actuation_level(mm)?;
+        self.set_actuation_points(keys, press, release)?;
+        Ok(level)
+    }
+
+    /// The same in the firmware's own units, n/255 of each key's range.
+    pub fn set_actuation_points(&mut self, keys: &Keys, press: u8, release: u8) -> Result<(), Error> {
+        let names: Vec<&str> = self.names_to_change(keys)?.into_iter().filter(|n| *n != "LGUI").collect();
+        for part in names.chunks(20) {
+            let mut payload = vec![0x31, part.len() as u8];
+            payload.extend(part.iter().flat_map(|n| [hid_of(n), press, release]));
+            self.write(&payload)?;
+        }
+        Ok(())
+    }
+
+    /// Sets each key's mode byte: rapid trigger on, or 0 for off.
+    pub fn set_mode(&mut self, keys: &Keys, mode: u8) -> Result<(), Error> {
+        let names = self.names_to_change(keys)?;
+        for part in names.chunks(30) {
+            let mut payload = vec![0x32, part.len() as u8];
+            payload.extend(part.iter().flat_map(|n| [hid_of(n), mode]));
+            self.write(&payload)?;
+        }
+        Ok(())
+    }
+
+    /// How far each key moves, in mm, before rapid trigger presses it again or lets it go.
+    pub fn rapid_distance(&mut self, keys: &Keys) -> Result<PerKey<f64>, Error> {
+        let names = self.names_or_all(keys)?;
+        Ok(self.per_key(0xB4, 2, 2, &names)?.into_iter().map(|(n, v)| (n, f64::from(v[0]) / 10.0)).collect())
+    }
+
+    /// Sets the rapid trigger distance, 0.1 to 4.0 mm in tenths, and returns the distance used.
+    pub fn set_rapid_distance(&mut self, keys: &Keys, mm: f64) -> Result<f64, Error> {
+        let tenths = (mm * 10.0).round_ties_even();
+        if !(1.0..=40.0).contains(&tenths) {
+            return Err(Error::Invalid(format!(
+                "the rapid trigger distance must be from 0.1 to 4.0 mm, not {}",
+                float_repr(mm)
+            )));
+        }
+        let tenths = tenths as u8;
+        let names = self.names_to_change(keys)?;
+        for part in names.chunks(30) {
+            let mut payload = vec![0x34, part.len() as u8];
+            payload.extend(part.iter().flat_map(|n| [hid_of(n), tenths]));
+            self.write(&payload)?;
+        }
+        Ok(f64::from(tenths) / 10.0)
+    }
+
+    /// Whether rapid tap is on, and its pairs of keys.
+    pub fn rapid_tap(&mut self) -> Result<(bool, Vec<Pair>), Error> {
+        let on =
+            self.ask(&[0x9A], Some(&|r: &[u8]| r.len() >= 2 && r[0] <= 1 && r[1..].iter().all(|&b| b == 0)))?[0] == 1;
+        let pairs = RAPID_TAP_PAIRS as u8;
+        let valid = |r: &[u8]| r.len() >= 3 + 6 * RAPID_TAP_PAIRS && r[0] == 0x9B && r[2] == pairs && r[3] == 0;
+        let reply = self.ask(&[0x9B, pairs, 0], Some(&valid))?;
+        let name = |hid: u8| sensor_by_hid(hid).map_or_else(|| format!("{hid:#04x}"), |s| s.name.to_owned());
+        let mode = |m: u8| {
+            RAPID_TAP_MODES.iter().find(|(_, v)| *v == m).map_or_else(|| m.to_string(), |(n, _)| (*n).to_owned())
+        };
+        let found = (0..RAPID_TAP_PAIRS)
+            .map(|i| (reply[4 + 6 * i], reply[5 + 6 * i], reply[6 + 6 * i] & 0x7F))
+            .filter(|&(a, b, _)| a != 0 && b != 0)
+            .map(|(a, b, m)| Pair { a: name(a), b: name(b), mode: mode(m) })
+            .collect();
+        Ok((on, found))
+    }
+
+    /// Turns rapid tap on or off and/or replaces its pairs, up to 10. `None` keeps either as it is.
+    pub fn set_rapid_tap(&mut self, on: Option<bool>, pairs: Option<&[Pair]>) -> Result<(), Error> {
+        if let Some(pairs) = pairs {
+            if pairs.len() > RAPID_TAP_PAIRS {
+                return Err(Error::Invalid(format!("rapid tap takes up to {RAPID_TAP_PAIRS} pairs")));
+            }
+            let mut payload = vec![0x1B, RAPID_TAP_PAIRS as u8];
+            for slot in 0..RAPID_TAP_PAIRS {
+                let record = match pairs.get(slot) {
+                    Some(pair) => {
+                        let (a, b) = (key_name(&pair.a)?, key_name(&pair.b)?);
+                        if a == b {
+                            return Err(Error::Invalid(format!(
+                                "a rapid tap pair needs two different keys, not {a} twice"
+                            )));
+                        }
+                        let mode = RAPID_TAP_MODES.iter().find(|(n, _)| *n == pair.mode).ok_or_else(|| {
+                            Error::Invalid(format!(
+                                "the rapid tap mode is one of last, first, second, neither, not {}",
+                                pair.mode
+                            ))
+                        })?;
+                        [slot as u8, hid_of(a), hid_of(b), mode.1]
+                    }
+                    None => [slot as u8, 0, 0, 0], // an empty slot: the firmware skips a pair with no keys
+                };
+                payload.extend(record);
+                if slot < RAPID_TAP_PAIRS - 1 {
+                    payload.extend([0, 0]);
+                }
+            }
+            self.write(&payload)?;
+        }
+        if let Some(on) = on {
+            self.write(&[0x1A, u8::from(on)])?;
+        }
+        Ok(())
+    }
+
+    /// Where each key's deeper press starts, or `None` for a key whose second point is still at the very bottom.
+    pub fn deep_actuation(&mut self, keys: &Keys) -> Result<PerKey<Option<Point>>, Error> {
+        let names = self.names_or_all(keys)?;
+        let mut out = Vec::new();
+        for part in names.chunks(20) {
+            let hids: Vec<u8> = part.iter().map(|n| hid_of(n)).collect();
+            let mut request = vec![0xB3, 2, part.len() as u8];
+            request.extend(hids.iter().flat_map(|&h| [h, 0, 0]));
+            let valid = |r: &[u8]| r.len() >= 3 * hids.len() && hids.iter().enumerate().all(|(i, &h)| r[3 * i] == h);
+            let reply = self.ask(&request, Some(&valid))?;
+            for (i, name) in part.iter().enumerate() {
+                let (press, release) = (reply[3 * i + 1], reply[3 * i + 2]);
+                put(&mut out, name, (press < DEEP_OFF).then(|| Point::from_raw(press, release)));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Sets where these keys' deeper press starts, at the nearest firmware level, or `None` to put it back at the
+    /// bottom. The keyboard ignores a point shallower than the key's first one, and LGUI can't have one.
+    pub fn set_deep_actuation(&mut self, keys: &Keys, mm: Option<f64>) -> Result<(), Error> {
+        let (press, release) = match mm {
+            None => (DEEP_OFF, DEEP_OFF),
+            Some(mm) => {
+                let (_, press, release) = actuation_level(mm)?;
+                (press, release)
+            }
+        };
+        let names: Vec<&str> = self.names_to_change(keys)?.into_iter().filter(|n| *n != "LGUI").collect();
+        for part in names.chunks(20) {
+            let mut payload = vec![0x33, 2, part.len() as u8];
+            payload.extend(part.iter().flat_map(|n| [hid_of(n), press, release]));
+            self.write(&payload)?;
+        }
+        Ok(())
+    }
+
+    /// Which of the five saved configs is active: the number on the OLED's home screen.
+    pub fn active_slot(&mut self) -> Result<u8, Error> {
+        Ok(self.ask(&[0xE2], None)?[0])
+    }
+
+    /// Writes all current settings to flash over saved config 1 to 5. The firmware does no range check, so it's here.
+    pub fn save_to_keyboard(&mut self, slot: i64) -> Result<(), Error> {
+        let slot = u8::try_from(slot)
+            .ok()
+            .filter(|s| (1..=5).contains(s))
+            .ok_or_else(|| Error::Invalid(format!("config slot must be 1 to 5, not {slot}")))?;
+        self.write(&[SAVE, slot])?;
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            match self.ask(&[0xE2], None) {
+                Ok(_) => return Ok(()),
+                Err(Error::Disconnected(_)) if Instant::now() <= deadline => {} // busy while it writes
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    /// What each key does on a layer: 0 normally, 1 while the SteelSeries key is held, 2 on a deeper press.
+    pub fn bindings(&mut self, layer: i64, keys: Option<&[String]>) -> Result<PerKey<Record>, Error> {
+        let layer = u8::try_from(layer)
+            .ok()
+            .filter(|l| *l <= 2)
+            .ok_or_else(|| Error::Invalid(format!("layer must be 0, 1 or 2, not {layer}")))?;
+        let names: Vec<&'static str> = match keys {
+            None => keys::bind_hids().filter(|(_, hid)| layer != 2 || keys::is_deep(*hid)).map(|(n, _)| n).collect(),
+            Some(keys) => {
+                let names = keys.iter().map(|k| bind_key(k)).collect::<Result<Vec<_>, _>>()?;
+                if names.iter().any(|n| keys::WHEEL_DIRECTIONS.contains(n)) {
+                    return Err(Error::Invalid("The wheel's bindings come from Keyboard.wheel().".to_owned()));
+                }
+                names
+            }
+        };
+        if layer == 2 {
+            // The firmware's read goes out of step after a key without a sensor, so never ask about one on this layer.
+            let flat: Vec<&str> = names.iter().filter(|n| !keys::is_deep(bind_hid(n).unwrap_or(0))).copied().collect();
+            if !flat.is_empty() {
+                return Err(Error::Invalid(format!("No sensor, so no deeper press: {}", flat.join(" "))));
+            }
+        }
+        let mut out = Vec::new();
+        for part in names.chunks(10) {
+            let hids: Vec<u8> = part.iter().map(|n| bind_hid(n).expect("bindable")).collect();
+            let mut request = vec![0xE3, layer, part.len() as u8];
+            request.extend(hids.iter().flat_map(|&h| [h, 0, 0, 0, 0, 0]));
+            let valid = |r: &[u8]| r.len() >= 6 * hids.len() && hids.iter().enumerate().all(|(i, &h)| r[6 * i] == h);
+            let reply = self.ask(&request, Some(&valid))?;
+            for (i, name) in part.iter().enumerate() {
+                put(&mut out, name, reply[6 * i + 1..6 * i + 6].try_into().expect("five bytes"));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Rebinds keys on one layer. On the SteelSeries layer, a key that does something lights up while the layer is
+    /// on, as the keyboard's own ones do.
+    pub fn set_bindings(&mut self, layer: u8, changes: &[(String, Record)]) -> Result<(), Error> {
+        let items: Vec<(u8, Record)> = changes
+            .iter()
+            .map(|(name, record)| {
+                let name = bind_key(name)?;
+                let hid = bind_hid(name).ok_or_else(|| Error::Invalid(format!("{name} is set with set_wheel")))?;
+                Ok((hid, *record))
+            })
+            .collect::<Result<_, Error>>()?;
+        for part in items.chunks(10) {
+            let mut payload = vec![0x63, layer, part.len() as u8];
+            payload.extend(part.iter().flat_map(|(hid, record)| std::iter::once(*hid).chain(*record)));
+            self.write(&payload)?;
+        }
+        if layer == 1 {
+            let mut lights = self.layer_lights()?;
+            for (hid, record) in &items {
+                if record[0] == 0 {
+                    lights.remove(hid);
+                } else {
+                    lights.insert(*hid);
+                }
+            }
+            self.set_layer_lights(&lights)?;
+        }
+        Ok(())
+    }
+
+    /// HID usages of the keys that light up while the SteelSeries layer is on.
+    pub fn layer_lights(&mut self) -> Result<BTreeSet<u8>, Error> {
+        let reply = self.ask(&[0xCD], Some(&|r: &[u8]| r.len() >= 32))?;
+        Ok((0..=255u8).filter(|&hid| reply[usize::from(hid / 8)] >> (hid % 8) & 1 == 1).collect())
+    }
+
+    /// The colour the SteelSeries layer's keys glow in while it's on.
+    pub fn layer_light_color(&mut self) -> Result<[u8; 3], Error> {
+        let reply = self.ask(&[0xCE], Some(&|r: &[u8]| r.len() >= 3))?;
+        Ok([reply[0], reply[1], reply[2]])
+    }
+
+    pub fn set_layer_light_color(&mut self, rgb: [u8; 3]) -> Result<(), Error> {
+        self.write(&[0x4E, rgb[0], rgb[1], rgb[2]])
+    }
+
+    /// Lights exactly these keys while the SteelSeries layer is on.
+    pub fn set_layer_lights(&mut self, hids: &BTreeSet<u8>) -> Result<(), Error> {
+        let mut payload = vec![0x4D];
+        payload.extend(
+            (0..32).map(|byte| (0..8).fold(0u8, |m, bit| m | u8::from(hids.contains(&(byte * 8 + bit))) << bit)),
+        );
+        self.write(&payload)
+    }
+
+    /// What turning the volume wheel does, normally (0) or while the SteelSeries key is held (1): (up, down).
+    pub fn wheel(&mut self, layer: i64) -> Result<(Record, Record), Error> {
+        let layer = u8::try_from(layer)
+            .ok()
+            .filter(|l| *l <= 1)
+            .ok_or_else(|| Error::Invalid(format!("the wheel has layer 0 or 1, not {layer}")))?;
+        let reply = self.ask(&[0xE4, layer], Some(&|r: &[u8]| r.len() >= 10))?;
+        Ok((reply[..5].try_into().expect("five"), reply[5..10].try_into().expect("five")))
+    }
+
+    pub fn set_wheel(&mut self, layer: u8, up: Record, down: Record) -> Result<(), Error> {
+        let mut payload = vec![0x64, layer];
+        payload.extend(up.iter().chain(&down));
+        self.write(&payload)
+    }
+
+    /// The HID usage of the key that turns on the SteelSeries layer while held.
+    pub fn layer_key(&mut self) -> Result<u8, Error> {
+        Ok(self.ask(&[0xE0], None)?[0])
+    }
+
+    pub fn set_layer_key(&mut self, key: &str) -> Result<(), Error> {
+        let name = bind_key(key)?;
+        let hid =
+            bind_hid(name).ok_or_else(|| Error::Invalid(format!("{name} can't turn on the SteelSeries layer")))?;
+        self.write(&[0x60, hid])
+    }
+
+    fn send_colors(&mut self, items: &[[u8; 4]]) -> Result<(), Error> {
+        for part in items.chunks(15) {
+            let mut payload = vec![0x3A, part.len() as u8];
+            payload.extend(part.iter().flatten());
+            self.send_light(&payload)?;
+        }
+        Ok(())
+    }
+
+    fn send_light(&mut self, payload: &[u8]) -> Result<(), Error> {
+        if !commands::is_light(payload[0]) {
+            return Err(Error::Invalid(format!("refused to send [{}]: not a lighting command", payload[0])));
+        }
+        self.write(payload)
+    }
+
+    /// Sets key colours until changed, cleared, or the keyboard is replugged.
+    pub fn set_colors(&mut self, colors: &[(String, [u8; 3])]) -> Result<(), Error> {
+        let items =
+            colors.iter().map(|(key, [r, g, b])| Ok([led_hid(key)?, *r, *g, *b])).collect::<Result<Vec<_>, Error>>()?;
+        self.send_colors(&items)
+    }
+
+    /// Every key on the board, including the ones with no sensor.
+    pub fn set_all_colors(&mut self, r: u8, g: u8, b: u8) -> Result<(), Error> {
+        let items: Vec<[u8; 4]> = keys::LED_HIDS.iter().map(|&hid| [hid, r, g, b]).collect();
+        self.send_colors(&items)
+    }
+
+    /// Back to the keyboard's normal lighting.
+    pub fn clear_colors(&mut self) -> Result<(), Error> {
+        self.send_light(&[0x3B])
+    }
+}
+
+/// D7 replies carry no ID. A stray report (menu use on the keyboard sends some) is mostly zeros; sensors never read 0.
+fn valid_bank(reply: &[u8]) -> bool {
+    reply.len() >= 56 && reply[..56].chunks(2).all(|v| (1..4096).contains(&u16::from_le_bytes([v[0], v[1]])))
+}

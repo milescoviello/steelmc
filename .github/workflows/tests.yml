@@ -45,7 +45,8 @@ jobs:
       - name: the fixtures match the Python tools they were recorded from
         run: |
           python3 arctis/record_fixtures.py
-          git diff --exit-code -- '*/tests/fixtures.json'
+          python3 apex-analog/record_fixtures.py
+          git diff --exit-code -- '*/tests/*.json'
 
   rust-msrv:
     runs-on: ubuntu-latest
