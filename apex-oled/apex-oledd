@@ -642,9 +642,11 @@ class Sensors:
     # --- slow paths (subprocess, polled on a thread) -----------------------
 
     def gpu_awake(self):
+        # A GPU with display outputs is a VGA controller (0x0300); most laptop
+        # dGPUs have none and are a 3D controller (0x0302).
         for d in glob.glob('/sys/bus/pci/devices/*'):
             if (self._read(d + '/vendor') == '0x10de'
-                    and self._read(d + '/class') == '0x030000'):
+                    and (self._read(d + '/class') or '')[:6] in ('0x0300', '0x0302')):
                 return self._read(d + '/power/runtime_status') == 'active'
         return False
 
@@ -732,17 +734,6 @@ class Sensors:
 
     def gamemode(self):
         return self._gamemode
-
-    def battery(self):
-        return self._read('/sys/class/power_supply/BAT0/capacity', int)
-
-    def headset(self):
-        """Arctis battery, present only while the headset is powered on."""
-        for p in glob.glob('/sys/class/power_supply/steelseries_headset_*'):
-            v = self._read(p + '/capacity', int)
-            if v is not None:
-                return v
-        return None
 
     def close(self):
         self._stop.set()
