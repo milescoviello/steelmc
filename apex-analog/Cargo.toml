@@ -11,6 +11,7 @@ repository.workspace = true
 name = "apex_analog"
 
 [dependencies]
+serde_json.workspace = true
 steelmc-common.workspace = true
 steelmc-hid.workspace = true
 

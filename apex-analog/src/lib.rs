@@ -8,6 +8,7 @@ pub mod commands;
 pub mod curve;
 pub mod keyboard;
 pub mod keys;
+pub mod remote;
 
 pub use keyboard::Keyboard;
 pub use keys::Keys;
@@ -173,5 +174,39 @@ impl Keyboard<Direct<Hidraw>> {
             OpenError::Other(_, e) => Error::Apex(format!("Can't open {shown}: {e}")),
         })?;
         Keyboard::new(Direct::new(io, std::thread::sleep), &shown, &firmware, product)
+    }
+}
+
+impl Link for Box<dyn Link> {
+    fn ask(&mut self, payload: &[u8], valid: Check) -> Result<Vec<u8>, Error> {
+        (**self).ask(payload, valid)
+    }
+    fn write(&mut self, payload: &[u8]) -> Result<(), Error> {
+        (**self).write(payload)
+    }
+    fn experimental(&mut self, model: &str) {
+        (**self).experimental(model);
+    }
+}
+
+/// Whether this program runs as one of the daemon's jobs.
+pub fn in_job() -> bool {
+    std::env::var_os("APEX_ANALOG_JOB").is_some_and(|v| !v.is_empty())
+}
+
+impl Keyboard<Box<dyn Link>> {
+    /// Through the daemon if one is running, so any number of programs can share the keyboard; directly otherwise.
+    pub fn open() -> Result<Keyboard<Box<dyn Link>>, Error> {
+        let mut daemon = match remote::Remote::connect(&remote::socket_path()) {
+            Ok(daemon) => daemon,
+            Err(_) if in_job() => return Err(Error::NotFound("The apex-analog daemon isn't running.".to_owned())),
+            Err(_) => return Keyboard::open_direct().map(Keyboard::boxed),
+        };
+        let info: serde_json::Value = serde_json::from_slice(&daemon.call(remote::OPEN, &[])?)
+            .map_err(|e| Error::Apex(format!("The apex-analog daemon answered oddly: {e}")))?;
+        let text = |key: &str| info[key].as_str().map(str::to_owned);
+        let (node, firmware) = (text("node").unwrap_or_default(), text("firmware").unwrap_or_default());
+        let product = text("product").unwrap_or_else(|| "1640".to_owned());
+        Keyboard::new(Box::new(daemon), &node, &firmware, &product)
     }
 }

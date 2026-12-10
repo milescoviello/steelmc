@@ -129,6 +129,23 @@ impl<L: Link> Keyboard<L> {
         Ok(keyboard)
     }
 
+    /// The same keyboard behind a boxed link, so either kind of link fits one type.
+    pub fn boxed(self) -> Keyboard<Box<dyn Link>>
+    where
+        L: 'static,
+    {
+        Keyboard {
+            link: Box::new(self.link),
+            node: self.node,
+            firmware: self.firmware,
+            product: self.product,
+            model: self.model,
+            changes: self.changes,
+            calibration: self.calibration,
+            keys: self.keys,
+        }
+    }
+
     pub fn writable(&self) -> bool {
         self.changes != Changes::ReadOnly
     }
