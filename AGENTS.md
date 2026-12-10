@@ -32,7 +32,7 @@ Rust (`rust-version` in `Cargo.toml`).
 - Every fixed bug gets a regression test.
 - The tools are moving from Python to Rust (#20). A Rust tool replaces its Python one only when it sends the same
   reports and prints the same output for every recorded case (`<tool>/tests/fixtures.json`, recorded from the Python
-  with `hid/trace.py`). `unsafe` lives only in `hid/`, each block with a `SAFETY:` comment.
+  with `hid/record.py`). `unsafe` lives only in `hid/`, each block with a `SAFETY:` comment.
 
 ## GitHub workflow
 
