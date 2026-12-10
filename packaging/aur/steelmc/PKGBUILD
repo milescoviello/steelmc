@@ -3,10 +3,11 @@ pkgname=steelmc
 pkgver=1.0.0
 pkgrel=1
 pkgdesc="Configure SteelSeries mice, keyboards, headsets and more on Linux, with no vendor software"
-arch=('any')
+arch=('x86_64')
 url="https://github.com/milescoviello/steelmc"
 license=('MIT')
 depends=('python' 'pyside6' 'python-pillow' 'bash')
+makedepends=('cargo')
 optdepends=('kdotool: switch setups by the focused window on KDE (apex-analog auto)'
             'libpulse: the music lighting effect (parec)'
             'wireplumber: volume shortcuts (wpctl)'
@@ -15,14 +16,27 @@ install=steelmc.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')  # set by updpkgsums once v1.0.0 is tagged
 
+prepare() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    make
+}
+
 check() {
     cd "$pkgname-$pkgver"
     for dir in aerox arctis devices; do
         (cd "$dir" && python -m unittest -q)
     done
+    RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target cargo test --workspace --frozen --quiet
 }
 
 package() {
     cd "$pkgname-$pkgver"
-    make DESTDIR="$pkgdir" PREFIX=/usr LICDIR=/usr/share/licenses/$pkgname install
+    make DESTDIR="$pkgdir" PREFIX=/usr LICDIR=/usr/share/licenses/$pkgname TARGETDIR=target install
 }

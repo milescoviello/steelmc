@@ -1,6 +1,7 @@
 #!/bin/sh
 # Install every tool here, and the app, for you: commands in ~/.local/bin, the app in your menu. Works on any distro.
-# It installs what's missing (Python, PySide6 for the app, Pillow for the keyboard's screen) with your distro's own
+# It installs what's missing (Python, Rust's cargo for the tools in Rust, PySide6 for the app, Pillow for the
+# keyboard's screen) with your distro's own
 # packages, adds the udev rules so the devices open without sudo, and loads uinput at boot. Each step is safe to run
 # again. --yes answers yes to every question.
 set -eu
@@ -22,23 +23,25 @@ ask() {  # ask "question": true for yes
 has_qt() { python3 -c 'import PySide6.QtWidgets' 2>/dev/null; }
 venv="$HOME/.local/share/steelmc/venv"  # PySide6 from PyPI, just for the app, where the distro doesn't package it
 missing=""
-command -v python3 >/dev/null 2>&1 || missing="python3"
-if [ -z "$missing" ]; then
+if command -v python3 >/dev/null 2>&1; then
     has_qt || [ -x "$venv/bin/python" ] || missing="$missing PySide6"
     python3 -c 'import PIL' 2>/dev/null || missing="$missing Pillow"
+else
+    missing=" python3"
 fi
+command -v cargo >/dev/null 2>&1 || missing="$missing cargo"
 if [ -n "$missing" ]; then
     id="" id_like=""
     [ -r /etc/os-release ] && . /etc/os-release && id="${ID:-}" && id_like="${ID_LIKE:-}"
     # base: Python and Pillow (and venv, for the PyPI fallback); qt: PySide6, which not every release packages
     case " $id $id_like " in
-        *" arch "*|*" manjaro "*|*" endeavouros "*) base="pacman -S --needed python python-pillow"; qt="pacman -S --needed pyside6" ;;
-        *" debian "*|*" ubuntu "*) base="apt-get install -y python3 python3-pil python3-venv"; qt="apt-get install -y python3-pyside6.qtwidgets" ;;
-        *" fedora "*|*" rhel "*) base="dnf install -y python3 python3-pillow"; qt="dnf install -y python3-pyside6" ;;
-        *" opensuse"*|*" suse "*) base="zypper install -y python3 python3-Pillow"; qt="zypper install -y python3-pyside6" ;;
-        *" gentoo "*) base="emerge --noreplace dev-python/pillow"; qt="emerge --noreplace dev-python/pyside" ;;
-        *" void "*) base="xbps-install -y python3 python3-Pillow"; qt="xbps-install -y python3-pyside6" ;;
-        *" alpine "*) base="apk add python3 py3-pillow"; qt="apk add py3-pyside6" ;;
+        *" arch "*|*" manjaro "*|*" endeavouros "*) base="pacman -S --needed python python-pillow rust"; qt="pacman -S --needed pyside6" ;;
+        *" debian "*|*" ubuntu "*) base="apt-get install -y python3 python3-pil python3-venv cargo"; qt="apt-get install -y python3-pyside6.qtwidgets" ;;
+        *" fedora "*|*" rhel "*) base="dnf install -y python3 python3-pillow cargo"; qt="dnf install -y python3-pyside6" ;;
+        *" opensuse"*|*" suse "*) base="zypper install -y python3 python3-Pillow cargo"; qt="zypper install -y python3-pyside6" ;;
+        *" gentoo "*) base="emerge --noreplace dev-python/pillow virtual/rust"; qt="emerge --noreplace dev-python/pyside" ;;
+        *" void "*) base="xbps-install -y python3 python3-Pillow cargo"; qt="xbps-install -y python3-pyside6" ;;
+        *" alpine "*) base="apk add python3 py3-pillow cargo"; qt="apk add py3-pyside6" ;;
         *) base=""; qt="" ;;
     esac
     echo "Missing:$missing"
@@ -48,9 +51,10 @@ if [ -n "$missing" ]; then
         # shellcheck disable=SC2086
         has_qt || sudo $qt 2>/dev/null || echo "Your distro doesn't package PySide6 for this release."
     elif [ -z "$base" ]; then
-        echo "Install Python 3, PySide6 and Pillow with your package manager, then run this again."
+        echo "Install Python 3, Rust's cargo, PySide6 and Pillow with your package manager, then run this again."
     fi
     command -v python3 >/dev/null 2>&1 || { echo "Python 3 is needed for everything here."; exit 1; }
+    command -v cargo >/dev/null 2>&1 || echo "Without cargo, the tools in Rust are skipped. https://rustup.rs has it for any distro."
     if ! has_qt && [ ! -x "$venv/bin/python" ] && ask "Get PySide6 for the app from PyPI instead, into $venv?"; then
         echo "Getting PySide6 from PyPI (a few hundred MB)..."
         # PyPI's Qt brings its own libraries but not these system ones; desktops have them, minimal installs may not
@@ -62,7 +66,7 @@ fi
 
 # ---- the tools, their udev rules, and the app ------------------------------------------------------------------------
 sh "$repo/aerox/install.sh"
-sh "$repo/arctis/install.sh"
+sh "$repo/arctis/install.sh" || echo "arctis wasn't installed."
 sh "$repo/devices/install.sh"
 sh "$repo/apex-analog/install.sh"
 bash "$repo/apex-oled/install.sh"

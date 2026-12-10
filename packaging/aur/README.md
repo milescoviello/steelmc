@@ -3,7 +3,7 @@
 - `steelmc-git` builds the newest commit on main.
 - `steelmc` builds a tagged release (set `pkgver`, then `updpkgsums` once the tag exists).
 
-Both run `make DESTDIR="$pkgdir" PREFIX=/usr install` from the top of the repo, then the `steelmc.install` hooks reload udev and load uinput.
+Both build the tools in Rust with `make` (cargo), run `make DESTDIR="$pkgdir" PREFIX=/usr install` from the top of the repo, then the `steelmc.install` hooks reload udev and load uinput.
 
 To publish or update one (needs an AUR account with an SSH key):
 

@@ -29,6 +29,21 @@ pub trait Transport {
     fn get_feature(&mut self, id: u8, len: usize) -> io::Result<Vec<u8>>;
 }
 
+impl<T: Transport + ?Sized> Transport for &mut T {
+    fn write(&mut self, report: &[u8]) -> io::Result<()> {
+        (**self).write(report)
+    }
+    fn read(&mut self, len: usize, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
+        (**self).read(len, timeout)
+    }
+    fn set_feature(&mut self, report: &[u8]) -> io::Result<()> {
+        (**self).set_feature(report)
+    }
+    fn get_feature(&mut self, id: u8, len: usize) -> io::Result<Vec<u8>> {
+        (**self).get_feature(id, len)
+    }
+}
+
 /// Lowercase hex without separators, as the fixtures store reports.
 pub fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;

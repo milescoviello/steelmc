@@ -27,8 +27,9 @@ jobs:
       - name: tests
         run: |
           for dir in update aerox arctis devices; do (cd "$dir" && python3 -m unittest -q); done
+          cargo test --workspace --locked --quiet
       - name: install tree
-        run: make DESTDIR="$PWD/build/root" PREFIX=/usr install
+        run: make && make DESTDIR="$PWD/build/root" PREFIX=/usr install
       - name: nfpm
         run: |
           curl -sSL -o nfpm.tar.gz https://github.com/goreleaser/nfpm/releases/download/v2.41.1/nfpm_2.41.1_Linux_x86_64.tar.gz
@@ -50,9 +51,9 @@ jobs:
           cat >> notes.md <<'NOTES'
 
           **Install:** download the package for your distro below and open it, or:
-          - Debian, Ubuntu, Mint, Pop!_OS: `sudo apt install ./steelmc_*_all.deb`
-          - Fedora: `sudo dnf install ./steelmc-*.noarch.rpm` (openSUSE: `sudo zypper install --allow-unsigned-rpm ./steelmc-*.noarch.rpm`)
-          - Arch: `sudo pacman -U steelmc-*-any.pkg.tar.zst`
+          - Debian, Ubuntu, Mint, Pop!_OS: `sudo apt install ./steelmc_*_amd64.deb`
+          - Fedora: `sudo dnf install ./steelmc-*.x86_64.rpm` (openSUSE: `sudo zypper install --allow-unsigned-rpm ./steelmc-*.x86_64.rpm`)
+          - Arch: `sudo pacman -U steelmc-*-x86_64.pkg.tar.zst`
 
           **Update later:** `steelmc-update`, or the Update button the app shows when a new version is out.
           NOTES
