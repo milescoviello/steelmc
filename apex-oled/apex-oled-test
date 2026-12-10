@@ -1311,6 +1311,30 @@ def t_cpu_temp():
             eq(cpu_temp(), 52, 'Intel package')
 
 
+@check('the NVIDIA GPU counts as a VGA or a 3D controller, but its audio function does not')
+def t_gpu_awake():
+    with tempfile.TemporaryDirectory() as root:
+        def device(slot, cls, status):
+            d = Path(root) / slot
+            (d / 'power').mkdir(parents=True)
+            (d / 'vendor').write_text('0x10de\n')
+            (d / 'class').write_text(cls + '\n')
+            (d / 'power' / 'runtime_status').write_text(status + '\n')
+
+        real_glob = oledd.glob.glob
+        sensors = oledd.Sensors.__new__(oledd.Sensors)
+        with patch.object(oledd.glob, 'glob',
+                          side_effect=lambda pattern: real_glob(pattern.replace('/sys/bus/pci/devices', root))):
+            device('0000:01:00.1', '0x040300', 'active')
+            eq(sensors.gpu_awake(), False, 'audio function only')
+            device('0000:01:00.0', '0x030200', 'active')
+            eq(sensors.gpu_awake(), True, '3D controller, active')
+            (Path(root) / '0000:01:00.0' / 'power' / 'runtime_status').write_text('suspended\n')
+            eq(sensors.gpu_awake(), False, '3D controller, suspended')
+            (Path(root) / '0000:01:00.0' / 'class').write_text('0x030000\n')
+            (Path(root) / '0000:01:00.0' / 'power' / 'runtime_status').write_text('active\n')
+            eq(sensors.gpu_awake(), True, 'VGA controller, active')
+
 @check('GameSource claims the screen on a live MangoHud log, without gamemode')
 def t_game_fps_source():
     import time
