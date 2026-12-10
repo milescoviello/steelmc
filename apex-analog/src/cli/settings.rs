@@ -306,7 +306,7 @@ impl PresetAction {
 }
 
 /// Puts keys back to a saved `{"W": [press, release, mode]}`.
-fn apply_preset(kb: &mut Board, keys: &serde_json::Map<String, Value>) -> Result<(), Error> {
+pub(super) fn apply_preset(kb: &mut Board, keys: &serde_json::Map<String, Value>) -> Result<(), Error> {
     let mut points: Vec<((u8, u8), Vec<String>)> = Vec::new();
     let mut modes: Vec<(u8, Vec<String>)> = Vec::new();
     for (key, value) in keys {

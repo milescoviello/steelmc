@@ -4,8 +4,10 @@ use super::Context;
 use super::screen::Screen;
 use crate::Error;
 use crate::curve::TRAVEL_MM;
+use crate::effects::EffectOptions;
 use crate::keys::{Keys, key_names};
-use crate::lights::{Board, Glow, GlowOverNormal, Lighting, Rgb, Ripple};
+use crate::lights::{Board, Lighting, Rgb};
+use crate::net::{OscSink, ServeSink, Sink, UdpSink, host_port, is_loopback};
 use crate::press::Tracker;
 use crate::profile::{TypingProfile, TypingRecorder, key_health};
 use crate::remote::{JOB, OFF};
@@ -105,7 +107,7 @@ fn stream<'l>(
 }
 
 /// The keys a command names, or `None` for every key (`all` or nothing given).
-fn selected(keys: Option<&str>) -> Result<Option<Vec<&'static str>>, Error> {
+pub(super) fn selected(keys: Option<&str>) -> Result<Option<Vec<&'static str>>, Error> {
     match keys {
         None | Some("all") => Ok(None),
         Some(text) => key_names(&Keys::Text(text.to_owned())),
@@ -194,6 +196,55 @@ pub fn bars(ctx: &mut Context, keys: Option<&str>, hz: Option<f64>) -> Result<i3
     Ok(0)
 }
 
+/// Where `stream` sends its updates besides stdout.
+pub struct Outputs<'a> {
+    pub udp: Option<&'a str>,
+    pub osc: Option<&'a str>,
+    pub serve: Option<u16>,
+}
+
+impl Outputs<'_> {
+    /// Whether any is asked for. Port 0 is no server, as it gives no port anyone could know to connect to.
+    pub fn any(&self) -> bool {
+        self.udp.is_some() || self.osc.is_some() || self.serve.is_some_and(|p| p != 0)
+    }
+
+    fn sinks(&self, keys: Option<&str>) -> Result<Vec<Box<dyn Sink>>, Error> {
+        if self.any() {
+            let targets: Vec<&str> = [self.udp, self.osc].into_iter().flatten().collect();
+            let Some(keys) = keys.filter(|k| !k.is_empty()) else {
+                return Err(Error::Invalid(
+                    "Network outputs need --keys, for example --keys WASD, so everything you type isn't sent out. --keys \
+                     all sends every key, on this machine only."
+                        .to_owned(),
+                ));
+            };
+            if keys == "all" {
+                for target in &targets {
+                    if !is_loopback(&host_port(target)?.0) {
+                        return Err(Error::Invalid(
+                            "--keys all would send everything you type off this machine, passwords included. List the keys \
+                             you want."
+                                .to_owned(),
+                        ));
+                    }
+                }
+            }
+        }
+        let mut sinks: Vec<Box<dyn Sink>> = Vec::new();
+        if let Some(udp) = self.udp {
+            sinks.push(Box::new(UdpSink::new(udp)?));
+        }
+        if let Some(osc) = self.osc {
+            sinks.push(Box::new(OscSink::new(osc)?));
+        }
+        if let Some(port) = self.serve.filter(|p| *p != 0) {
+            sinks.push(Box::new(ServeSink::new(port)?));
+        }
+        Ok(sinks)
+    }
+}
+
 pub fn stream_command(
     ctx: &mut Context,
     keys: Option<&str>,
@@ -201,8 +252,10 @@ pub fn stream_command(
     down: f64,
     up: f64,
     hz: Option<f64>,
+    outputs: &Outputs,
 ) -> Result<i32, Error> {
     let explicit = selected(keys)?;
+    let mut sinks = outputs.sinks(keys)?;
     let mut tracker = events.then(|| Tracker::new(down, up));
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(if events { 200.0 } else { 60.0 });
     let explicit_given = explicit.is_some();
@@ -212,8 +265,13 @@ pub fn stream_command(
         &as_keys(explicit.as_ref()),
         |ctx, depths, now| {
             let mut send = |message: Json| {
-                let _ = writeln!(ctx.out, "{}", message.dumps());
-                let _ = ctx.out.flush();
+                if sinks.is_empty() {
+                    let _ = writeln!(ctx.out, "{}", message.dumps());
+                    let _ = ctx.out.flush();
+                }
+                for sink in &mut sinks {
+                    sink.send(&message);
+                }
             };
             if let Some(tracker) = tracker.as_mut() {
                 for e in tracker.update(depths, now) {
@@ -252,20 +310,38 @@ pub struct LightOptions<'a> {
     pub color: Option<&'a str>,
     pub base: &'a str,
     pub fade: Option<f64>,
+    pub stats: &'a str,
+    pub port: u16,
+    pub redline: Option<f64>,
 }
 
 /// Effects that follow key depth, so they need every key read.
 pub const USES_DEPTH: [&str; 3] = ["glow", "ripple", "heatmap"];
 
-pub fn make_effect(o: &LightOptions) -> Result<Box<dyn Lighting>, Error> {
+pub fn make_effect(ctx: &Context, o: &LightOptions) -> Result<Box<dyn Lighting>, Error> {
     let color = o.color.map(rgb).transpose()?;
     let base = rgb(o.base)?;
-    Ok(match (o.effect, o.keep) {
-        ("glow", true) => Box::new(GlowOverNormal::new(color.unwrap_or([255, 255, 255]), o.fade.unwrap_or(0.1))),
-        ("glow", false) => Box::new(Glow::new(color.unwrap_or([255, 90, 0]), base, o.fade.unwrap_or(0.25))),
-        ("ripple", keep) => Box::new(Ripple::new(color.unwrap_or([0, 170, 255]), keep, base)),
-        (other, _) => return Err(Error::Invalid(format!("unknown effect {}. Effects: glow ripple", py_repr(other)))),
-    })
+    let totals = if o.effect == "heatmap" {
+        let path = ctx.paths.state("typing-profile.json");
+        path.exists()
+            .then(|| crate::config::load_json(&path).ok())
+            .flatten()
+            .map(|data| TypingProfile::from_json(&data).counts())
+    } else {
+        None
+    };
+    let options = EffectOptions {
+        name: o.effect.to_owned(),
+        color,
+        base,
+        fade: o.fade,
+        keep: o.keep,
+        stats: o.stats.split(',').map(str::to_owned).collect(),
+        port: o.port,
+        redline: o.redline,
+        totals,
+    };
+    crate::effects::make_effect(options, &ctx.inputs)
 }
 
 pub fn lights(
@@ -283,7 +359,7 @@ pub fn lights(
         ctx.say("Back to your normal lighting.");
         return Ok(0);
     }
-    let mut effect = make_effect(o)?;
+    let mut effect = make_effect(ctx, o)?;
     let names: Keys = match keys {
         Some(k) => as_keys(key_names(&Keys::Text(k.to_owned()))?.as_ref()),
         None if USES_DEPTH.contains(&o.effect) => Keys::All,
@@ -405,7 +481,7 @@ pub fn record(ctx: &mut Context, hz: Option<f64>) -> Result<i32, Error> {
             Err(e) => return Err(e),
         }
     };
-    let events = (ctx.key_events)();
+    let events = ctx.inputs.borrow_mut().key_events();
     let now = (ctx.clock)();
     let mut recorder = TypingRecorder::new(ctx.paths.state("typing-profile.json"), press_points, events, now);
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(60.0);

@@ -3,6 +3,7 @@
 
 use apex_analog::cli::{Context, main_with};
 use apex_analog::config::Paths;
+use apex_analog::inputs::{Audio, CarData, Inputs, Stats};
 use apex_analog::profile::KeySource;
 use apex_analog::{Direct, Keyboard, Link};
 use serde_json::Value;
@@ -13,6 +14,115 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 use steelmc_hid::{Replay, Transport, fixtures};
+
+/// Car data packets, one list per read.
+type Script = Rc<RefCell<Vec<Vec<(u8, f32, bool)>>>>;
+
+/// The rest of the computer, as the recording scripted it.
+#[derive(Clone)]
+struct ScriptedInputs {
+    audio: [f64; 14],
+    stats: Vec<(String, Vec<f64>)>,
+    packets: Script,
+    title: String,
+    presses: Vec<Vec<&'static str>>,
+}
+
+struct Levels([f64; 14]);
+
+impl Audio for Levels {
+    fn levels(&self) -> [f64; 14] {
+        self.0
+    }
+}
+
+/// Each reading's values in turn, the last one repeating.
+struct Readings(Vec<(String, Vec<f64>)>);
+
+impl Stats for Readings {
+    fn read(&mut self, name: &str) -> f64 {
+        match self.0.iter_mut().find(|(n, _)| n == name) {
+            Some((_, values)) if values.len() > 1 => values.remove(0),
+            Some((_, values)) => values[0],
+            None => 0.0,
+        }
+    }
+}
+
+struct Packets(Script);
+
+impl CarData for Packets {
+    fn packets(&mut self) -> Vec<(u8, f32, bool)> {
+        let mut script = self.0.borrow_mut();
+        if script.is_empty() { Vec::new() } else { script.remove(0) }
+    }
+}
+
+impl Inputs for ScriptedInputs {
+    fn audio(&mut self) -> Box<dyn Audio> {
+        Box::new(Levels(self.audio))
+    }
+    fn stats(&mut self) -> Box<dyn Stats> {
+        Box::new(Readings(self.stats.clone()))
+    }
+    fn car_data(&mut self, _port: u16) -> Result<Box<dyn CarData>, String> {
+        Ok(Box::new(Packets(Rc::clone(&self.packets))))
+    }
+    fn window_title(&mut self) -> Result<String, String> {
+        Ok(self.title.clone())
+    }
+    fn key_events(&mut self) -> Option<Box<dyn KeySource>> {
+        Some(Box::new(Scripted(self.presses.clone())))
+    }
+}
+
+fn floats(value: &Value) -> Vec<f64> {
+    value.as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default()
+}
+
+fn packet(p: &Value) -> (u8, f32, bool) {
+    let gear = u8::try_from(p[0].as_u64().expect("gear")).expect("gear");
+    (gear, p[1].as_f64().expect("rpm") as f32, p[2].as_bool().expect("light"))
+}
+
+fn scripted_inputs(case: &Value, presses: Vec<Vec<&'static str>>) -> ScriptedInputs {
+    let audio = floats(&case["audio"]);
+    let packets: Vec<Vec<(u8, f32, bool)>> = case["packets"]
+        .as_array()
+        .map(|calls| calls.iter().map(|call| call.as_array().expect("packets").iter().map(packet).collect()).collect())
+        .unwrap_or_default();
+    ScriptedInputs {
+        audio: std::array::from_fn(|i| audio.get(i).copied().unwrap_or(0.0)),
+        stats: case["stats"]
+            .as_object()
+            .map(|m| m.iter().map(|(k, v)| (k.clone(), floats(v))).collect())
+            .unwrap_or_default(),
+        packets: Rc::new(RefCell::new(packets)),
+        title: case["title"].as_str().unwrap_or("").to_owned(),
+        presses,
+    }
+}
+
+type Kept = std::sync::Arc<std::sync::Mutex<Vec<Value>>>;
+
+/// apex-oledd's socket: takes each message and answers it, keeping what it got.
+fn oledd_stand_in(path: &Path) -> (Kept, std::os::unix::net::UnixListener) {
+    use std::io::{BufRead, Write};
+    let listener = std::os::unix::net::UnixListener::bind(path).expect("bind");
+    let messages: Kept = std::sync::Arc::default();
+    let (kept, accepting) = (std::sync::Arc::clone(&messages), listener.try_clone().expect("clone"));
+    std::thread::spawn(move || {
+        for connection in accepting.incoming() {
+            let Ok(mut connection) = connection else { return };
+            let mut line = String::new();
+            if std::io::BufReader::new(&connection).read_line(&mut line).is_ok() && !line.is_empty() {
+                kept.lock().expect("lock").push(serde_json::from_str(&line).expect("json"));
+                let _ = connection.write_all(b"{\"ok\": true}\n");
+            }
+        }
+    });
+    (messages, listener)
+}
 
 /// Presses of keys with no sensor, scripted one list per call, as the recording had them.
 struct Scripted(Vec<Vec<&'static str>>);
@@ -58,7 +168,7 @@ fn tree(root: &Path) -> BTreeMap<String, String> {
             let path = entry.path();
             if path.is_dir() {
                 walk(root, &path, out);
-            } else {
+            } else if path.is_file() {
                 let name = path.strip_prefix(root).expect("inside").to_string_lossy().into_owned();
                 out.insert(name, std::fs::read_to_string(&path).unwrap_or_default());
             }
@@ -72,7 +182,7 @@ fn tree(root: &Path) -> BTreeMap<String, String> {
 /// An empty home with the files the case started with.
 fn prepare(case: &Value, home: &Path) {
     let _ = std::fs::remove_dir_all(home);
-    std::fs::create_dir_all(home).expect("home");
+    std::fs::create_dir_all(home.join("run")).expect("home");
     for (name, content) in case["files"].as_object().expect("files") {
         let path = home.join(name);
         std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");
@@ -109,6 +219,7 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default();
+    let oledd = case["oledd"].is_array().then(|| oledd_stand_in(&home.join("run/apex-oledd.sock")));
     let status = catch_unwind(AssertUnwindSafe(|| {
         let mut ctx = Context {
             out: &mut out,
@@ -139,7 +250,7 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
                 frame.set(frame.get() + 1);
                 false
             }),
-            key_events: Box::new(move || Some(Box::new(Scripted(presses.clone())) as Box<dyn KeySource>)),
+            inputs: Rc::new(RefCell::new(scripted_inputs(case, presses.clone()))),
         };
         main_with(argv, &mut ctx)
     }));
@@ -151,7 +262,12 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
             return problems;
         }
     };
-    let (out, err) = (String::from_utf8_lossy(&out).into_owned(), String::from_utf8_lossy(&err).into_owned());
+    let home_text = home.to_string_lossy().into_owned();
+    let (out, err) = (
+        String::from_utf8_lossy(&out).replace(&home_text, "$HOME"),
+        String::from_utf8_lossy(&err).replace(&home_text, "$HOME"),
+    );
+    problems.extend(oledd.and_then(|(messages, listener)| oledd_differs(case, &messages, listener)));
     let recorded = i32::try_from(case["status"].as_i64().expect("status")).expect("status");
     if status != recorded {
         problems.push(format!("status {status}, recorded {recorded}"));
@@ -167,6 +283,21 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
     if left != 0 {
         problems.push(format!("{left} recorded steps never happened"));
     }
+    problems.extend(files_differ(case, home));
+    problems
+}
+
+/// How what apex-oledd got differs from the recording, if it does.
+fn oledd_differs(case: &Value, messages: &Kept, listener: std::os::unix::net::UnixListener) -> Option<String> {
+    drop(listener);
+    let got = messages.lock().expect("lock").clone();
+    (Value::Array(got.clone()) != case["oledd"]).then(|| {
+        format!("apex-oledd got {} messages, recorded {}", got.len(), case["oledd"].as_array().map_or(0, Vec::len))
+    })
+}
+
+/// How the files left behind differ from the recording's, if they do.
+fn files_differ(case: &Value, home: &Path) -> Option<String> {
     let after: BTreeMap<String, String> = case["after"]
         .as_object()
         .expect("after")
@@ -175,9 +306,9 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
         .collect();
     let got = tree(home);
     if got != after {
-        problems.push(format!("files {got:?}\nrecorded {after:?}"));
+        return Some(format!("files {got:?}\nrecorded {after:?}"));
     }
-    problems
+    None
 }
 
 /// The keyboard model a case ran against.

@@ -5181,6 +5181,8 @@ def _runs_as_a_job(args):
         return False  # its output is the point: it prints to this terminal or pipe
     if args.command == "lights" and args.off:
         return False
+    if args.command == "auto" and args.example:
+        return False  # it only prints the example
     return True
 
 

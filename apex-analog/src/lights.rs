@@ -13,12 +13,17 @@ pub type Colors = Vec<(String, Rgb)>;
 pub trait Lighting {
     fn start(&mut self, kb: &mut Board) -> Result<(), Error>;
     fn update(&mut self, kb: &mut Board, depths: &[(&'static str, f64)], now: f64) -> Result<(), Error>;
-    /// Puts the normal lighting back. A keyboard that went away has its lighting reset anyway.
+    /// Puts the normal lighting back.
     fn stop(&mut self, kb: &mut Board) -> Result<(), Error> {
-        match kb.clear_colors() {
-            Ok(()) | Err(Error::Disconnected(_)) => Ok(()),
-            Err(e) => Err(e),
-        }
+        clear(kb)
+    }
+}
+
+/// The keyboard's normal lighting back. A keyboard that went away has its lighting reset anyway.
+pub fn clear(kb: &mut Board) -> Result<(), Error> {
+    match kb.clear_colors() {
+        Ok(()) | Err(Error::Disconnected(_)) => Ok(()),
+        Err(e) => Err(e),
     }
 }
 

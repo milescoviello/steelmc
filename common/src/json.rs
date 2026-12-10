@@ -27,6 +27,49 @@ impl Json {
         out
     }
 
+    /// The text Python's `json.dumps(value, indent=N)` writes: one item per line, nested N spaces deeper.
+    pub fn dumps_indented(&self, indent: usize) -> String {
+        let mut out = String::new();
+        self.write_indented(&mut out, indent, 0);
+        out
+    }
+
+    fn write_indented(&self, out: &mut String, indent: usize, depth: usize) {
+        let pad = |out: &mut String, depth: usize| {
+            out.push('\n');
+            out.push_str(&" ".repeat(indent * depth));
+        };
+        match self {
+            Json::List(items) if !items.is_empty() => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    pad(out, depth + 1);
+                    item.write_indented(out, indent, depth + 1);
+                }
+                pad(out, depth);
+                out.push(']');
+            }
+            Json::Obj(pairs) if !pairs.is_empty() => {
+                out.push('{');
+                for (i, (key, value)) in pairs.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    pad(out, depth + 1);
+                    write_str(key, out);
+                    out.push_str(": ");
+                    value.write_indented(out, indent, depth + 1);
+                }
+                pad(out, depth);
+                out.push('}');
+            }
+            other => other.write(out),
+        }
+    }
+
     fn write(&self, out: &mut String) {
         match self {
             Json::Null => out.push_str("null"),
@@ -147,6 +190,21 @@ mod tests {
         // json.dumps of the same dict in Python 3.14
         let want = r#"{"ready": true, "level": null, "mv": 3950, "bands": [0.0, -2.5, 1e+16], "name": "a\"b\\c\nd\u007f\u00e9\ud83d\ude00\ufffd", "empty": [], "none": {}}"#;
         assert_eq!(value.dumps(), want);
+    }
+
+    #[test]
+    fn indented_like_python() {
+        let value = Json::obj([
+            (
+                "rules",
+                Json::List(vec![Json::obj([("window", Json::from("BeamNG")), ("preset", Json::from("gaming"))])]),
+            ),
+            ("default", Json::obj([("preset", Json::from("typing"))])),
+            ("none", Json::List(vec![])),
+        ]);
+        // json.dumps(value, indent=2) in Python 3.14
+        let want = "{\n  \"rules\": [\n    {\n      \"window\": \"BeamNG\",\n      \"preset\": \"gaming\"\n    }\n  ],\n  \"default\": {\n    \"preset\": \"typing\"\n  },\n  \"none\": []\n}";
+        assert_eq!(value.dumps_indented(2), want);
     }
 
     #[test]

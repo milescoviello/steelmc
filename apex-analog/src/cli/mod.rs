@@ -2,6 +2,7 @@
 
 mod admin;
 mod binds;
+mod extras;
 mod info;
 mod live;
 mod screen;
@@ -42,8 +43,8 @@ pub struct Context<'a> {
     pub clock: Box<dyn FnMut() -> f64 + 'a>,
     /// Whether to stop now: Ctrl-C, or the daemon ending the job.
     pub stopped: Box<dyn FnMut() -> bool + 'a>,
-    /// Presses of the keys with no sensor, from the keyboard's own key events.
-    pub key_events: Box<dyn FnMut() -> Option<Box<dyn crate::profile::KeySource>> + 'a>,
+    /// What some commands read from the rest of the computer.
+    pub inputs: crate::effects::SharedInputs,
 }
 
 impl Context<'_> {
@@ -227,15 +228,73 @@ enum Command {
         /// --events: counts as released at this depth (default 0.3)
         #[arg(long, default_value_t = 0.3, value_name = "MM")]
         up: f64,
-        /// which keys to send, like WASD or W,A,SPACE
+        /// which keys to send, like WASD or W,A,SPACE. Required for network outputs; 'all' sends every key on this
+        /// machine only
         #[arg(long)]
         keys: Option<String>,
+        /// send each update as a JSON datagram
+        #[arg(long, value_name = "HOST:PORT")]
+        udp: Option<String>,
+        /// send OSC: /apex/W <mm>
+        #[arg(long, value_name = "HOST:PORT")]
+        osc: Option<String>,
+        /// WebSocket and HTTP on 127.0.0.1:PORT
+        #[arg(long, value_name = "PORT")]
+        serve: Option<u16>,
         /// updates per second
         #[arg(long)]
         hz: Option<f64>,
         /// stay in this terminal, showing what it's doing, instead of running in the background
         #[arg(long)]
         watch: bool,
+    },
+    /// show key pressure in OBS or any browser
+    Overlay {
+        #[arg(long, default_value_t = 8765)]
+        port: u16,
+        /// keys to show (default W,A,S,D,SPACE,LSHIFT,LCTRL). 'all' shows your typing to viewers
+        #[arg(long, default_value = "W,A,S,D,SPACE,LSHIFT,LCTRL")]
+        keys: String,
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
+    /// show key depth on the keyboard's own screen, through apex-oledd
+    Oled {
+        /// a live pressure map of every key, instead of the deepest key's depth
+        #[arg(long)]
+        map: bool,
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
+    /// switch presets and lighting by the focused window (KDE, needs kdotool)
+    Auto {
+        /// rules file (default ~/.config/apex-analog/auto.json)
+        #[arg(long)]
+        config: Option<String>,
+        /// print an example rules file
+        #[arg(long)]
+        example: bool,
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
+    /// watch every sensor react to a magnet, including the ones with no switch
+    Magnet,
+    /// experiment: recognise you by how you press keys. Not security
+    Typeprint {
+        /// enroll: type a set phrase 8 times. check: try to pass. forget: delete it
+        action: extras::TypeprintAction,
     },
     /// make keys glow with how far they are pressed
     Lights {
@@ -303,6 +362,10 @@ enum Command {
 pub enum Effect {
     Glow,
     Ripple,
+    Music,
+    Stats,
+    Rev,
+    Heatmap,
 }
 
 impl Effect {
@@ -310,6 +373,10 @@ impl Effect {
         match self {
             Effect::Glow => "glow",
             Effect::Ripple => "ripple",
+            Effect::Music => "music",
+            Effect::Stats => "stats",
+            Effect::Rev => "rev",
+            Effect::Heatmap => "heatmap",
         }
     }
 }
@@ -317,9 +384,18 @@ impl Effect {
 /// How keys light up.
 #[derive(Debug, clap::Args)]
 pub struct LightArgs {
-    /// glow (default) or ripple
+    /// glow (default), ripple, music, stats, rev or heatmap
     #[arg(long, value_enum, default_value = "glow")]
     effect: Effect,
+    /// for --effect stats: up to 4 of cpu,ram,temp,battery,gpu, starting from the F row (default cpu,ram)
+    #[arg(long, default_value = "cpu,ram")]
+    stats: String,
+    /// for --effect rev: the UDP port set in BeamNG's OutGauge options (default 4444)
+    #[arg(long, default_value_t = 4444)]
+    port: u16,
+    /// for --effect rev: the bar's full scale. Otherwise it learns the highest RPM it sees
+    #[arg(long, value_name = "RPM")]
+    redline: Option<f64>,
     /// keep your normal lighting: pressed keys glow white, then go back to normal
     #[arg(long)]
     keep: bool,
@@ -342,6 +418,9 @@ impl LightArgs {
             color: self.color.as_deref(),
             base: &self.base,
             fade: self.fade,
+            stats: &self.stats,
+            port: self.port,
+            redline: self.redline,
         }
     }
 }
@@ -404,6 +483,14 @@ fn job_name(command: &Command) -> Option<&'static str> {
     }
     match command {
         Command::Lights { off: false, watch: false, .. } => Some("lights"),
+        Command::Stream { udp, osc, serve, watch: false, .. }
+            if udp.is_some() || osc.is_some() || serve.is_some_and(|p| p != 0) =>
+        {
+            Some("stream")
+        }
+        Command::Overlay { watch: false, .. } => Some("overlay"),
+        Command::Oled { watch: false, .. } => Some("oled"),
+        Command::Auto { watch: false, example: false, .. } => Some("auto"),
         _ => None,
     }
 }
@@ -428,9 +515,15 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         Command::SsLights { action, color } => binds::ss_lights(ctx, action.is_some(), color.as_deref()),
         Command::LayerKey { key } => binds::layer_key(ctx, key.as_deref()),
         Command::Bars { keys, hz } => live::bars(ctx, keys.as_deref(), hz),
-        Command::Stream { events, down, up, keys, hz, watch: _ } => {
-            live::stream_command(ctx, keys.as_deref(), events, down, up, hz)
+        Command::Stream { events, down, up, keys, udp, osc, serve, hz, watch: _ } => {
+            let outputs = live::Outputs { udp: udp.as_deref(), osc: osc.as_deref(), serve };
+            live::stream_command(ctx, keys.as_deref(), events, down, up, hz, &outputs)
         }
+        Command::Overlay { port, keys, hz, watch: _ } => extras::overlay(ctx, port, &keys, hz),
+        Command::Oled { map, hz, watch: _ } => extras::oled(ctx, map, hz),
+        Command::Auto { config, example, hz, watch: _ } => extras::auto(ctx, config.as_deref(), example, hz),
+        Command::Magnet => extras::magnet(ctx),
+        Command::Typeprint { action } => extras::typeprint(ctx, action),
         Command::Lights { keys, off, light, hz, watch: _ } => {
             live::lights(ctx, off, keys.as_deref(), &light.options(), hz)
         }

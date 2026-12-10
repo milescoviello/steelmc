@@ -1,7 +1,6 @@
 use apex_analog::cli::{Context, main_with};
 use apex_analog::config::Paths;
-use apex_analog::keyevents::KeyEvents;
-use apex_analog::profile::KeySource;
+use apex_analog::inputs::System;
 use apex_analog::remote::Remote;
 use apex_analog::{Keyboard, in_job};
 use std::io;
@@ -133,7 +132,7 @@ fn main() -> ExitCode {
         sleep: std::thread::sleep,
         clock: Box::new(monotonic),
         stopped: Box::new(move || stop.load(Ordering::Relaxed)),
-        key_events: Box::new(|| Some(Box::new(KeyEvents::default()) as Box<dyn KeySource>)),
+        inputs: std::rc::Rc::new(std::cell::RefCell::new(System)),
     };
     let status = main_with(std::env::args_os(), &mut ctx);
     let _ = ctx.out.flush();
