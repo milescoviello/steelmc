@@ -1,0 +1,11 @@
+[package]
+name = "steelmc-common"
+description = "Output formats shared by the steelmc tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

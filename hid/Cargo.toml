@@ -1,0 +1,19 @@
+[package]
+name = "steelmc-hid"
+description = "hidraw access for the steelmc tools, and a recorded stand-in device for their tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Loading the JSON fixtures the Python tools recorded; only the tools' tests use it.
+fixtures = ["dep:serde_json"]
+
+[dependencies]
+libc.workspace = true
+serde_json = { workspace = true, optional = true }
+
+[lints]
+workspace = true
