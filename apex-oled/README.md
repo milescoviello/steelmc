@@ -111,7 +111,10 @@ Also importable as a library:
 
 ```python
 from importlib.machinery import SourceFileLoader
-apex = SourceFileLoader('apex', '/path/to/apex-oled').load_module()
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader('apex_oled', '/path/to/apex-oled')
+apex = module_from_spec(spec_from_loader(loader.name, loader))
+loader.exec_module(apex)
 
 with apex.Display() as d:
     d.text('hello', 'world')

@@ -7,11 +7,16 @@ rendering/packing logic. Run it after touching apex-oled or apex-oledd.
     apex-oled-test          # run all, print a summary
     apex-oled-test -v       # list every check
 """
+import json
 import os
 import random
+import shutil
+import socket
+import subprocess
 import sys
 import tempfile
 import threading
+import warnings
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
@@ -1339,6 +1344,79 @@ def t_game_fps_source():
         box = img.crop((0, 0, src.FPS_COL, H)).getbbox()
         if box and (box[0] < 1 or box[2] > src.FPS_COL):
             raise AssertionError(f'{fps} fps: digits spill out of the column {box}')
+
+
+# --- tools ------------------------------------------------------------------
+
+@check('video2fb loads apex-oled without the API Python 3.15 removed')
+def t_video2fb_loads():
+    loader = SourceFileLoader('video2fb', os.path.join(_HERE, 'tools', 'video2fb'))
+    video2fb = module_from_spec(spec_from_loader(loader.name, loader))
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', DeprecationWarning)
+        loader.exec_module(video2fb)
+    eq((video2fb.W, video2fb.H), (apex.WIDTH, apex.HEIGHT), 'frame size')
+
+
+def _run_doom(root, path_entries):
+    """Run apex-doom with a stand-in game, WAD and daemon; return its result and the daemon's commands.
+
+    PATH holds only python3, dirname and path_entries, so nothing installed elsewhere leaks in."""
+    bindir = Path(root) / 'bin'
+    bindir.mkdir()
+    (bindir / 'python3').write_text(f'#!/bin/sh\nexec {sys.executable} "$@"\n')
+    (bindir / 'python3').chmod(0o755)
+    (bindir / 'dirname').symlink_to(shutil.which('dirname'))
+    for name, target in path_entries.items():
+        (bindir / name).symlink_to(target)
+    game = Path(root) / '.local/share/apex-oled/doomgeneric-apex'
+    game.parent.mkdir(parents=True, exist_ok=True)
+    game.write_text('#!/bin/sh\nexit 0\n')
+    game.chmod(0o755)
+    wad = Path(root) / 'doom1.wad'
+    wad.write_bytes(b'IWAD')
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(os.path.join(root, os.path.basename(apex.SOCKET_PATH)))
+    server.listen()
+    server.settimeout(0.1)
+    commands, done = [], threading.Event()
+
+    def serve():
+        while not done.is_set():
+            try:
+                conn, _ = server.accept()
+            except TimeoutError:
+                continue
+            with conn:
+                commands.append(json.loads(conn.makefile().readline())['cmd'])
+                conn.sendall(b'{"ok": true}\n')
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    env = {'HOME': root, 'PATH': str(bindir), 'XDG_RUNTIME_DIR': root, 'APEX_DOOM_WAD': str(wad),
+           'PYTHONWARNINGS': 'error::DeprecationWarning'}
+    result = subprocess.run([os.path.join(_HERE, 'tools', 'doom', 'apex-doom')], env=env,
+                            capture_output=True, text=True, timeout=30)
+    done.set()
+    thread.join(5)
+    server.close()
+    return result, commands
+
+
+@check('apex-doom hands the panel back and forth through apex-oled on PATH')
+def t_doom_ipc():
+    with tempfile.TemporaryDirectory() as root:
+        result, commands = _run_doom(root, {'apex-oled': os.path.join(_HERE, 'apex-oled')})
+        eq(result.returncode, 0, f'exit status ({result.stdout}{result.stderr})')
+        eq(commands, ['release', 'resume'], 'daemon commands')
+
+
+@check('apex-doom stops with a clear message when apex-oled is not on PATH')
+def t_doom_without_apex_oled():
+    with tempfile.TemporaryDirectory() as root:
+        result, commands = _run_doom(root, {})
+        eq((result.returncode, result.stdout.strip()), (1, "apex-oled isn't on PATH"), 'result')
+        eq(commands, [], 'daemon commands')
 
 
 def main():
