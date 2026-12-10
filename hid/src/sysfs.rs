@@ -97,7 +97,7 @@ mod tests {
         assert_eq!(found[1].usb_attribute("bcdDevice").as_deref(), Some("0101"));
         assert_eq!(found[1].usb_attribute("bInterfaceNumber").as_deref(), Some("05"));
         assert_eq!(found[1].usb_attribute("missing"), None);
-        assert!(nodes(&tmp.join("absent")).is_empty());
+        assert_eq!(nodes(&tmp.join("absent")), Vec::new());
         fs::remove_dir_all(&tmp).unwrap();
     }
 }
