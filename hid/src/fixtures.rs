@@ -37,7 +37,8 @@ fn case(value: &Value) -> Case {
     }
 }
 
-fn event(value: &Value) -> Event {
+/// One step of a recorded trace: `["w", hex]`, `["r", hex]`, `["sf", hex]` or `["gf", request, reply]`.
+pub fn event(value: &Value) -> Event {
     let step = value.as_array().unwrap_or_else(|| panic!("trace step {value}"));
     let bytes = |i: usize| unhex(step[i].as_str().expect("hex")).unwrap_or_else(|| panic!("hex in {value}"));
     match step[0].as_str() {

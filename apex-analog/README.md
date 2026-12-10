@@ -405,6 +405,7 @@ Python programs go through the daemon automatically if it's running, and talk to
 Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland, Python 3.14.
 
 - The test suite (`python3 -m unittest`) needs no keyboard.
+- apex-analog is moving to Rust (#14). The Rust keyboard layer replays every call recorded from this one (`record_fixtures.py` into `tests/keyboard.json`, run with `cargo test -p apex-analog`): the same reports, results and errors. The `apex-analog` command stays in Python until the whole tool has moved.
 - Checked on real hardware: sensor reads, the virtual controller as seen by Linux, holding back keys, and UDP, OSC, WebSocket and HTTP clients.
 - A real drive: BeamNG.drive 0.40.4 through Proton saw it as `XBox Controller 1` with no setup, and it drove well on W, S, A and D. That's one person and one short session.
 - The typing print passed on real key presses, `health` ran on the real keyboard, and an actuation change on W was read back and felt on a real press.

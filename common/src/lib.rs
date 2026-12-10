@@ -3,6 +3,8 @@
 
 mod json;
 mod number;
+mod repr;
 
 pub use json::Json;
-pub use number::float_repr;
+pub use number::{float_repr, py_round};
+pub use repr::py_repr;
