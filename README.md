@@ -77,6 +77,10 @@ These tools come from reading each device's firmware, because commands aren't wh
 
 ## Tests
 
+`./check.sh` runs everything below and the Rust workspace's formatting, lints and tests (`cargo test`). The tools are
+moving to Rust one at a time (#20): each Rust tool is tested against fixtures recorded from its Python tool, so both
+send the same reports and print the same output.
+
 ```
 python3 aerox/test_aerox.py
 python3 arctis/test_arctis.py
