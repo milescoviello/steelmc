@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+# An API on its way out fails the tests here, before a Python release removes it.
+env:
+  TEST_WARNINGS: error::DeprecationWarning
+
 jobs:
   apex-analog:
     runs-on: ubuntu-latest
@@ -19,11 +23,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.8", "3.11", "3.14"]
+        python-version: ["3.8", "3.11", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v4
       - name: test suite, no keyboard needed
-        run: python -m unittest
+        run: PYTHONWARNINGS=$TEST_WARNINGS python -m unittest
       - name: installs and runs
         run: |
           pip install .
@@ -47,6 +51,10 @@ jobs:
 
   aerox:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
     defaults:
       run:
         working-directory: aerox
@@ -54,11 +62,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
-      - run: python test_aerox.py
+          python-version: ${{ matrix.python-version }}
+      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_aerox.py
 
   arctis:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
     defaults:
       run:
         working-directory: arctis
@@ -66,11 +78,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
-      - run: python test_arctis.py
+          python-version: ${{ matrix.python-version }}
+      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_arctis.py
 
   devices:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
     defaults:
       run:
         working-directory: devices
@@ -78,12 +94,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
-      - run: python test_devices.py
-      - run: python test_gear.py
+          python-version: ${{ matrix.python-version }}
+      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_devices.py
+      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_gear.py
 
   update:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
     defaults:
       run:
         working-directory: update
@@ -91,11 +111,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
-      - run: python test_update.py
+          python-version: ${{ matrix.python-version }}
+      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_update.py
 
   apex-oled:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
     defaults:
       run:
         working-directory: apex-oled
@@ -103,12 +127,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python-version }}
       - run: pip install pillow
-      - run: python apex-oled-test
+      - run: PYTHONWARNINGS=$TEST_WARNINGS python apex-oled-test
 
   gui:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
     defaults:
       run:
         working-directory: gui
@@ -116,20 +144,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python-version }}
       - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fontconfig
       - run: pip install PySide6
-      - run: python -X faulthandler test_gui.py
+      - run: PYTHONWARNINGS=$TEST_WARNINGS python -X faulthandler test_gui.py
 
   install:
     # make install is what every package is built from: check each command and the app run from the installed tree, so
     # a file the Makefile leaves out shows up here and not in a release
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python-version }}
       - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fontconfig
       - run: pip install PySide6 pillow
       - name: make install into a folder
@@ -141,11 +173,11 @@ jobs:
             [ -e "$target" ] || { echo "$link points at a file that wasn't installed"; exit 1; }
           done
           for c in steelmc-devices aerox arctis apex-analog steelmc-update; do
-            python "root$(readlink "root/usr/bin/$c")" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
+            PYTHONWARNINGS=$TEST_WARNINGS python "root$(readlink "root/usr/bin/$c")" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
           done
           ls root/usr/lib/udev/rules.d/ root/usr/lib/modules-load.d/steelmc.conf root/usr/share/applications/net.local.steelmc.desktop
       - name: the app opens from there
         run: |
           code=0
-          QT_QPA_PLATFORM=offscreen STEELMC_NO_UPDATE_CHECK=1 timeout 10 python root/usr/lib/steelmc/gui/gui.py || code=$?
+          PYTHONWARNINGS=$TEST_WARNINGS QT_QPA_PLATFORM=offscreen STEELMC_NO_UPDATE_CHECK=1 timeout 10 python root/usr/lib/steelmc/gui/gui.py || code=$?
           [ "$code" = 124 ] || { echo "the app exited with $code"; exit 1; }

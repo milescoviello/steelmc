@@ -9,8 +9,9 @@ steelmc configures SteelSeries gear on Linux with no vendor software: one app pl
 
 ## Check before every push
 
-`./check.sh` (every tool's hardware-independent tests) must pass. CI runs the same tests plus the GUI and an
-install into a scratch root.
+`./check.sh` (every tool's hardware-independent tests, with `DeprecationWarning` as an error) must pass. CI runs the
+same tests on Python 3.14 and 3.15 (apex-analog also on 3.8 and 3.11), plus the GUI and an install into a scratch
+root.
 
 ## Rules
 
