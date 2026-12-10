@@ -11,6 +11,7 @@ repository.workspace = true
 name = "apex_analog"
 
 [dependencies]
+clap.workspace = true
 rustix = { version = "1", features = ["process"] }
 serde_json = { workspace = true, features = ["preserve_order"] }
 steelmc-common.workspace = true

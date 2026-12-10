@@ -1,0 +1,54 @@
+apex-analog: see how far every key is pressed on an Apex Pro Gen 3, and use it for anything.
+
+A small daemon owns the keyboard, and it starts by itself. Commands marked * run in the background and give
+your terminal back, and several can run at once. Add --watch to keep one in the terminal instead.
+
+  See what's happening
+    bars                 live bars for every key you press (just apex-analog does this too)
+    status               what's on right now
+    info                 the keyboard, your access, and every key's settings
+    health               check every switch for drift and noise
+    profile              how you type, and what it means for actuation. Always recording
+    magnet               every sensor, for playing with a magnet
+
+  Use the keys
+  * gamepad              W S A D as an analog controller
+  * map RULE...          any key to a controller, pedals, the mouse, a keystroke, a macro, or a command
+  * midi                 play it as an instrument
+  * type                 press deep for capitals
+    macro add|record|run save and replay keystrokes. Fire one with: map J=macro:NAME@3.0
+    shortcut add KEY OUT hold the SteelSeries key and press KEY to fire OUT, like: shortcut add J volume+
+  * shortcuts            run the saved shortcuts. shortcut add starts this for you
+    typeprint            experiment: recognise you by how you press
+
+  Lighting and screen
+  * lights               glow with depth. --keep stays over normal lighting. --off goes back to normal
+                         --effect ripple, music, stats, rev or heatmap
+  * auto                 switch presets and lighting by the focused window
+  * oled                 key depth on the keyboard's own screen
+    paint                set key colours from any program
+
+  Keyboard settings, no GG needed
+    actuation KEYS MM    where keys fire, like: actuation WASD 1.2
+    rapid KEYS on|off    rapid trigger: fire and let go on every change of direction. --distance 0.2 sets how far
+    rapid-tap on|off     rapid tap: of two keys held together, the last one pressed wins. Pairs like A/D W/S
+    bind KEY ACTION      what a key does, on the keyboard itself, like: bind CAPS esc. --layer ss or deep too
+    unbind KEY           put a key back to what it does out of the box
+    bindings             what every key does
+    ss-lights [sync]     which keys glow while the SteelSeries key is held. sync lights every key bound there,
+                         --color 00ffff sets their colour
+    layer-key KEY        move the SteelSeries layer to another key, so the SteelSeries key itself can be bound
+    preset save|use NAME keep setups on this computer
+    save                 write the current settings to the keyboard's flash, so they survive a replug
+
+  Wire it into your own thing
+    stream               one JSON line per update, to a pipe or terminal
+  * stream --udp, --osc, --serve   the same over the network, on chosen keys
+  * overlay              key pressure as an OBS browser source
+
+  Turn things off
+    off NAME             one thing: gamepad, lights, overlay, oled, stream, recording, or all
+    stop                 the daemon and everything it runs
+    autostart on|off     start the daemon at login
+
+Details on any command: apex-analog help COMMAND

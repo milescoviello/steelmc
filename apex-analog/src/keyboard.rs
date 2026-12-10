@@ -44,6 +44,15 @@ pub const MODELS: [(&str, &str, Changes); 3] = [
 ];
 pub const BOOTLOADERS: [&str; 3] = ["1641", "1611", "1615"];
 
+/// What a person is told before changing settings on a model whose changes are experimental.
+pub fn experimental_note(model: &str) -> String {
+    format!(
+        "Changing settings on the {model} is experimental. Its firmware runs the same code as the Apex Pro Gen 3's for \
+         this, but nobody has tried it on a real one yet. A change that isn't saved goes away when you unplug the \
+         keyboard. Please report whether it worked."
+    )
+}
+
 /// Where a key fires, from the keyboard's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {

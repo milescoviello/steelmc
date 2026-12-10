@@ -14,19 +14,42 @@ fn home() -> PathBuf {
     std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from)
 }
 
-/// `~/.config/apex-analog/NAME`, or under `$XDG_CONFIG_HOME`.
-pub fn config_path(name: &str) -> PathBuf {
-    base("XDG_CONFIG_HOME", ".config").join("apex-analog").join(name)
+/// Where settings, state and runtime files go: the XDG folders, or their usual places.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Paths {
+    pub config: PathBuf,
+    pub state: PathBuf,
+    pub runtime: PathBuf,
 }
 
-/// `~/.local/state/apex-analog/NAME`, or under `$XDG_STATE_HOME`.
-pub fn state_path(name: &str) -> PathBuf {
-    base("XDG_STATE_HOME", ".local/state").join("apex-analog").join(name)
-}
+impl Paths {
+    pub fn from_env() -> Paths {
+        Paths {
+            config: base("XDG_CONFIG_HOME", ".config"),
+            state: base("XDG_STATE_HOME", ".local/state"),
+            runtime: runtime_dir(),
+        }
+    }
 
-/// `~/.config/autostart/apex-analog.desktop`, or under `$XDG_CONFIG_HOME`.
-pub fn autostart_path() -> PathBuf {
-    base("XDG_CONFIG_HOME", ".config").join("autostart").join("apex-analog.desktop")
+    /// `~/.config/apex-analog/NAME`.
+    pub fn config(&self, name: &str) -> PathBuf {
+        self.config.join("apex-analog").join(name)
+    }
+
+    /// `~/.local/state/apex-analog/NAME`.
+    pub fn state(&self, name: &str) -> PathBuf {
+        self.state.join("apex-analog").join(name)
+    }
+
+    /// `~/.config/autostart/apex-analog.desktop`.
+    pub fn autostart(&self) -> PathBuf {
+        self.config.join("autostart").join("apex-analog.desktop")
+    }
+
+    /// The daemon's socket.
+    pub fn socket(&self) -> PathBuf {
+        self.runtime.join("apex-analog.sock")
+    }
 }
 
 /// Where the daemon's socket and its jobs' logs live.

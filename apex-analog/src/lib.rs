@@ -4,6 +4,7 @@
 //! the firmware they were checked on. The one flash write, [`commands::SAVE`], runs only when asked.
 
 pub mod bindings;
+pub mod cli;
 pub mod commands;
 pub mod config;
 pub mod curve;
