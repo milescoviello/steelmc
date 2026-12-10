@@ -174,7 +174,10 @@ jobs:
           sudo apt-get update
           if ! apt-cache show libegl1 >/dev/null 2>&1; then  # some runner images come without the Ubuntu archive
             codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
-            echo "deb http://archive.ubuntu.com/ubuntu $codename main universe" | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
+            printf 'deb http://archive.ubuntu.com/ubuntu %s main universe\n' "$codename" "$codename-updates" \
+              | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
+            printf 'deb http://security.ubuntu.com/ubuntu %s-security main universe\n' "$codename" \
+              | sudo tee -a /etc/apt/sources.list.d/ubuntu-archive.list
             sudo apt-get update
           fi
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fontconfig
@@ -199,7 +202,10 @@ jobs:
           sudo apt-get update
           if ! apt-cache show libegl1 >/dev/null 2>&1; then  # some runner images come without the Ubuntu archive
             codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
-            echo "deb http://archive.ubuntu.com/ubuntu $codename main universe" | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
+            printf 'deb http://archive.ubuntu.com/ubuntu %s main universe\n' "$codename" "$codename-updates" \
+              | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
+            printf 'deb http://security.ubuntu.com/ubuntu %s-security main universe\n' "$codename" \
+              | sudo tee -a /etc/apt/sources.list.d/ubuntu-archive.list
             sudo apt-get update
           fi
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fontconfig
