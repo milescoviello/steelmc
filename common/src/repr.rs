@@ -26,9 +26,43 @@ pub fn py_repr(text: &str) -> String {
     out
 }
 
+/// Bytes as Python's `repr` writes them: `b'...'`, printable ASCII as itself and everything else escaped.
+pub fn py_bytes_repr(bytes: &[u8]) -> String {
+    let quote = if bytes.contains(&b'\'') && !bytes.contains(&b'"') { '"' } else { '\'' };
+    let mut out = format!("b{quote}");
+    for &b in bytes {
+        match b {
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            _ if char::from(b) == quote => {
+                out.push('\\');
+                out.push(quote);
+            }
+            0x20..=0x7e => out.push(char::from(b)),
+            _ => {
+                let _ = write!(out, "\\x{b:02x}");
+            }
+        }
+    }
+    out.push(quote);
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::py_repr;
+    use super::{py_bytes_repr, py_repr};
+
+    #[test]
+    fn bytes_like_python() {
+        // repr() of the same bytes in Python 3.14
+        assert_eq!(py_bytes_repr(&[0x01]), "b'\\x01'");
+        assert_eq!(py_bytes_repr(&[0x3B]), "b';'");
+        assert_eq!(py_bytes_repr(&[0x81, 0x7F]), "b'\\x81\\x7f'");
+        assert_eq!(py_bytes_repr(b"it's"), "b\"it's\"");
+        assert_eq!(py_bytes_repr(b""), "b''");
+    }
 
     #[test]
     fn matches_python_repr() {
