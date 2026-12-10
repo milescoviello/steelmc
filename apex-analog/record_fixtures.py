@@ -3,6 +3,7 @@
 (see hid/record.py). Each case opens the keyboard directly, as the daemon does, against a simulated keyboard that answers
 every allowed read from its own state and applies every allowed write. Run it after changing apex_analog.py; CI checks
 the file is current."""
+import io
 import json
 import os
 import socket
@@ -45,6 +46,13 @@ class SimKeyboard:
         self.layer_key, self.layer_lights, self.light_color = 0xF0, {0x42, 0x43, 0x44, 0x45, 0xE3, 0x12}, (255, 32, 0)
         self.rapid_on, self.pairs = False, {i: (0, 0, 0) for i in range(a.RAPID_TAP_PAIRS)}
         self.slot, self.icon, self.colors = 2, 1, []
+
+    def press(self, pressed):
+        """Each key in pressed held at that much (0-255) of its range; every other key at rest."""
+        for channel, (hid, name, _) in a.CHANNELS.items():
+            if name not in UNFITTED:
+                top, rest = self.calibration[hid]
+                self.sensor[channel] = rest + (top - rest) * pressed.get(name, 0) // 255 + (channel % 3)
 
     def reply(self, data):
         if self.drop:
@@ -261,7 +269,35 @@ def read_tree(root):
     return dict(sorted(out.items()))
 
 
-def cli(name, argv, input=None, files=None, setup=None, loose=False, product="1640", **sim):
+class Clock:
+    """time.monotonic for a recording: set by the scripted stream for each frame, or moving on by step at every call a
+    command makes itself. The keyboard's own reply timeouts see the clock stand still, as they run on their own timer."""
+
+    def __init__(self, step=0.0):
+        self.now, self.step = 0.0, step
+
+    def __call__(self):
+        t = self.now
+        if sys._getframe(1).f_code.co_name.startswith("cmd_"):
+            self.now += self.step
+        return t
+
+
+class ScriptedKeyEvents:
+    """KeyEvents with the presses of keys that have no sensor scripted, one list per call."""
+
+    def __init__(self, script):
+        self.script = list(script)
+
+    def presses(self, now):
+        return self.script.pop(0) if self.script else []
+
+    def close(self):
+        pass
+
+
+def cli(name, argv, input=None, files=None, setup=None, loose=False, product="1640", frames=None, hz=60, clock_step=0.0,
+        key_presses=(), stdin="", **sim):
     """One command line, run by apex_analog.main against the simulated keyboard with no daemon, in an empty home: what it
     sent, printed and returned, and the files it left. files are written there first; setup changes the keyboard's
     state first. loose cases are argparse's own text, compared by status only."""
@@ -271,6 +307,17 @@ def cli(name, argv, input=None, files=None, setup=None, loose=False, product="16
         setup(keyboard)
     tracer = record.Tracer(ours.fileno())
     real_access, real_open = os.access, os.open
+    clock = Clock(clock_step)
+
+    def scripted(self, rate=100, keys=None):
+        dynamic = callable(keys)
+        names = None if dynamic else a.key_names(keys)
+        for i, frame in enumerate(frames or []):
+            if not clock_step:
+                clock.now = i / rate
+            keyboard.press(frame)
+            yield self.read(a.key_names(keys()) if dynamic else names)
+        raise KeyboardInterrupt
 
     def write(fd, data):
         if fd != tracer.fd:
@@ -299,11 +346,15 @@ def cli(name, argv, input=None, files=None, setup=None, loose=False, product="16
                     mock.patch.object(a, "daemon_client", lambda start=True: None), \
                     mock.patch.object(a, "_physical_key_nodes", lambda: []), \
                     mock.patch.object(a.shutil, "which", lambda name: PROGRAM if name == "apex-analog" else None), \
-                    mock.patch("os.access", lambda path, mode: path == "/dev/uinput" or real_access(path, mode)):
+                    mock.patch("os.access", lambda path, mode: path == "/dev/uinput" or real_access(path, mode)), \
+                    mock.patch.object(a.Keyboard, "stream", scripted), mock.patch("time.monotonic", clock), \
+                    mock.patch.object(a, "KeyEvents", lambda *_: ScriptedKeyEvents(key_presses)), \
+                    mock.patch.object(a.sys, "stdin", io.StringIO(stdin)):
                 result = record.run(name, argv, lambda: a.main(argv), tracer, input=input)
             result["files"] = files or {}
             result["after"] = read_tree(home)
             result["product"] = product
+            result.update(frames=len(frames or []), hz=hz, clock_step=clock_step, key_presses=list(key_presses), stdin=stdin)
         finally:
             ours.close()
             theirs.close()
@@ -333,6 +384,43 @@ def rapid_keys(kb):
     kb.deep[a.BY_NAME["Q"][1]] = (84, 77)
     kb.rapid_on, kb.pairs[0] = True, (0x04, 0x07, 0)
 
+
+TYPING = [{}, {"W": 40}, {"W": 160}, {"W": 255}, {"W": 120, "A": 30}, {"W": 10, "A": 200}, {"A": 255, "SPACE": 90},
+          {"A": 20, "SPACE": 230}, {"SPACE": 255}, {"SPACE": 40}, {}, {"J": 255}, {"J": 3}, {}]
+PROFILE = json.dumps({"keys": {"W": {"count": 40, "bins": [0] * 20 + [5, 10, 15, 5] + [0] * 13 + [3, 2, 0, 0], "speed": 4000.5,
+                                     "held": 3.25, "near_misses": 2},
+                               "A": {"count": 10, "bins": [0] * 8 + [4] + [0] * 31 + [6], "speed": 900.0, "held": 1.0,
+                                     "near_misses": 4}},
+                      "other": {"ESC": 7, "F5": 2}})
+LIVE_CASES = [
+    cli("bars-no-terminal", ["bars"]),
+    cli("stream", ["stream"], frames=TYPING),
+    cli("stream-keys", ["stream", "--keys", "WASD", "--hz", "30"], frames=TYPING, hz=30),
+    cli("stream-all", ["stream", "--keys", "all"], frames=TYPING),
+    cli("stream-events", ["stream", "--events"], frames=TYPING, hz=200),
+    cli("stream-events-levels", ["stream", "--events", "--down", "1.0", "--up", "0.1", "--keys", "W,A"], frames=TYPING, hz=200),
+    cli("lights-watch", ["lights", "--watch"], frames=TYPING),
+    cli("lights-keep", ["lights", "--watch", "--keep"], frames=TYPING),
+    cli("lights-colors", ["lights", "--watch", "--color", "00ff80", "--base", "101010", "--fade", "0.5"], frames=TYPING),
+    cli("lights-no-fade", ["lights", "--watch", "--fade", "0"], frames=TYPING),
+    cli("lights-keys", ["lights", "--watch", "--keys", "WS"], frames=TYPING),
+    cli("lights-ripple", ["lights", "--watch", "--effect", "ripple"], frames=TYPING),
+    cli("lights-ripple-keep", ["lights", "--watch", "--effect", "ripple", "--keep", "--color", "ff0000"], frames=TYPING),
+    cli("lights-off", ["lights", "--off"]),
+    cli("lights-bad-color", ["lights", "--watch", "--color", "red"], frames=TYPING),
+    cli("paint", ["paint"], stdin='{"W": "FF0000", "ESC": [0, 255, 0]}\n\n{"all": "000010"}\n{"clear": true, "A": "#00ff00"}\n'),
+    cli("paint-stay", ["paint", "--stay"], stdin='{"W": "FF0000"}\n'),
+    cli("paint-bad-color", ["paint"], stdin='{"W": [1, 2]}\n'),
+    cli("record", ["record"], frames=TYPING, key_presses=[[], ["ESC"], [], ["F5", "ESC"]]),
+    cli("record-onto-profile", ["record"], frames=TYPING, files={"state/apex-analog/typing-profile.json": PROFILE}),
+    cli("profile-none", ["profile"]),
+    cli("profile", ["profile"], files={"state/apex-analog/typing-profile.json": PROFILE}),
+    cli("profile-low-actuation", ["profile"], files={"state/apex-analog/typing-profile.json": PROFILE},
+        setup=lambda kb: kb.points.update({hid: (5, 5) for hid in kb.points})),
+    cli("profile-off-no-daemon", ["profile", "--off"]),
+    cli("health", ["health"], clock_step=0.5),
+    cli("health-all", ["health", "--all"], clock_step=0.7, pressed={"W": 40}),
+]
 
 PRESETS = '{"fast": {"W": [21, 18, 2], "A": [21, 18, 2], "LGUI": [60, 55, 0], "INT1": [50, 46, 0]}}'
 CLI_CASES = [
@@ -419,6 +507,7 @@ CLI_CASES = [
     cli("save-slot", ["save", "--slot", "4", "--yes"]),
     cli("save-bad-slot", ["save", "--slot", "6", "--yes"]),
     cli("unknown-command", ["nope"]),
+    *LIVE_CASES,
 ]
 
 if __name__ == "__main__":

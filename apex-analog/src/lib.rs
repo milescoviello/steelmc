@@ -5,12 +5,17 @@
 
 pub mod bindings;
 pub mod cli;
+pub mod codes;
 pub mod commands;
 pub mod config;
 pub mod curve;
 pub mod daemon;
 pub mod keyboard;
+pub mod keyevents;
 pub mod keys;
+pub mod lights;
+pub mod press;
+pub mod profile;
 pub mod remote;
 
 pub use keyboard::Keyboard;

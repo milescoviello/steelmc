@@ -3,15 +3,35 @@
 
 use apex_analog::cli::{Context, main_with};
 use apex_analog::config::Paths;
+use apex_analog::profile::KeySource;
 use apex_analog::{Direct, Keyboard, Link};
 use serde_json::Value;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 use steelmc_hid::{Replay, Transport, fixtures};
+
+/// Presses of keys with no sensor, scripted one list per call, as the recording had them.
+struct Scripted(Vec<Vec<&'static str>>);
+
+impl KeySource for Scripted {
+    fn presses(&mut self, _now: f64) -> Vec<&'static str> {
+        if self.0.is_empty() { Vec::new() } else { self.0.remove(0) }
+    }
+}
+
+/// The name of a key with no sensor, as the key tables spell it.
+fn static_name(name: &str) -> &'static str {
+    apex_analog::keys::NO_SENSOR
+        .iter()
+        .chain(&apex_analog::keys::NUMPAD)
+        .map(|(n, _)| *n)
+        .find(|n| *n == name)
+        .unwrap_or_else(|| panic!("no key called {name}"))
+}
 
 /// One recording shared by every time a command opens the keyboard.
 struct Shared(Rc<RefCell<Replay>>);
@@ -49,8 +69,8 @@ fn tree(root: &Path) -> BTreeMap<String, String> {
     out
 }
 
-fn check(case: &Value, home: &Path) -> Vec<String> {
-    let text = |key: &str| case[key].as_str().unwrap_or_default().to_owned();
+/// An empty home with the files the case started with.
+fn prepare(case: &Value, home: &Path) {
     let _ = std::fs::remove_dir_all(home);
     std::fs::create_dir_all(home).expect("home");
     for (name, content) in case["files"].as_object().expect("files") {
@@ -58,15 +78,37 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
         std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");
         std::fs::write(path, content.as_str().expect("text")).expect("write");
     }
+}
+
+fn check(case: &Value, home: &Path) -> Vec<String> {
+    let text = |key: &str| case[key].as_str().unwrap_or_default().to_owned();
+    prepare(case, home);
     let replay =
         Rc::new(RefCell::new(Replay::new(case["trace"].as_array().expect("trace").iter().map(fixtures::event))));
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    let typed = case["input"].as_str().map(|t| format!("{t}\n")).unwrap_or_default();
+    let typed = case["input"].as_str().map_or_else(|| text("stdin"), |t| format!("{t}\n"));
     let mut input = typed.as_bytes();
     let argv: Vec<String> = std::iter::once("apex-analog".to_owned())
         .chain(case["argv"].as_array().expect("argv").iter().map(|a| a.as_str().expect("arg").to_owned()))
         .collect();
     let shared = Rc::clone(&replay);
+    let now = Rc::new(Cell::new(0.0));
+    let (clock_now, frame_now) = (Rc::clone(&now), Rc::clone(&now));
+    let step = case["clock_step"].as_f64().unwrap_or(0.0);
+    let hz = case["hz"].as_f64().unwrap_or(60.0);
+    let frames = u32::try_from(case["frames"].as_u64().unwrap_or(0)).expect("frames");
+    let frame = Rc::new(Cell::new(0u32));
+    let presses: Vec<Vec<&'static str>> = case["key_presses"]
+        .as_array()
+        .map(|calls| {
+            calls
+                .iter()
+                .map(|names| {
+                    names.as_array().expect("names").iter().map(|n| static_name(n.as_str().expect("name"))).collect()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let status = catch_unwind(AssertUnwindSafe(|| {
         let mut ctx = Context {
             out: &mut out,
@@ -81,7 +123,23 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
             uinput: true,
             key_nodes: true,
             program: "/usr/bin/apex-analog".to_owned(),
+            cwd: "/tmp".to_owned(),
+            terminal: false,
             sleep: |_| {},
+            clock: Box::new(move || {
+                let t = clock_now.get();
+                clock_now.set(t + step);
+                t
+            }),
+            stopped: Box::new(move || {
+                if frame.get() >= frames {
+                    return true;
+                }
+                frame_now.set(f64::from(frame.get()) / hz);
+                frame.set(frame.get() + 1);
+                false
+            }),
+            key_events: Box::new(move || Some(Box::new(Scripted(presses.clone())) as Box<dyn KeySource>)),
         };
         main_with(argv, &mut ctx)
     }));
