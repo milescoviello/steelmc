@@ -192,6 +192,7 @@ jobs:
       - name: every command runs from there
         run: |
           for link in root/usr/bin/*; do
+            [ -L "$link" ] || continue  # the tools in Rust are files, not links
             target="root$(readlink "$link")"
             [ -e "$target" ] || { echo "$link points at a file that wasn't installed"; exit 1; }
           done

@@ -2907,7 +2907,7 @@
   "input": null,
   "trace": [],
   "stdout": "",
-  "stderr": "usage: arctis [-h] [--version] [--json]\n              {status,info,sidetone,mic,surround,eq,sleep,save} ...\narctis: error: argument command: invalid choice: 'loud' (choose from 'status', 'info', 'sidetone', 'mic', 'surround', 'eq', 'sleep', 'save')\n",
+  "stderr": "",
   "status": 2
  },
  {
@@ -2919,7 +2919,7 @@
   "input": null,
   "trace": [],
   "stdout": "",
-  "stderr": "usage: arctis sidetone [-h] [{off,low,medium,high}]\narctis sidetone: error: argument level: invalid choice: 'loud' (choose from 'off', 'low', 'medium', 'high')\n",
+  "stderr": "",
   "status": 2
  },
  {
@@ -2931,7 +2931,7 @@
   "input": null,
   "trace": [],
   "stdout": "",
-  "stderr": "usage: arctis mic [-h] [db]\narctis mic: error: argument db: invalid int value: 'loud'\n",
+  "stderr": "",
   "status": 2
  }
 ]

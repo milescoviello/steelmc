@@ -73,8 +73,10 @@ def run(name, argv, call, tracer, input=None):
             status = call()
         except SystemExit as e:
             status = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    # A usage error (status 2) is argparse's own text, worded differently by each Python version; only its status counts.
+    stderr = "" if status == 2 else err.getvalue()
     return {"name": name, "argv": list(argv), "input": input, "trace": tracer.trace,
-            "stdout": out.getvalue(), "stderr": err.getvalue(), "status": status}
+            "stdout": out.getvalue(), "stderr": stderr, "status": status}
 
 
 def save(path, cases):
