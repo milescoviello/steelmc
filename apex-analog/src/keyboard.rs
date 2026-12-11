@@ -115,6 +115,8 @@ pub struct Keyboard<L: Link> {
     calibration: BTreeMap<&'static str, (u16, u16)>,
     /// Every key with a sensor fitted, in channel order.
     pub keys: Vec<&'static str>,
+    /// The rate key depths are streamed at, once a program says it streams.
+    rate: Option<f64>,
 }
 
 impl<L: Link> Keyboard<L> {
@@ -133,6 +135,7 @@ impl<L: Link> Keyboard<L> {
             changes,
             calibration: BTreeMap::new(),
             keys: Vec::new(),
+            rate: None,
         };
         keyboard.load_calibration()?;
         Ok(keyboard)
@@ -152,6 +155,7 @@ impl<L: Link> Keyboard<L> {
             changes: self.changes,
             calibration: self.calibration,
             keys: self.keys,
+            rate: self.rate,
         }
     }
 
@@ -246,8 +250,13 @@ impl<L: Link> Keyboard<L> {
     }
 
     fn bank(&mut self, bank: u8) -> Result<[u16; BANK_SIZE], Error> {
-        let reply = self.ask(&[0xD7, bank], Some(&valid_bank))?;
-        Ok(std::array::from_fn(|i| u16::from_le_bytes([reply[28 + 2 * i], reply[29 + 2 * i]])))
+        Ok(bank_values(&self.ask(&[0xD7, bank], Some(&valid_bank))?))
+    }
+
+    /// Reads from now on come about `hz` times a second: from a daemon's frames, read once for every program that
+    /// streams, where the link has them.
+    pub fn stream_at(&mut self, hz: f64) {
+        self.rate = Some(hz);
     }
 
     /// Filtered sensor values, before calibration, in channel order.
@@ -260,9 +269,18 @@ impl<L: Link> Keyboard<L> {
         let channels: BTreeMap<usize, &'static str> =
             names.iter().map(|n| (usize::from(sensor(n).expect("fitted").channel), *n)).collect();
         let banks: BTreeSet<usize> = channels.keys().map(|c| c / BANK_SIZE).collect();
+        let numbers: Vec<u8> = banks.iter().map(|&b| b as u8 + 1).collect();
+        let shared = match self.rate {
+            Some(hz) => self.link.frame(&numbers, hz)?,
+            None => None,
+        };
         let mut out = Vec::new();
-        for bank in banks {
-            for (i, value) in self.bank(bank as u8 + 1)?.into_iter().enumerate() {
+        for (n, bank) in banks.into_iter().enumerate() {
+            let values = match shared.as_ref().map(|replies| &replies[n]).filter(|reply| valid_bank(reply)) {
+                Some(reply) => bank_values(reply),
+                None => self.bank(bank as u8 + 1)?,
+            };
+            for (i, value) in values.into_iter().enumerate() {
                 if let Some(name) = channels.get(&(bank * BANK_SIZE + i)) {
                     out.push((*name, value));
                 }
@@ -642,6 +660,11 @@ impl<L: Link> Keyboard<L> {
 }
 
 /// D7 replies carry no ID. A stray report (menu use on the keyboard sends some) is mostly zeros; sensors never read 0.
+/// The filtered values in a sensor bank's reply.
+fn bank_values(reply: &[u8]) -> [u16; BANK_SIZE] {
+    std::array::from_fn(|i| u16::from_le_bytes([reply[28 + 2 * i], reply[29 + 2 * i]]))
+}
+
 pub(crate) fn valid_bank(reply: &[u8]) -> bool {
     reply.len() >= 56 && reply[..56].chunks(2).all(|v| (1..4096).contains(&u16::from_le_bytes([v[0], v[1]])))
 }

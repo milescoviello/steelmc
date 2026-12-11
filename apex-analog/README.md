@@ -374,7 +374,7 @@ These tools can see everything typed, so network outputs require choosing keys w
 
 ## How it runs
 
-A small daemon owns the keyboard, and every command goes through it. It starts by itself the first time it is needed, and `apex-analog autostart on` starts it at login.
+A small daemon owns the keyboard, and every command goes through it. It starts by itself the first time it is needed, and `apex-analog autostart on` starts it at login. Commands that follow the keys as they move share one read of them: the daemon reads the keys once a frame, at the fastest rate any of them asks for.
 
 Long-running commands (`gamepad`, `map`, `midi`, `type`, `lights`, `auto`, `oled`, `overlay`, and `stream` with a network output) run as background jobs. The terminal comes straight back, and several can run at once:
 
@@ -412,7 +412,7 @@ Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland.
 - The typing print passed on real key presses, `health` ran on the real keyboard, and an actuation change on W was read back and felt on a real press.
 - **Tested only with simulated key depths so far:** MIDI playing feel, pressure typing, the typing profile's numbers, and two players or pedals inside a game. MIDI did reach a real ALSA client, the overlay did run in a real browser, and the extra controllers and pedals did appear to Linux as joysticks.
 - `lights --keep` and the glow in `lights` work on the real keyboard.
-- The daemon ran on the real keyboard with several jobs at once, replacing jobs, reporting mistakes, and recovering when killed. The daemon, glow and recording together used about 6% of one core, and about 8% with a controller on top. A real replug reconnected every job by itself.
+- The daemon ran on the real keyboard with several jobs at once, replacing jobs, reporting mistakes, and recovering when killed. With the Python version, the daemon, glow and recording together used about 6% of one core, and about 8% with a controller on top. A real replug reconnected every job by itself. The Rust daemon with the heatmap and recording uses 1.8% of one core, the daemon's share being mostly the 300 reads a second of every key at 60 updates a second.
 - Sent to the real keyboard and read back correctly: `actuation`, `rapid`, rapid tap's `1A` and `1B` (A/D and W/S, last pressed wins, felt right in a game), `preset use`, and `save` (the keyboard answered again after 0.5 s with its settings intact).
 - `bindings` read all three layers and the wheel on the real keyboard, and they matched the firmware's defaults. `bind` changed keys on the normal and SteelSeries layers and the wheel, read them back, and put them back. Setting where a deeper press starts, a deeper-press binding, and moving the SteelSeries layer to another key and back were also sent and read back. A real press of a rebound key and a binding kept through `save` and a replug haven't been tried yet.
 - Ran on the real keyboard without errors, with key presses and music simulated: every lighting effect, `paint`, `auto`, `type`, `midi`, every `map` preset, and frames through the real `apex-oledd`. Whether they look and feel right still needs someone watching.
