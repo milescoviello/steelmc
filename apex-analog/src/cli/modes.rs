@@ -428,9 +428,9 @@ pub fn macro_command(
             );
             let _ = ctx.out.flush();
             let screen = ctx.terminal.then(Screen::open).transpose()?;
-            let recorded = ctx.inputs.borrow_mut().record_macro();
+            let recorded = ctx.inputs.borrow_mut().record_macro(&mut *ctx.interrupted);
             drop(screen);
-            let events = recorded?;
+            let Some(events) = recorded? else { return Ok(0) }; // stopped before Pause: nothing saved
             let list: Vec<Value> = events.iter().map(|&(c, v, ms)| serde_json::json!([c, v, ms])).collect();
             let count = list.len();
             macros.insert(name.to_owned(), serde_json::json!([{ "events": list }]));
@@ -455,7 +455,7 @@ pub fn macro_command(
             let keys = VirtualKeys::new(&mut *ctx.inputs.borrow_mut(), Some(&codes))?;
             let keys = Arc::new(Mutex::new(keys));
             (ctx.sleep)(Duration::from_millis(300)); // let the desktop notice the new keyboard
-            play_macro(&keys, &events, ctx.sleep);
+            play_macro(&keys, &events, ctx.sleep, &mut *ctx.interrupted);
         }
         MacroAction::List => {}
     }

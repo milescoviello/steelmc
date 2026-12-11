@@ -358,18 +358,24 @@ impl Drop for Swallow {
     }
 }
 
+/// One recorded key event: code, down (1) or up (0), and the milliseconds since the one before.
+pub type Recorded = (u16, i32, u64);
+
 /// Listens to the keyboard without taking it over, until the Pause key: each key down or up, with the milliseconds
-/// since the one before.
-pub fn record_macro(mut files: Vec<File>) -> Result<Vec<(u16, i32, u64)>, Error> {
+/// since the one before. `None` if asked to stop first.
+pub fn record_macro(mut files: Vec<File>, stopped: &mut dyn FnMut() -> bool) -> Result<Option<Vec<Recorded>>, Error> {
     if files.is_empty() {
         return Err(Error::Apex("Couldn't find the keyboard's input devices.".to_owned()));
     }
     while files.iter().any(|f| any_key_held(f).unwrap_or(false)) {
+        if stopped() {
+            return Ok(None);
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
     let pause = keycode("PAUSE")?;
-    let (mut events, mut last): (Vec<(u16, i32, u64)>, Option<Instant>) = (Vec::new(), None);
-    loop {
+    let (mut events, mut last): (Vec<Recorded>, Option<Instant>) = (Vec::new(), None);
+    while !stopped() {
         let got = key_events(&mut files, Duration::from_millis(200))
             .map_err(|e| Error::Disconnected(format!("Lost the keyboard: {e}")))?;
         for (code, value) in got {
@@ -377,13 +383,14 @@ pub fn record_macro(mut files: Vec<File>) -> Result<Vec<(u16, i32, u64)>, Error>
                 continue;
             }
             if code == pause {
-                return Ok(events);
+                return Ok(Some(events));
             }
             let now = Instant::now();
             events.push((code, value, last.map_or(0, |t| (now - t).as_millis() as u64)));
             last = Some(now);
         }
     }
+    Ok(None)
 }
 
 /// A command started by a rule, run by the shell with nothing to read or print to.
@@ -413,7 +420,9 @@ pub struct Playing(Option<JoinHandle<()>>);
 
 impl Playing {
     pub fn start(keys: SharedKeys, events: Vec<crate::mapping::MacroEvent>) -> Playing {
-        Playing(Some(std::thread::spawn(move || crate::mapping::play_macro(&keys, &events, std::thread::sleep))))
+        Playing(Some(std::thread::spawn(move || {
+            crate::mapping::play_macro(&keys, &events, std::thread::sleep, &mut || false);
+        })))
     }
 }
 
@@ -430,5 +439,46 @@ impl Process for Playing {
         if let Some(thread) = self.0.take().filter(JoinHandle::is_finished) {
             let _ = thread.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::record_macro;
+    use std::fs::File;
+    use std::io::Write;
+    use std::os::fd::OwnedFd;
+    use std::os::unix::net::UnixStream;
+
+    /// A stand-in input device: what's written to the second end reads as key events from the first.
+    fn device() -> (File, UnixStream) {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        (File::from(OwnedFd::from(ours)), theirs)
+    }
+
+    fn event(kind: u16, code: u16, value: i32) -> [u8; 24] {
+        let mut bytes = [0u8; 24];
+        bytes[16..18].copy_from_slice(&kind.to_ne_bytes());
+        bytes[18..20].copy_from_slice(&code.to_ne_bytes());
+        bytes[20..].copy_from_slice(&value.to_ne_bytes());
+        bytes
+    }
+
+    #[test]
+    fn records_until_pause() {
+        let (file, mut keyboard) = device();
+        for (kind, code, value) in [(1, 30, 1), (0, 0, 0), (1, 30, 2), (1, 30, 0), (1, 119, 1), (1, 31, 1)] {
+            keyboard.write_all(&event(kind, code, value)).unwrap();
+        }
+        let events = record_macro(vec![file], &mut || false).unwrap().unwrap();
+        assert_eq!(events.iter().map(|e| (e.0, e.1)).collect::<Vec<_>>(), [(30, 1), (30, 0)]);
+        assert_eq!(events[0].2, 0);
+    }
+
+    #[test]
+    fn stops_when_asked() {
+        let (file, _keyboard) = device();
+        assert_eq!(record_macro(vec![file], &mut || true).unwrap(), None);
+        assert!(record_macro(Vec::new(), &mut || false).is_err());
     }
 }

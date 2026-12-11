@@ -3,7 +3,7 @@
 
 use apex_analog::cli::{Context, main_with};
 use apex_analog::config::Paths;
-use apex_analog::holder::{KeyGrab, Process};
+use apex_analog::holder::{KeyGrab, Process, Recorded};
 use apex_analog::inputs::{Audio, CarData, Inputs, Stats};
 use apex_analog::mapping::{MacroEvent, play_macro};
 use apex_analog::midi::MidiOut;
@@ -42,7 +42,7 @@ struct ScriptedInputs {
     log: Log,
     made: u32,
     grab_error: Option<String>,
-    recorded: Option<Vec<(u16, i32, u64)>>,
+    recorded: Option<Vec<Recorded>>,
 }
 
 /// The key codes the stand-in keyboard has, as record_fixtures.py's GRAB_KEYS.
@@ -199,13 +199,13 @@ impl Inputs for ScriptedInputs {
         Some(Box::new(Finished))
     }
     fn play(&mut self, keys: SharedKeys, events: Vec<MacroEvent>) -> Box<dyn Process> {
-        play_macro(&keys, &events, |_| {});
+        play_macro(&keys, &events, |_| {}, &mut || false);
         Box::new(Finished)
     }
-    fn record_macro(&mut self) -> Result<Vec<(u16, i32, u64)>, Error> {
+    fn record_macro(&mut self, stopped: &mut dyn FnMut() -> bool) -> Result<Option<Vec<Recorded>>, Error> {
         match &self.recorded {
-            Some(events) => Ok(events.clone()),
-            None => apex_analog::holder::record_macro(Vec::new()),
+            Some(events) => Ok(Some(events.clone())),
+            None => apex_analog::holder::record_macro(Vec::new(), stopped),
         }
     }
 }
@@ -397,6 +397,7 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
                 frame.set(frame.get() + 1);
                 false
             }),
+            interrupted: Box::new(|| false), // the recording only ever stops at the end of its scripted keys
             inputs: Rc::new(RefCell::new(scripted_inputs(case, presses.clone(), &log))),
         };
         main_with(argv, &mut ctx)

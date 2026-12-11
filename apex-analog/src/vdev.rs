@@ -365,8 +365,12 @@ impl VirtualKeys {
         let all = || keycodes().map(|(_, c)| c).collect::<BTreeSet<u16>>();
         let keys: Vec<u16> = codes.filter(|c| !c.is_empty()).map_or_else(all, Clone::clone).into_iter().collect();
         let caps = Capabilities { keys, rels: Vec::new(), abses: Vec::new() };
-        let device = maker.device("Apex Analog Keys", (BUS_VIRTUAL, 0x1209, 0x0002, 1), &caps)?;
-        Ok(VirtualKeys { path: path_of(device.as_ref()), device, down: BTreeSet::new() })
+        Ok(VirtualKeys::on(maker.device("Apex Analog Keys", (BUS_VIRTUAL, 0x1209, 0x0002, 1), &caps)?))
+    }
+
+    /// The keyboard on a device already made.
+    pub fn on(device: Box<dyn VirtualDevice>) -> VirtualKeys {
+        VirtualKeys { path: path_of(device.as_ref()), device, down: BTreeSet::new() }
     }
 
     /// Value 1 down, 0 up, 2 auto-repeat.

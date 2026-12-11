@@ -42,8 +42,10 @@ pub struct Context<'a> {
     pub sleep: fn(Duration),
     /// Seconds on the monotonic clock.
     pub clock: Box<dyn FnMut() -> f64 + 'a>,
-    /// Whether to stop now: Ctrl-C, or the daemon ending the job.
+    /// Whether to stop reading the keys: Ctrl-C, or the daemon ending the job.
     pub stopped: Box<dyn FnMut() -> bool + 'a>,
+    /// Whether Ctrl-C or SIGTERM came, for the commands that wait on something other than the keys moving.
+    pub interrupted: Box<dyn FnMut() -> bool + 'a>,
     /// What some commands read from the rest of the computer.
     pub inputs: crate::effects::SharedInputs,
 }

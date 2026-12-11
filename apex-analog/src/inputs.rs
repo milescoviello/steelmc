@@ -2,7 +2,7 @@
 //! key events, virtual devices, MIDI and commands. One trait, so tests can stand in for each of them.
 
 use crate::Error;
-use crate::holder::{KeyGrab, Process};
+use crate::holder::{KeyGrab, Process, Recorded};
 use crate::mapping::MacroEvent;
 use crate::midi::MidiOut;
 use crate::profile::KeySource;
@@ -52,8 +52,9 @@ pub trait Inputs {
     fn run(&mut self, command: &str) -> Option<Box<dyn Process>>;
     /// Plays a macro on this keyboard beside the key loop.
     fn play(&mut self, keys: SharedKeys, events: Vec<MacroEvent>) -> Box<dyn Process>;
-    /// Listens to the keyboard until Pause: each key down or up, and the milliseconds since the one before.
-    fn record_macro(&mut self) -> Result<Vec<(u16, i32, u64)>, Error>;
+    /// Listens to the keyboard until Pause: each key down or up, and the milliseconds since the one before. `None` if
+    /// asked to stop first.
+    fn record_macro(&mut self, stopped: &mut dyn FnMut() -> bool) -> Result<Option<Vec<Recorded>>, Error>;
 }
 
 /// The real computer.
@@ -116,8 +117,8 @@ impl Inputs for System {
         Box::new(crate::holder::Playing::start(keys, events))
     }
 
-    fn record_macro(&mut self) -> Result<Vec<(u16, i32, u64)>, Error> {
-        crate::holder::record_macro(crate::holder::open_key_devices().map_err(Error::AccessDenied)?)
+    fn record_macro(&mut self, stopped: &mut dyn FnMut() -> bool) -> Result<Option<Vec<Recorded>>, Error> {
+        crate::holder::record_macro(crate::holder::open_key_devices().map_err(Error::AccessDenied)?, stopped)
     }
 }
 

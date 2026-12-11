@@ -117,6 +117,7 @@ fn main() -> ExitCode {
         .map_or_else(|| "apex-analog".to_owned(), |p| p.to_string_lossy().into_owned());
     let uinput = std::fs::OpenOptions::new().write(true).open("/dev/uinput").is_ok();
     let daemon_paths = paths.clone();
+    let interrupt = Arc::clone(&stop);
     let mut ctx = Context {
         out: &mut out,
         err: &mut err,
@@ -132,6 +133,7 @@ fn main() -> ExitCode {
         sleep: std::thread::sleep,
         clock: Box::new(monotonic),
         stopped: Box::new(move || stop.load(Ordering::Relaxed)),
+        interrupted: Box::new(move || interrupt.load(Ordering::Relaxed)),
         inputs: std::rc::Rc::new(std::cell::RefCell::new(System)),
     };
     let status = main_with(std::env::args_os(), &mut ctx);

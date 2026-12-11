@@ -340,12 +340,18 @@ pub fn compile_macro(steps: &[Value]) -> Result<Vec<MacroEvent>, Error> {
     Ok(events)
 }
 
-/// Plays a macro's key events in order, then lets go of any key it left down.
-pub fn play_macro(output: &SharedKeys, events: &[MacroEvent], sleep: fn(Duration)) {
+/// Plays a macro's key events in order, then lets go of any key it left down. Stops early, during a wait, if asked.
+pub fn play_macro(output: &SharedKeys, events: &[MacroEvent], sleep: fn(Duration), stopped: &mut dyn FnMut() -> bool) {
     let mut pressed = BTreeSet::new();
-    for &(code, value, delay) in events {
-        if delay != 0.0 {
-            sleep(Duration::from_secs_f64(delay.max(0.0) / 1000.0));
+    'events: for &(code, value, delay) in events {
+        let mut left = delay.max(0.0) / 1000.0;
+        while left > 0.0 {
+            if stopped() {
+                break 'events;
+            }
+            let step = left.min(0.1);
+            sleep(Duration::from_secs_f64(step));
+            left -= step;
         }
         lock(output).send(code, value);
         if value == 0 {
@@ -361,8 +367,10 @@ pub fn play_macro(output: &SharedKeys, events: &[MacroEvent], sleep: fn(Duration
 
 #[cfg(test)]
 mod tests {
-    use super::{Digital, Mapping, Target, compile_macro};
+    use super::{Digital, Mapping, Target, compile_macro, play_macro};
+    use crate::vdev::{VirtualDevice, VirtualKeys};
     use serde_json::json;
+    use std::sync::{Arc, Mutex};
 
     #[test]
     fn rules() {
@@ -386,6 +394,33 @@ mod tests {
         assert!(d.update(2.0));
         assert!(!d.update(1.6));
         assert!(d.update(1.95));
+    }
+
+    /// Keeps each key event a virtual keyboard sends.
+    struct Keys(Arc<Mutex<Vec<(u16, i32)>>>);
+
+    impl VirtualDevice for Keys {
+        fn emit(&mut self, kind: u16, code: u16, value: i32) {
+            if kind == 1 {
+                self.0.lock().unwrap().push((code, value));
+            }
+        }
+        fn path(&self) -> Option<String> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_stopped_macro_lets_go() {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let keys = Arc::new(Mutex::new(VirtualKeys::on(Box::new(Keys(Arc::clone(&sent))))));
+        let events = compile_macro(&[json!("LCTRL+C"), json!(5000), json!("A")]).unwrap();
+        let mut asked = 0;
+        play_macro(&keys, &events, |_| {}, &mut || {
+            asked += 1;
+            asked > 2 // during the wait before the third key event
+        });
+        assert_eq!(*sent.lock().unwrap(), [(29, 1), (46, 1), (29, 0), (46, 0)], "nothing stays held");
     }
 
     #[test]
