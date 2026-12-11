@@ -15,6 +15,8 @@ pub const JOB: u8 = 3;
 pub const OFF: u8 = 4;
 pub const STATUS: u8 = 5;
 pub const QUIT: u8 = 6;
+/// The next frame of the keys every streaming program reads; the daemon reads them once for all of them.
+pub const FRAME: u8 = 7;
 
 const OK: u8 = 0;
 const LOST: u8 = 1;
@@ -35,6 +37,9 @@ pub fn socket_path() -> PathBuf {
 /// One connection to the daemon.
 pub struct Remote {
     sock: UnixStream,
+    /// The last shared frame this connection got, and whether the daemon shares frames at all.
+    seen: u64,
+    shares: bool,
 }
 
 impl Remote {
@@ -42,7 +47,7 @@ impl Remote {
         let sock = UnixStream::connect(path)?;
         sock.set_read_timeout(Some(Duration::from_secs(15)))?;
         sock.set_write_timeout(Some(Duration::from_secs(15)))?;
-        Ok(Remote { sock })
+        Ok(Remote { sock, seen: 0, shares: true })
     }
 
     /// One request and its answer.
@@ -91,11 +96,42 @@ impl Link for Remote {
             eprintln!("{}", crate::keyboard::experimental_note(model));
         }
     }
+
+    fn frame(&mut self, banks: &[u8], hz: f64) -> Result<Option<Vec<Vec<u8>>>, Error> {
+        if !self.shares {
+            return Ok(None);
+        }
+        let mut data = (hz as f32).to_le_bytes().to_vec();
+        data.extend(self.seen.to_le_bytes());
+        data.extend(banks);
+        let reply = match self.call(FRAME, &data) {
+            Ok(reply) => reply,
+            Err(Error::Apex(_)) => {
+                self.shares = false; // a daemon from before shared frames: ask bank by bank
+                return Ok(None);
+            }
+            Err(e) => return Err(e),
+        };
+        let odd = || Error::Apex("The apex-analog daemon answered oddly.".to_owned());
+        let (seq, mut rest) = reply.split_first_chunk::<8>().ok_or_else(odd)?;
+        let mut replies = Vec::new();
+        for &bank in banks {
+            let [number, length, tail @ ..] = rest else { return Err(odd()) };
+            let length = usize::from(*length);
+            if *number != bank || tail.len() < length {
+                return Err(odd());
+            }
+            replies.push(tail[..length].to_vec());
+            rest = &tail[length..];
+        }
+        self.seen = u64::from_le_bytes(*seq);
+        Ok(Some(replies))
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ASK, Remote};
+    use super::{ASK, FRAME, Remote};
     use crate::{Error, Link};
     use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
@@ -142,6 +178,19 @@ mod tests {
         let seen = handle.join().unwrap();
         assert_eq!(seen.len(), 5);
         assert!(seen.iter().all(|(op, data)| *op == ASK && data == &[0xE2]));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_daemon_without_shared_frames_means_asking_bank_by_bank() {
+        let (path, handle) = daemon(vec![(4, b"unknown request 7".to_vec()), (0, vec![0xE2, 3])]);
+        let mut remote = Remote::connect(&path).unwrap();
+        assert_eq!(remote.frame(&[1, 2], 60.0), Ok(None));
+        assert_eq!(remote.frame(&[1, 2], 60.0), Ok(None), "asked once only");
+        assert_eq!(remote.call(ASK, &[0xE2]).unwrap(), [0xE2, 3]);
+        let seen = handle.join().unwrap();
+        assert_eq!(seen[0].0, FRAME);
+        assert_eq!(seen[0].1, [&60f32.to_le_bytes()[..], &[0; 8], &[1, 2]].concat());
         std::fs::remove_file(&path).unwrap();
     }
 }

@@ -2,10 +2,10 @@
 //! right ones back at login. Any number of programs talk to it at once; each call gets its own answer.
 
 use crate::config::{self, load_json, write_private};
-use crate::remote::{ASK, JOB, OFF, OPEN, QUIT, STATUS, WRITE};
+use crate::remote::{ASK, FRAME, JOB, OFF, OPEN, QUIT, STATUS, WRITE};
 use crate::{Error, commands};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -37,6 +37,12 @@ const STATUS_DENIED: u8 = 3;
 const STATUS_ERROR: u8 = 4;
 /// Readers asking for the same bank this close together share one read.
 const READ_CACHE: Duration = Duration::from_millis(3);
+/// A program that streams counts as streaming until this long after its last request.
+const STREAM_FOR: Duration = Duration::from_secs(1);
+/// How long a request waits for its frame before the keyboard counts as not answering.
+const FRAME_WAIT: Duration = Duration::from_secs(1);
+/// Reads of one bank before the keyboard counts as not answering, as a program asking on its own tries.
+const BANK_TRIES: usize = 10;
 /// Most mistakes in a job show up straight away.
 const JOB_SETTLE: Duration = Duration::from_millis(800);
 const DEFAULT_LIGHTS: [&str; 2] = ["lights", "--keep"];
@@ -53,6 +59,17 @@ struct Keyboard {
     cache: HashMap<Vec<u8>, (Instant, Vec<u8>)>,
 }
 
+/// The keys every streaming program reads, read once a frame for all of them.
+#[derive(Default)]
+struct Frames {
+    seq: u64,
+    banks: BTreeMap<u8, Vec<u8>>,
+    failed: Option<Error>,
+    /// When each request came, the rate it asked for, and its banks.
+    asks: Vec<(Instant, f64, Vec<u8>)>,
+    reading: bool,
+}
+
 pub struct Daemon {
     path: PathBuf,
     state_path: PathBuf,
@@ -63,6 +80,7 @@ pub struct Daemon {
     done: (Mutex<bool>, Condvar),
     listening: AtomicBool,
     read_cache: Duration,
+    frames: (Mutex<Frames>, Condvar),
 }
 
 fn read_text(path: &Path) -> String {
@@ -83,6 +101,7 @@ impl Daemon {
             done: (Mutex::new(false), Condvar::new()),
             listening: AtomicBool::new(false),
             read_cache: READ_CACHE,
+            frames: (Mutex::new(Frames::default()), Condvar::new()),
         })
     }
 
@@ -132,6 +151,103 @@ impl Daemon {
             keyboard.cache.insert(payload.to_vec(), (Instant::now(), reply.clone()));
         }
         Ok(reply)
+    }
+
+    /// The first frame newer than `after` with these banks, read at up to `hz` together with every other program's.
+    /// Request: rate (f32), the last frame seen (u64), then the banks. Answer: the frame's number (u64), then each bank's
+    /// number, length and reply.
+    fn frame(self: &Arc<Self>, data: &[u8]) -> Result<Vec<u8>, Error> {
+        let bad = || Error::Apex("bad frame request".to_owned());
+        let (rate, rest) = data.split_first_chunk::<4>().ok_or_else(bad)?;
+        let (after, banks) = rest.split_first_chunk::<8>().ok_or_else(bad)?;
+        let (hz, after) = (f64::from(f32::from_le_bytes(*rate)), u64::from_le_bytes(*after));
+        if !(hz.is_finite() && hz > 0.0) || banks.is_empty() || !banks.iter().all(|b| (1..=5).contains(b)) {
+            return Err(bad());
+        }
+        let (lock, ready) = &self.frames;
+        let mut frames = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        frames.asks.push((Instant::now(), hz.min(1000.0), banks.to_vec()));
+        if !frames.reading {
+            frames.reading = true;
+            let daemon = Arc::clone(self);
+            std::thread::spawn(move || daemon.read_frames());
+        }
+        // A read that failed before this request came answers nothing: the keyboard may be back by the next one.
+        let asked_at = frames.seq;
+        let has = |f: &Frames| match f.failed {
+            Some(_) => f.seq > asked_at,
+            None => f.seq > after && banks.iter().all(|b| f.banks.contains_key(b)),
+        };
+        let (frames, waited) = ready
+            .wait_timeout_while(frames, FRAME_WAIT, |f| !has(f))
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if waited.timed_out() {
+            return Err(Error::Disconnected("The keyboard stopped answering.".to_owned()));
+        }
+        if let Some(e) = &frames.failed {
+            return Err(e.clone());
+        }
+        let mut reply = frames.seq.to_le_bytes().to_vec();
+        for bank in banks {
+            let read = &frames.banks[bank];
+            reply.extend([*bank, u8::try_from(read.len()).unwrap_or(u8::MAX)]);
+            reply.extend(&read[..read.len().min(255)]);
+        }
+        Ok(reply)
+    }
+
+    /// Reads every bank a program streams, once a frame, at the fastest rate any asks for, until none has asked for a
+    /// while.
+    fn read_frames(&self) {
+        let (lock, ready) = &self.frames;
+        loop {
+            let started = Instant::now();
+            let (banks, hz) = {
+                let mut frames = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                frames.asks.retain(|(when, _, _)| when.elapsed() < STREAM_FOR);
+                if frames.asks.is_empty() || self.is_done() {
+                    frames.reading = false;
+                    return;
+                }
+                let banks: BTreeSet<u8> = frames.asks.iter().flat_map(|(_, _, b)| b.iter().copied()).collect();
+                (banks, frames.asks.iter().map(|(_, hz, _)| *hz).fold(0.0, f64::max))
+            };
+            let read = self.read_banks(&banks);
+            let lost = matches!(read, Err(Error::Disconnected(_)));
+            {
+                let mut frames = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                frames.seq += 1;
+                (frames.banks, frames.failed) = match read {
+                    Ok(banks) => (banks, None),
+                    Err(e) => (BTreeMap::new(), Some(e)),
+                };
+                ready.notify_all();
+            }
+            if lost {
+                self.lost();
+            }
+            let period = Duration::from_secs_f64(1.0 / hz);
+            std::thread::sleep(period.saturating_sub(started.elapsed()));
+        }
+    }
+
+    fn read_banks(&self, banks: &BTreeSet<u8>) -> Result<BTreeMap<u8, Vec<u8>>, Error> {
+        let mut keyboard = self.lock_keyboard();
+        let device = self.device(&mut keyboard)?;
+        let mut out = BTreeMap::new();
+        for &bank in banks {
+            let mut reply = None;
+            for _ in 0..BANK_TRIES {
+                let read = device.exchange_once(&[0xD7, bank])?;
+                if crate::keyboard::valid_bank(&read) {
+                    reply = Some(read);
+                    break;
+                }
+            }
+            let reply = reply.ok_or_else(|| Error::Disconnected("The keyboard stopped answering.".to_owned()))?;
+            out.insert(bank, reply);
+        }
+        Ok(out)
     }
 
     fn write(&self, payload: &[u8]) -> Result<Vec<u8>, Error> {
@@ -243,10 +359,11 @@ impl Daemon {
         ])
     }
 
-    fn handle(&self, op: u8, data: &[u8]) -> Result<Vec<u8>, Error> {
+    fn handle(self: &Arc<Self>, op: u8, data: &[u8]) -> Result<Vec<u8>, Error> {
         let json = |value: Json| Ok(value.dumps().into_bytes());
         match op {
             ASK => self.ask(data),
+            FRAME => self.frame(data),
             WRITE => self.write(data),
             OPEN => {
                 let mut keyboard = self.lock_keyboard();
@@ -408,7 +525,8 @@ fn stop(job: Option<Job>) -> bool {
 mod tests {
     use super::{Daemon, Device};
     use crate::Error;
-    use crate::remote::{ASK, JOB, OFF, OPEN, QUIT, Remote, STATUS, WRITE};
+    use crate::Link;
+    use crate::remote::{ASK, FRAME, JOB, OFF, OPEN, QUIT, Remote, STATUS, WRITE};
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -536,6 +654,30 @@ mod tests {
         s.log.lock().unwrap().fail = None;
         assert_ne!(c.call(ASK, &[0xDA]).unwrap(), Vec::<u8>::new());
         assert_eq!(s.log.lock().unwrap().opened, 2);
+    }
+
+    #[test]
+    fn streaming_programs_share_each_read() {
+        let s = setup("frames", Duration::from_millis(3), false);
+        let (mut a, mut b) = (client(&s), client(&s));
+        let bank = |n: u16| (0..28).flat_map(|_| (850 + n).to_le_bytes()).collect::<Vec<u8>>();
+        assert_eq!(a.frame(&[1, 2], 5.0).unwrap().unwrap(), [bank(1), bank(2)]);
+        assert_eq!(b.frame(&[2], 5.0).unwrap().unwrap(), [bank(2)], "the frame a just got");
+        assert_eq!(s.log.lock().unwrap().asked.len(), 2);
+        assert_eq!(a.frame(&[1, 2], 5.0).unwrap().unwrap(), [bank(1), bank(2)], "a newer frame");
+        assert_eq!(s.log.lock().unwrap().asked.len(), 4, "each bank read once a frame, not once per program");
+        assert_eq!(a.call(FRAME, &[1, 2, 3]), Err(Error::Apex("bad frame request".to_owned())));
+        assert_eq!(a.call(FRAME, &[[0; 4], [0; 4], [0; 4]].concat()), Err(Error::Apex("bad frame request".to_owned())));
+    }
+
+    #[test]
+    fn a_lost_keyboard_reaches_streaming_programs() {
+        let s = setup("frames-lost", Duration::from_millis(3), false);
+        let mut c = client(&s);
+        s.log.lock().unwrap().fail = Some(Error::Disconnected("unplugged".to_owned()));
+        assert_eq!(c.frame(&[1], 50.0), Err(Error::Disconnected("unplugged".to_owned())));
+        s.log.lock().unwrap().fail = None;
+        assert!(c.frame(&[1], 50.0).unwrap().is_some());
     }
 
     #[test]

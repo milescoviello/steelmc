@@ -81,6 +81,11 @@ pub trait Link {
     fn write(&mut self, payload: &[u8]) -> Result<(), Error>;
     /// Called before a change on a model whose changes are experimental, for links a person is watching.
     fn experimental(&mut self, model: &str);
+    /// The next frame of these sensor banks' replies, from a daemon that reads them once for every program that streams,
+    /// at up to `hz`. `None` where there's no such daemon: then each bank is asked for on its own.
+    fn frame(&mut self, _banks: &[u8], _hz: f64) -> Result<Option<Vec<Vec<u8>>>, Error> {
+        Ok(None)
+    }
 }
 
 /// Seconds to leave after a command that gets no reply. One that arrives straight after appears to replace it.
@@ -217,6 +222,9 @@ impl Link for Box<dyn Link> {
     }
     fn experimental(&mut self, model: &str) {
         (**self).experimental(model);
+    }
+    fn frame(&mut self, banks: &[u8], hz: f64) -> Result<Option<Vec<Vec<u8>>>, Error> {
+        (**self).frame(banks, hz)
     }
 }
 

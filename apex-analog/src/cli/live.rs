@@ -136,6 +136,7 @@ fn stream<'l>(
     mut lights: Option<&mut (dyn Lighting + 'l)>,
     mut driven: Option<&mut Driven>,
 ) -> Result<(), Error> {
+    kb.stream_at(hz);
     let period = 1.0 / hz;
     let mut due = (ctx.clock)();
     let mut last = due;
@@ -225,6 +226,7 @@ pub fn bars(ctx: &mut Context, keys: Option<&str>, hz: Option<f64>) -> Result<i3
     let marks: Vec<(&str, f64)> = kb.actuation(&Keys::All)?.into_iter().map(|(k, (p, _))| (k, p.press)).collect();
     let screen = Screen::open()?;
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(60.0);
+    kb.stream_at(hz);
     let (mut scans, mut rate, mut last) = (0u32, 0.0, (ctx.clock)());
     let mut due = last;
     while !(ctx.stopped)() {
