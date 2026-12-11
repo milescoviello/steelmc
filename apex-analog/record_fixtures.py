@@ -3,12 +3,15 @@
 (see hid/record.py). Each case opens the keyboard directly, as the daemon does, against a simulated keyboard that answers
 every allowed read from its own state and applies every allowed write. Run it after changing apex_analog.py; CI checks
 the file is current."""
+import contextlib
+import io
 import json
 import os
 import socket
 import struct
 import sys
 import tempfile
+import threading
 from unittest import mock
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -45,6 +48,13 @@ class SimKeyboard:
         self.layer_key, self.layer_lights, self.light_color = 0xF0, {0x42, 0x43, 0x44, 0x45, 0xE3, 0x12}, (255, 32, 0)
         self.rapid_on, self.pairs = False, {i: (0, 0, 0) for i in range(a.RAPID_TAP_PAIRS)}
         self.slot, self.icon, self.colors = 2, 1, []
+
+    def press(self, pressed):
+        """Each key in pressed held at that much (0-255) of its range; every other key at rest."""
+        for channel, (hid, name, _) in a.CHANNELS.items():
+            if name not in UNFITTED:
+                top, rest = self.calibration[hid]
+                self.sensor[channel] = rest + (top - rest) * pressed.get(name, 0) // 255 + (channel % 3)
 
     def reply(self, data):
         if self.drop:
@@ -256,12 +266,93 @@ def read_tree(root):
     for folder, _, files in os.walk(root):
         for name in sorted(files):
             path = os.path.join(folder, name)
+            if not os.path.isfile(path):  # a socket, say
+                continue
             with open(path) as f:
                 out[os.path.relpath(path, root)] = f.read()
     return dict(sorted(out.items()))
 
 
-def cli(name, argv, input=None, files=None, setup=None, loose=False, product="1640", **sim):
+class Clock:
+    """time.monotonic for a recording: set by the scripted stream for each frame, or moving on by step at every call a
+    command makes itself. The keyboard's own reply timeouts see the clock stand still, as they run on their own timer."""
+
+    def __init__(self, step=0.0):
+        self.now, self.step = 0.0, step
+
+    def __call__(self):
+        t = self.now
+        if sys._getframe(1).f_code.co_name.startswith("cmd_"):
+            self.now += self.step
+        return t
+
+
+class ScriptedKeyEvents:
+    """KeyEvents with the presses of keys that have no sensor scripted, one list per call."""
+
+    def __init__(self, script):
+        self.script = list(script)
+
+    def presses(self, now):
+        return self.script.pop(0) if self.script else []
+
+    def close(self):
+        pass
+
+
+class ScriptedAudio:
+    """AudioMeter with fixed levels."""
+
+    def __init__(self, levels):
+        self.levels = list(levels)
+
+    def start(self):
+        pass
+
+    def close(self):
+        pass
+
+
+class ScriptedStats:
+    """SystemStats with each reading scripted, one value per call."""
+
+    def __init__(self, script):
+        self.script = {name: list(values) for name, values in script.items()}
+
+    def __getattr__(self, name):
+        values = self.script.get(name, [0.0])
+        return lambda: values.pop(0) if len(values) > 1 else values[0]
+
+
+class OleddStandIn:
+    """apex-oledd's socket: takes each message and answers it, keeping what it got."""
+
+    def __init__(self, path):
+        self.messages = []
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.server.bind(path)
+        self.server.listen(4)
+        self.thread = threading.Thread(target=self.serve, daemon=True)
+        self.thread.start()
+
+    def serve(self):
+        while True:
+            try:
+                connection, _ = self.server.accept()
+            except OSError:
+                return
+            with connection:
+                line = connection.makefile().readline()
+                if line:
+                    self.messages.append(json.loads(line))
+                    connection.sendall(b'{"ok": true}\n')
+
+    def close(self):
+        self.server.close()
+
+
+def cli(name, argv, input=None, files=None, setup=None, loose=False, product="1640", frames=None, hz=60, clock_step=0.0,
+        key_presses=(), stdin="", audio=None, stats=None, packets=None, title="", oledd=False, **sim):
     """One command line, run by apex_analog.main against the simulated keyboard with no daemon, in an empty home: what it
     sent, printed and returned, and the files it left. files are written there first; setup changes the keyboard's
     state first. loose cases are argparse's own text, compared by status only."""
@@ -271,6 +362,17 @@ def cli(name, argv, input=None, files=None, setup=None, loose=False, product="16
         setup(keyboard)
     tracer = record.Tracer(ours.fileno())
     real_access, real_open = os.access, os.open
+    clock = Clock(clock_step)
+
+    def scripted(self, rate=100, keys=None):
+        dynamic = callable(keys)
+        names = None if dynamic else a.key_names(keys)
+        for i, frame in enumerate(frames or []):
+            if not clock_step:
+                clock.now = i / rate
+            keyboard.press(frame)
+            yield self.read(a.key_names(keys()) if dynamic else names)
+        raise KeyboardInterrupt
 
     def write(fd, data):
         if fd != tracer.fd:
@@ -284,7 +386,22 @@ def cli(name, argv, input=None, files=None, setup=None, loose=False, product="16
         tracer.fd = os.dup(ours.fileno())
         return tracer.fd
 
+    packet_script = list(packets or [])
+
+    def receive(self, now):
+        for packet in (packet_script.pop(0) if packet_script else []):
+            self.latest, self.received = tuple(packet), now
+
+    def rev_start(self, kb):
+        a.Effect.start(self, kb)
+
+    def auto_start(self, kb):
+        self.current, self.done = None, False
+        self.window = self.title()
+
     with tempfile.TemporaryDirectory() as home:
+        os.makedirs(os.path.join(home, "run"))
+        stand_in = OleddStandIn(os.path.join(home, "run", "apex-oledd.sock")) if oledd else None
         for relpath, content in (files or {}).items():
             os.makedirs(os.path.dirname(os.path.join(home, relpath)), exist_ok=True)
             with open(os.path.join(home, relpath), "w") as f:
@@ -292,18 +409,38 @@ def cli(name, argv, input=None, files=None, setup=None, loose=False, product="16
         env = {"XDG_CONFIG_HOME": os.path.join(home, "config"), "XDG_STATE_HOME": os.path.join(home, "state"),
                "XDG_RUNTIME_DIR": os.path.join(home, "run")}
         try:
-            with mock.patch.dict(os.environ, env), \
-                    mock.patch.object(a, "_find_control_node", lambda: ("/dev/fake", "0416", product)), \
-                    mock.patch.object(a.os, "open", opened), mock.patch.object(a.fcntl, "flock", lambda *_: None), \
-                    mock.patch("os.write", write), mock.patch("time.sleep", lambda *_: None), \
-                    mock.patch.object(a, "daemon_client", lambda start=True: None), \
-                    mock.patch.object(a, "_physical_key_nodes", lambda: []), \
-                    mock.patch.object(a.shutil, "which", lambda name: PROGRAM if name == "apex-analog" else None), \
-                    mock.patch("os.access", lambda path, mode: path == "/dev/uinput" or real_access(path, mode)):
+            with contextlib.ExitStack() as patches:
+                patches.enter_context(mock.patch.dict(os.environ, env))
+                patches.enter_context(mock.patch.object(a, "_find_control_node", lambda: ("/dev/fake", "0416", product)))
+                patches.enter_context(mock.patch.object(a.os, "open", opened))
+                patches.enter_context(mock.patch.object(a.fcntl, "flock", lambda *_: None))
+                patches.enter_context(mock.patch("os.write", write))
+                patches.enter_context(mock.patch("time.sleep", lambda *_: None))
+                patches.enter_context(mock.patch.object(a, "daemon_client", lambda start=True: None))
+                patches.enter_context(mock.patch.object(a, "_physical_key_nodes", lambda: []))
+                patches.enter_context(mock.patch.object(a.shutil, "which", lambda name: PROGRAM if name == "apex-analog" else None))
+                patches.enter_context(mock.patch("os.access", lambda path, mode: path == "/dev/uinput" or real_access(path, mode)))
+                patches.enter_context(mock.patch.object(a.Keyboard, "stream", scripted))
+                patches.enter_context(mock.patch("time.monotonic", clock))
+                patches.enter_context(mock.patch.object(a, "KeyEvents", lambda *_: ScriptedKeyEvents(key_presses)))
+                patches.enter_context(mock.patch.object(a.sys, "stdin", io.StringIO(stdin)))
+                patches.enter_context(mock.patch.object(a, "AudioMeter", lambda: ScriptedAudio(audio or [0.0] * 14)))
+                patches.enter_context(mock.patch.object(a, "SystemStats", lambda: ScriptedStats(stats or {})))
+                patches.enter_context(mock.patch.object(a.RevLights, "receive", receive))
+                patches.enter_context(mock.patch.object(a.RevLights, "start", rev_start))
+                patches.enter_context(mock.patch.object(a.AutoProfiles, "start", auto_start))
+                patches.enter_context(mock.patch.object(a, "_window_title", lambda: title))
                 result = record.run(name, argv, lambda: a.main(argv), tracer, input=input)
             result["files"] = files or {}
             result["after"] = read_tree(home)
+            for stream in ("stdout", "stderr"):  # the home folder differs on every run
+                result[stream] = result[stream].replace(home, "$HOME")
             result["product"] = product
+            result.update(frames=len(frames or []), hz=hz, clock_step=clock_step, key_presses=list(key_presses), stdin=stdin,
+                          audio=audio or [0.0] * 14, stats=stats or {}, packets=packets or [], title=title,
+                          oledd=stand_in.messages if stand_in else None)
+            if stand_in:
+                stand_in.close()
         finally:
             ours.close()
             theirs.close()
@@ -333,6 +470,92 @@ def rapid_keys(kb):
     kb.deep[a.BY_NAME["Q"][1]] = (84, 77)
     kb.rapid_on, kb.pairs[0] = True, (0x04, 0x07, 0)
 
+
+TYPING = [{}, {"W": 40}, {"W": 160}, {"W": 255}, {"W": 120, "A": 30}, {"W": 10, "A": 200}, {"A": 255, "SPACE": 90},
+          {"A": 20, "SPACE": 230}, {"SPACE": 255}, {"SPACE": 40}, {}, {"J": 255}, {"J": 3}, {}]
+PROFILE = json.dumps({"keys": {"W": {"count": 40, "bins": [0] * 20 + [5, 10, 15, 5] + [0] * 13 + [3, 2, 0, 0], "speed": 4000.5,
+                                     "held": 3.25, "near_misses": 2},
+                               "A": {"count": 10, "bins": [0] * 8 + [4] + [0] * 31 + [6], "speed": 900.0, "held": 1.0,
+                                     "near_misses": 4}},
+                      "other": {"ESC": 7, "F5": 2}})
+LONG = [{"W": (i * 37) % 256, "A": (i * 91) % 256} for i in range(25)]
+AUTO = json.dumps({"rules": [{"window": "BeamNG", "preset": "gaming", "lights": "ripple"},
+                             {"window": "Firefox", "lights": "glow-keep"}, {"window": "Stats", "lights": "stats"}],
+                   "default": {"preset": "typing", "lights": "off"}})
+AUTO_PRESETS = '{"gaming": {"W": [21, 18, 2], "A": [21, 18, 2]}}'
+REVS = [[], [[3, 3000.0, False]], [[3, 4500.0, False], [3, 5200.0, False]], [], [[4, 6800.0, False]], [[4, 7000.0, True]],
+        [[0, 1500.0, False]], [[1, 900.0, False]]] + [[]] * 17
+MORE_CASES = [
+    cli("lights-music", ["lights", "--watch", "--effect", "music"], frames=TYPING,
+        audio=[0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0, 0.8, 0.6, 0.4, 0.2, 0.05, 0.01, 0.0]),
+    cli("lights-music-keep", ["lights", "--watch", "--effect", "music", "--keep"], frames=TYPING, audio=[0.6] * 14),
+    cli("lights-stats", ["lights", "--watch", "--effect", "stats", "--stats", "cpu,ram,temp", "--hz", "10"], frames=LONG, hz=10,
+        stats={"cpu": [0.0, 0.25, 0.75], "ram": [0.5], "temp": [0.33, 0.9]}),
+    cli("lights-stats-bad", ["lights", "--watch", "--effect", "stats", "--stats", "cpu,fans"], frames=TYPING),
+    cli("lights-rev", ["lights", "--watch", "--effect", "rev", "--redline", "7000", "--hz", "10"], frames=LONG, hz=10, packets=REVS),
+    cli("lights-rev-learns", ["lights", "--watch", "--effect", "rev", "--hz", "10"], frames=LONG, hz=10, packets=REVS),
+    cli("lights-heatmap", ["lights", "--watch", "--effect", "heatmap"], frames=TYPING, key_presses=[[], ["ESC"]],
+        files={"state/apex-analog/typing-profile.json": PROFILE}),
+    cli("lights-heatmap-none", ["lights", "--watch", "--effect", "heatmap"], frames=TYPING),
+    cli("lights-detach-no-daemon", ["lights", "--effect", "ripple"]),
+    cli("stream-udp-needs-keys", ["stream", "--watch", "--udp", "127.0.0.1:9"], frames=TYPING),
+    cli("stream-udp-all-remote", ["stream", "--watch", "--udp", "10.0.0.1:9", "--keys", "all"], frames=TYPING),
+    cli("stream-udp-bad-target", ["stream", "--watch", "--udp", "nowhere", "--keys", "W"], frames=TYPING),
+    cli("stream-udp", ["stream", "--watch", "--udp", "127.0.0.1:9", "--keys", "WASD"], frames=TYPING),
+    cli("stream-osc-events", ["stream", "--watch", "--osc", "127.0.0.1:9", "--keys", "all", "--events"], frames=TYPING, hz=200),
+    cli("stream-serve", ["stream", "--watch", "--serve", "0", "--keys", "W"], frames=TYPING),
+    cli("stream-detach-no-daemon", ["stream", "--udp", "127.0.0.1:9", "--keys", "W"]),
+    cli("overlay", ["overlay", "--watch", "--port", "0"], frames=TYPING),
+    cli("overlay-all", ["overlay", "--watch", "--port", "0", "--keys", "all"], frames=TYPING),
+    cli("oled-not-running", ["oled", "--watch"], frames=TYPING),
+    cli("oled", ["oled", "--watch"], frames=TYPING, hz=30, oledd=True),
+    cli("oled-map", ["oled", "--watch", "--map", "--hz", "10"], frames=TYPING, hz=10, oledd=True),
+    cli("auto-no-rules", ["auto", "--watch"]),
+    cli("auto-example", ["auto", "--example"]),
+    cli("auto-beamng", ["auto", "--watch"], frames=TYPING, title="BeamNG.drive 0.40",
+        files={"config/apex-analog/auto.json": AUTO, "config/apex-analog/presets.json": AUTO_PRESETS}),
+    cli("auto-firefox", ["auto", "--watch"], frames=TYPING, title="Mozilla Firefox",
+        files={"config/apex-analog/auto.json": AUTO, "config/apex-analog/presets.json": AUTO_PRESETS}),
+    cli("auto-default", ["auto", "--watch"], frames=TYPING, title="Terminal",
+        files={"config/apex-analog/auto.json": AUTO, "config/apex-analog/presets.json": AUTO_PRESETS}),
+    cli("auto-stats", ["auto", "--watch", "--hz", "10"], frames=LONG, hz=10, title="Stats", stats={"cpu": [0.0, 0.5], "ram": [0.25]},
+        files={"config/apex-analog/auto.json": AUTO}),
+    cli("magnet-no-terminal", ["magnet"]),
+    cli("typeprint-forget", ["typeprint", "forget"], files={"config/apex-analog/typeprint.json": '{"limit": 1.0}'}),
+    cli("typeprint-check-nothing", ["typeprint", "check"]),
+    cli("typeprint-enroll-no-terminal", ["typeprint", "enroll"]),
+]
+
+LIVE_CASES = [
+    cli("bars-no-terminal", ["bars"]),
+    cli("stream", ["stream"], frames=TYPING),
+    cli("stream-keys", ["stream", "--keys", "WASD", "--hz", "30"], frames=TYPING, hz=30),
+    cli("stream-all", ["stream", "--keys", "all"], frames=TYPING),
+    cli("stream-events", ["stream", "--events"], frames=TYPING, hz=200),
+    cli("stream-events-levels", ["stream", "--events", "--down", "1.0", "--up", "0.1", "--keys", "W,A"], frames=TYPING, hz=200),
+    cli("lights-watch", ["lights", "--watch"], frames=TYPING),
+    cli("lights-keep", ["lights", "--watch", "--keep"], frames=TYPING),
+    cli("lights-colors", ["lights", "--watch", "--color", "00ff80", "--base", "101010", "--fade", "0.5"], frames=TYPING),
+    cli("lights-no-fade", ["lights", "--watch", "--fade", "0"], frames=TYPING),
+    cli("lights-keys", ["lights", "--watch", "--keys", "WS"], frames=TYPING),
+    cli("lights-ripple", ["lights", "--watch", "--effect", "ripple"], frames=TYPING),
+    cli("lights-ripple-keep", ["lights", "--watch", "--effect", "ripple", "--keep", "--color", "ff0000"], frames=TYPING),
+    cli("lights-off", ["lights", "--off"]),
+    cli("lights-bad-color", ["lights", "--watch", "--color", "red"], frames=TYPING),
+    cli("paint", ["paint"], stdin='{"W": "FF0000", "ESC": [0, 255, 0]}\n\n{"all": "000010"}\n{"clear": true, "A": "#00ff00"}\n'),
+    cli("paint-stay", ["paint", "--stay"], stdin='{"W": "FF0000"}\n'),
+    cli("paint-bad-color", ["paint"], stdin='{"W": [1, 2]}\n'),
+    cli("record", ["record"], frames=TYPING, key_presses=[[], ["ESC"], [], ["F5", "ESC"]]),
+    cli("record-onto-profile", ["record"], frames=TYPING, files={"state/apex-analog/typing-profile.json": PROFILE}),
+    cli("profile-none", ["profile"]),
+    cli("profile", ["profile"], files={"state/apex-analog/typing-profile.json": PROFILE}),
+    cli("profile-low-actuation", ["profile"], files={"state/apex-analog/typing-profile.json": PROFILE},
+        setup=lambda kb: kb.points.update({hid: (5, 5) for hid in kb.points})),
+    cli("profile-off-no-daemon", ["profile", "--off"]),
+    cli("health", ["health"], clock_step=0.5),
+    cli("health-all", ["health", "--all"], clock_step=0.7, pressed={"W": 40}),
+    *MORE_CASES,
+]
 
 PRESETS = '{"fast": {"W": [21, 18, 2], "A": [21, 18, 2], "LGUI": [60, 55, 0], "INT1": [50, 46, 0]}}'
 CLI_CASES = [
@@ -419,6 +642,7 @@ CLI_CASES = [
     cli("save-slot", ["save", "--slot", "4", "--yes"]),
     cli("save-bad-slot", ["save", "--slot", "6", "--yes"]),
     cli("unknown-command", ["nope"]),
+    *LIVE_CASES,
 ]
 
 if __name__ == "__main__":

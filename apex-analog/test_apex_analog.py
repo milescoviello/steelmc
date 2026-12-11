@@ -2191,6 +2191,8 @@ class DaemonBroker(unittest.TestCase):
         self.assertTrue(a._runs_as_a_job(parse(["lights", "--effect", "ripple"])))
         self.assertFalse(a._runs_as_a_job(parse(["gamepad", "--watch"])))
         self.assertFalse(a._runs_as_a_job(parse(["lights", "--off"])))
+        self.assertFalse(a._runs_as_a_job(parse(["auto", "--example"])))  # it only prints the example
+        self.assertTrue(a._runs_as_a_job(parse(["auto"])))
         self.assertFalse(a._runs_as_a_job(parse(["stream"])))
         self.assertTrue(a._runs_as_a_job(parse(["stream", "--keys", "W", "--udp", "127.0.0.1:9"])))
         self.assertFalse(a._runs_as_a_job(parse(["info"])))

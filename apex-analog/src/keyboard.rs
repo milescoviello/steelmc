@@ -155,6 +155,11 @@ impl<L: Link> Keyboard<L> {
         }
     }
 
+    /// The calibration of every key fitted: (bottom-out, rest).
+    pub fn calibration(&self) -> &BTreeMap<&'static str, (u16, u16)> {
+        &self.calibration
+    }
+
     pub fn writable(&self) -> bool {
         self.changes != Changes::ReadOnly
     }

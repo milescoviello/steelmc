@@ -12,7 +12,9 @@ name = "apex_analog"
 
 [dependencies]
 clap.workspace = true
-rustix = { version = "1", features = ["process"] }
+rustix = { version = "1", features = ["event", "fs", "process", "stdio", "termios", "time"] }
+sha1_smol = "1"
+signal-hook = "0.3"
 serde_json = { workspace = true, features = ["preserve_order"] }
 steelmc-common.workspace = true
 steelmc-hid.workspace = true

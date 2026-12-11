@@ -2569,7 +2569,7 @@ class Effect:
         self.draw(kb, self.frame(depths, now, elapsed), now)
 
     def draw(self, kb, wanted, now):
-        gone = set(self.shown) - set(wanted)
+        gone = [k for k in self.shown if k not in wanted]  # in the order they were shown, so every run sends the same
         changes = {}
         if self.keep:
             if gone and (not wanted or now - self.last_clear >= 0.2):  # the firmware can only release every key at once
@@ -5181,6 +5181,8 @@ def _runs_as_a_job(args):
         return False  # its output is the point: it prints to this terminal or pipe
     if args.command == "lights" and args.off:
         return False
+    if args.command == "auto" and args.example:
+        return False  # it only prints the example
     return True
 
 

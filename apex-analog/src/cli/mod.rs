@@ -2,7 +2,10 @@
 
 mod admin;
 mod binds;
+mod extras;
 mod info;
+mod live;
+mod screen;
 mod settings;
 
 use crate::config::Paths;
@@ -31,7 +34,17 @@ pub struct Context<'a> {
     pub key_nodes: bool,
     /// How autostart names this program.
     pub program: String,
+    /// Where a job handed to the daemon should start.
+    pub cwd: String,
+    /// Whether this runs in a terminal a person is looking at, for full-screen views.
+    pub terminal: bool,
     pub sleep: fn(Duration),
+    /// Seconds on the monotonic clock.
+    pub clock: Box<dyn FnMut() -> f64 + 'a>,
+    /// Whether to stop now: Ctrl-C, or the daemon ending the job.
+    pub stopped: Box<dyn FnMut() -> bool + 'a>,
+    /// What some commands read from the rest of the computer.
+    pub inputs: crate::effects::SharedInputs,
 }
 
 impl Context<'_> {
@@ -196,6 +209,142 @@ enum Command {
         /// any key, or SS to put it back. Leave out to see which it is
         key: Option<String>,
     },
+    /// live bars in the terminal (the default)
+    Bars {
+        /// only these keys, like WASD
+        #[arg(long)]
+        keys: Option<String>,
+        #[arg(long)]
+        hz: Option<f64>,
+    },
+    /// one JSON line per update
+    Stream {
+        /// send key presses and releases with their speed instead of depths
+        #[arg(long)]
+        events: bool,
+        /// --events: counts as pressed at this depth (default 0.5)
+        #[arg(long, default_value_t = 0.5, value_name = "MM")]
+        down: f64,
+        /// --events: counts as released at this depth (default 0.3)
+        #[arg(long, default_value_t = 0.3, value_name = "MM")]
+        up: f64,
+        /// which keys to send, like WASD or W,A,SPACE. Required for network outputs; 'all' sends every key on this
+        /// machine only
+        #[arg(long)]
+        keys: Option<String>,
+        /// send each update as a JSON datagram
+        #[arg(long, value_name = "HOST:PORT")]
+        udp: Option<String>,
+        /// send OSC: /apex/W <mm>
+        #[arg(long, value_name = "HOST:PORT")]
+        osc: Option<String>,
+        /// WebSocket and HTTP on 127.0.0.1:PORT
+        #[arg(long, value_name = "PORT")]
+        serve: Option<u16>,
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
+    /// show key pressure in OBS or any browser
+    Overlay {
+        #[arg(long, default_value_t = 8765)]
+        port: u16,
+        /// keys to show (default W,A,S,D,SPACE,LSHIFT,LCTRL). 'all' shows your typing to viewers
+        #[arg(long, default_value = "W,A,S,D,SPACE,LSHIFT,LCTRL")]
+        keys: String,
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
+    /// show key depth on the keyboard's own screen, through apex-oledd
+    Oled {
+        /// a live pressure map of every key, instead of the deepest key's depth
+        #[arg(long)]
+        map: bool,
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
+    /// switch presets and lighting by the focused window (KDE, needs kdotool)
+    Auto {
+        /// rules file (default ~/.config/apex-analog/auto.json)
+        #[arg(long)]
+        config: Option<String>,
+        /// print an example rules file
+        #[arg(long)]
+        example: bool,
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
+    /// watch every sensor react to a magnet, including the ones with no switch
+    Magnet,
+    /// experiment: recognise you by how you press keys. Not security
+    Typeprint {
+        /// enroll: type a set phrase 8 times. check: try to pass. forget: delete it
+        action: extras::TypeprintAction,
+    },
+    /// make keys glow with how far they are pressed
+    Lights {
+        /// only these keys respond, like WASD
+        #[arg(long)]
+        keys: Option<String>,
+        /// go back to your normal lighting, if something quit without restoring it
+        #[arg(long)]
+        off: bool,
+        #[command(flatten)]
+        light: LightArgs,
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
+    /// set key colours from any program, one JSON line at a time on stdin
+    Paint {
+        /// leave the colours on at the end instead of restoring your normal lighting
+        #[arg(long)]
+        stay: bool,
+    },
+    /// the job behind profile
+    Record {
+        #[arg(long)]
+        hz: Option<f64>,
+    },
+    /// how you type, as per-key totals only, and what that means for actuation. Records all the time
+    Profile {
+        /// stop recording
+        #[arg(long)]
+        off: bool,
+        /// start recording again
+        #[arg(long)]
+        on: bool,
+        /// delete what's recorded and start over
+        #[arg(long)]
+        reset: bool,
+    },
+    /// check every switch for drift, noise and short range
+    Health {
+        /// also watch you press each key and report any that don't reach the bottom
+        #[arg(long, value_name = "SEC")]
+        press: Option<f64>,
+        /// list every key
+        #[arg(long)]
+        all: bool,
+    },
     /// keep named actuation and rapid trigger setups on this computer
     Preset { action: settings::PresetAction, name: Option<String> },
     /// write the current settings to the keyboard's flash, so they survive a replug
@@ -207,6 +356,73 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Effect {
+    Glow,
+    Ripple,
+    Music,
+    Stats,
+    Rev,
+    Heatmap,
+}
+
+impl Effect {
+    fn name(self) -> &'static str {
+        match self {
+            Effect::Glow => "glow",
+            Effect::Ripple => "ripple",
+            Effect::Music => "music",
+            Effect::Stats => "stats",
+            Effect::Rev => "rev",
+            Effect::Heatmap => "heatmap",
+        }
+    }
+}
+
+/// How keys light up.
+#[derive(Debug, clap::Args)]
+pub struct LightArgs {
+    /// glow (default), ripple, music, stats, rev or heatmap
+    #[arg(long, value_enum, default_value = "glow")]
+    effect: Effect,
+    /// for --effect stats: up to 4 of cpu,ram,temp,battery,gpu, starting from the F row (default cpu,ram)
+    #[arg(long, default_value = "cpu,ram")]
+    stats: String,
+    /// for --effect rev: the UDP port set in BeamNG's OutGauge options (default 4444)
+    #[arg(long, default_value_t = 4444)]
+    port: u16,
+    /// for --effect rev: the bar's full scale. Otherwise it learns the highest RPM it sees
+    #[arg(long, value_name = "RPM")]
+    redline: Option<f64>,
+    /// keep your normal lighting: pressed keys glow white, then go back to normal
+    #[arg(long)]
+    keep: bool,
+    /// colour of a key at full depth (default FF5A00, or FFFFFF with --keep)
+    #[arg(long, value_name = "RRGGBB")]
+    color: Option<String>,
+    /// colour of everything else (default 000000, dark)
+    #[arg(long, default_value = "000000", value_name = "RRGGBB")]
+    base: String,
+    /// how long a key takes to fade after you let go (default 0.25, or 0.1 with --keep)
+    #[arg(long, value_name = "SEC")]
+    fade: Option<f64>,
+}
+
+impl LightArgs {
+    fn options(&self) -> live::LightOptions<'_> {
+        live::LightOptions {
+            effect: self.effect.name(),
+            keep: self.keep,
+            color: self.color.as_deref(),
+            base: &self.base,
+            fade: self.fade,
+            stats: &self.stats,
+            port: self.port,
+            redline: self.redline,
+        }
+    }
 }
 
 /// Commands that work without the daemon running, so they don't start it.
@@ -224,7 +440,8 @@ fn needs_daemon(command: &Command) -> bool {
 
 /// Parses the command line and runs it. Returns the exit status.
 pub fn main_with(argv: impl IntoIterator<Item = impl Into<std::ffi::OsString> + Clone>, ctx: &mut Context) -> i32 {
-    let parsed = match Args::try_parse_from(argv) {
+    let argv_copy: Vec<std::ffi::OsString> = argv.into_iter().map(Into::into).collect();
+    let parsed = match Args::try_parse_from(&argv_copy) {
         Ok(parsed) => parsed,
         Err(e) => {
             let usage = e.render().to_string();
@@ -236,19 +453,45 @@ pub fn main_with(argv: impl IntoIterator<Item = impl Into<std::ffi::OsString> + 
         ctx.say(VERSION);
         return 0;
     }
-    let Some(command) = parsed.command else {
-        let _ = writeln!(ctx.err, "apex-analog: the live bars aren't in this build yet");
-        return 1;
-    };
+    let command = parsed.command.unwrap_or(Command::Bars { keys: None, hz: None });
+    if let Some(name) = job_name(&command) {
+        let raw: Vec<String> = argv_copy.iter().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+        let result = live::detach(ctx, name, &raw);
+        return finish(ctx, result);
+    }
     if needs_daemon(&command) && !crate::in_job() {
         drop((ctx.daemon)(true)); // started if needed, so this and everything after it go through one owner
     }
-    match run(command, ctx) {
+    let result = run(command, ctx);
+    finish(ctx, result)
+}
+
+fn finish(ctx: &mut Context, result: Result<i32, Error>) -> i32 {
+    match result {
         Ok(status) => status,
         Err(e) => {
             let _ = writeln!(ctx.err, "apex-analog: {e}");
             1
         }
+    }
+}
+
+/// The command's name when it runs as one of the daemon's jobs rather than in this terminal.
+fn job_name(command: &Command) -> Option<&'static str> {
+    if crate::in_job() {
+        return None;
+    }
+    match command {
+        Command::Lights { off: false, watch: false, .. } => Some("lights"),
+        Command::Stream { udp, osc, serve, watch: false, .. }
+            if udp.is_some() || osc.is_some() || serve.is_some_and(|p| p != 0) =>
+        {
+            Some("stream")
+        }
+        Command::Overlay { watch: false, .. } => Some("overlay"),
+        Command::Oled { watch: false, .. } => Some("oled"),
+        Command::Auto { watch: false, example: false, .. } => Some("auto"),
+        _ => None,
     }
 }
 
@@ -271,6 +514,23 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         Command::Unbind { key, layer } => binds::unbind(ctx, &key, layer),
         Command::SsLights { action, color } => binds::ss_lights(ctx, action.is_some(), color.as_deref()),
         Command::LayerKey { key } => binds::layer_key(ctx, key.as_deref()),
+        Command::Bars { keys, hz } => live::bars(ctx, keys.as_deref(), hz),
+        Command::Stream { events, down, up, keys, udp, osc, serve, hz, watch: _ } => {
+            let outputs = live::Outputs { udp: udp.as_deref(), osc: osc.as_deref(), serve };
+            live::stream_command(ctx, keys.as_deref(), events, down, up, hz, &outputs)
+        }
+        Command::Overlay { port, keys, hz, watch: _ } => extras::overlay(ctx, port, &keys, hz),
+        Command::Oled { map, hz, watch: _ } => extras::oled(ctx, map, hz),
+        Command::Auto { config, example, hz, watch: _ } => extras::auto(ctx, config.as_deref(), example, hz),
+        Command::Magnet => extras::magnet(ctx),
+        Command::Typeprint { action } => extras::typeprint(ctx, action),
+        Command::Lights { keys, off, light, hz, watch: _ } => {
+            live::lights(ctx, off, keys.as_deref(), &light.options(), hz)
+        }
+        Command::Paint { stay } => live::paint(ctx, stay),
+        Command::Record { hz } => live::record(ctx, hz),
+        Command::Profile { off, on, reset } => live::profile(ctx, off, on, reset),
+        Command::Health { press, all } => live::health(ctx, press, all),
     }
 }
 
