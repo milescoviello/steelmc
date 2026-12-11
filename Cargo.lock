@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "aerox"
+version = "0.2.0"
+dependencies = [
+ "clap",
+ "serde_json",
+ "steelmc-common",
+ "steelmc-hid",
+]
+
+[[package]]
 name = "anstyle"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
