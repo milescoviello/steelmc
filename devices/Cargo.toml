@@ -1,0 +1,21 @@
+[package]
+name = "steelmc-devices"
+description = "Which SteelSeries devices are plugged in, and settings for the ones steelmc's definitions cover"
+# The version of steelmc as a whole: device reports carry it, and release tags must match it.
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap.workspace = true
+steelmc-common.workspace = true
+steelmc-hid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+steelmc-hid = { workspace = true, features = ["fixtures"] }
+
+[lints]
+workspace = true

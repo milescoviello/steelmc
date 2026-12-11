@@ -27,9 +27,9 @@ RULES = aerox/udev/70-aerox.rules arctis/udev/70-arctis.rules devices/udev/70-st
 # Tools in Rust, built into $(TARGETDIR)/release and installed into $(BINDIR)
 CARGO     ?= cargo
 TARGETDIR ?= $(or $(CARGO_TARGET_DIR),target)
-RUST_TOOLS = arctis apex-analog aerox
+RUST_TOOLS = arctis apex-analog aerox steelmc-devices
 # command name -> file under $(LIBDIR)
-COMMANDS = steelmc:gui/gui.py steelmc-devices:devices/steelmc_devices.py \
+COMMANDS = steelmc:gui/gui.py \
            apex-oled:apex-oled/apex-oled apex-oledd:apex-oled/apex-oledd \
            apex-oledd-supervise:apex-oled/apex-oledd-supervise steelmc-update:update/steelmc_update.py
 
@@ -50,8 +50,7 @@ install:
 	install -m 0644 arctis/arctis.py "$(DESTDIR)$(LIBDIR)/arctis/"  # the app imports it until it moves to Rust (#18)
 	install -m 0755 apex-oled/apex-oled apex-oled/apex-oledd apex-oled/apex-oledd-supervise "$(DESTDIR)$(LIBDIR)/apex-oled/"
 	install -m 0644 apex-oled/config.example.toml apex-oled/apex-oledd.desktop "$(DESTDIR)$(LIBDIR)/apex-oled/"
-	install -m 0755 devices/steelmc_devices.py "$(DESTDIR)$(LIBDIR)/devices/"
-	install -m 0644 devices/gear.py devices/catalog.json "$(DESTDIR)$(LIBDIR)/devices/"
+	install -m 0644 devices/steelmc_devices.py devices/gear.py devices/catalog.json "$(DESTDIR)$(LIBDIR)/devices/"  # the app's, until #18
 	install -m 0644 devices/families/*.json "$(DESTDIR)$(LIBDIR)/devices/families/"
 	install -d "$(DESTDIR)$(BINDIR)"
 	for pair in $(COMMANDS); do ln -sfn "$(LIBDIR)/$${pair#*:}" "$(DESTDIR)$(BINDIR)/$${pair%%:*}"; done

@@ -11,6 +11,8 @@ steelmc-devices --json
 
 It only reads what Linux already shows in `/sys`, and sends nothing to any device, so it's safe to run on anything.
 
+It's written in Rust: `./install.sh` builds it with cargo (Rust 1.85 or newer) into `~/.local/bin`, and asks once for the udev rule that lets it reach the devices without sudo. The definitions in `families/` and the catalog are built into the program. `steelmc_devices.py` and `gear.py` stay as the Python modules the app uses until it moves to Rust too.
+
 ## Settings for many more mice
 
 `families/` holds definitions for over 70 more SteelSeries mice: Rival, Sensei, Prime, Kana and Kinzu, and the Aerox 3 and Aerox 5, wired and wireless. They say which commands set each thing and how its value is sent. Depending on the mouse that's DPI stages, polling rate, colours and lighting effects, button mappings, brightness, sleep and dim timers, battery and saving.
@@ -63,6 +65,18 @@ Many MSI laptops have a SteelSeries keyboard inside. `extras.json` covers 71 of 
 The Apex Pro boards, the Aerox 9 Wireless and the Arctis 9 have tools of their own, which go further, and keep them.
 
 A wireless headset shows up on USB as two devices when its headset is plugged in too. `steelmc-devices` names the headset half and points to its transmitter, where its settings are.
+
+## Changing a definition
+
+After changing anything in `families/` or `catalog.json`:
+
+```
+cargo run -q -p steelmc-devices -- udev-rules > devices/udev/70-steelmc-devices.rules
+python3 devices/record_fixtures.py   # what the Python does with it, for the Rust tests to match
+cargo test -p steelmc-devices
+```
+
+No device is needed: `test_devices.py` and `test_gear.py` test the Python, and the Rust tests replay what `record_fixtures.py` recorded from it on a made-up `/sys`, with simulated devices, so both send the same reports and print the same output.
 
 ## Devices that aren't supported yet
 
