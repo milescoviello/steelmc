@@ -31,6 +31,7 @@ fn kind(error: &Error) -> &'static str {
         Error::NotFound(_) => "NotFound",
         Error::AccessDenied(_) => "AccessDenied",
         Error::Disconnected(_) => "Disconnected",
+        Error::Closed => "BrokenPipeError",
     }
 }
 

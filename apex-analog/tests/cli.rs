@@ -336,12 +336,23 @@ fn prepare(case: &Value, home: &Path) {
     }
 }
 
-fn check(case: &Value, home: &Path) -> Vec<String> {
+/// What running one recorded command line left behind.
+struct Ran {
+    /// Its exit status, or what it panicked with.
+    status: Result<i32, String>,
+    err: Vec<u8>,
+    /// How many of the scripted frames it read.
+    frames: u32,
+    replay: Rc<RefCell<Replay>>,
+    log: Log,
+}
+
+/// Runs a recorded command line against its recording, in a home already prepared, with its output going to `out`.
+fn run(case: &Value, home: &Path, out: &mut dyn std::io::Write) -> Ran {
     let text = |key: &str| case[key].as_str().unwrap_or_default().to_owned();
-    prepare(case, home);
     let replay =
         Rc::new(RefCell::new(Replay::new(case["trace"].as_array().expect("trace").iter().map(fixtures::event))));
-    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut err = Vec::new();
     let typed = case["input"].as_str().map_or_else(|| text("stdin"), |t| format!("{t}\n"));
     let mut input = typed.as_bytes();
     let argv: Vec<String> = std::iter::once("apex-analog".to_owned())
@@ -354,6 +365,7 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
     let hz = case["hz"].as_f64().unwrap_or(60.0);
     let frames = u32::try_from(case["frames"].as_u64().unwrap_or(0)).expect("frames");
     let frame = Rc::new(Cell::new(0u32));
+    let read = Rc::clone(&frame);
     let presses: Vec<Vec<&'static str>> = case["key_presses"]
         .as_array()
         .map(|calls| {
@@ -365,11 +377,10 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default();
-    let oledd = case["oledd"].is_array().then(|| oledd_stand_in(&home.join("run/apex-oledd.sock")));
     let log: Log = Arc::default();
     let status = catch_unwind(AssertUnwindSafe(|| {
         let mut ctx = Context {
-            out: &mut out,
+            out,
             err: &mut err,
             input: &mut input,
             paths: Paths { config: home.join("config"), state: home.join("state"), runtime: home.join("run") },
@@ -401,12 +412,22 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
             inputs: Rc::new(RefCell::new(scripted_inputs(case, presses.clone(), &log))),
         };
         main_with(argv, &mut ctx)
-    }));
+    }))
+    .map_err(|panic| panic.downcast_ref::<String>().cloned().unwrap_or_else(|| "panicked".to_owned()));
+    Ran { status, err, frames: read.get(), replay, log }
+}
+
+fn check(case: &Value, home: &Path) -> Vec<String> {
+    let text = |key: &str| case[key].as_str().unwrap_or_default().to_owned();
+    prepare(case, home);
+    let oledd = case["oledd"].is_array().then(|| oledd_stand_in(&home.join("run/apex-oledd.sock")));
+    let mut out = Vec::new();
+    let Ran { status, err, replay, log, .. } = run(case, home, &mut out);
     let mut problems = Vec::new();
     let status = match status {
         Ok(status) => status,
         Err(panic) => {
-            problems.push(panic.downcast_ref::<String>().cloned().unwrap_or_else(|| "panicked".to_owned()));
+            problems.push(panic);
             return problems;
         }
     };
@@ -468,10 +489,14 @@ fn argv_product(case: &Value) -> &str {
     case["product"].as_str().unwrap_or("1640")
 }
 
+fn cases() -> Vec<Value> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cli.json");
+    serde_json::from_str(&std::fs::read_to_string(path).expect("fixtures")).expect("json")
+}
+
 #[test]
 fn every_recorded_command_line_matches_the_python_tool() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cli.json");
-    let cases: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).expect("fixtures")).expect("json");
+    let cases = cases();
     let home: PathBuf = std::env::temp_dir().join(format!("apex-analog-cli-{}", std::process::id()));
     let failures: Vec<String> = cases
         .iter()
@@ -482,4 +507,34 @@ fn every_recorded_command_line_matches_the_python_tool() {
         .collect();
     let _ = std::fs::remove_dir_all(&home);
     assert!(failures.is_empty(), "{} of {} cases differ:\n\n{}", failures.len(), cases.len(), failures.join("\n\n"));
+}
+
+/// Takes this many bytes, then fails as a pipe does once whatever read it has gone.
+struct Pipe(usize);
+
+impl std::io::Write for Pipe {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.0 == 0 {
+            return Err(std::io::Error::from(std::io::ErrorKind::BrokenPipe));
+        }
+        let n = buf.len().min(self.0);
+        self.0 -= n;
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn stream_stops_once_its_reader_goes_away() {
+    // apex-analog stream | head -1 went on reading forever, printing nowhere; the Python stops with status 0.
+    let case = cases().into_iter().find(|c| c["name"] == "stream").expect("the stream case");
+    let home = std::env::temp_dir().join(format!("apex-analog-pipe-{}", std::process::id()));
+    prepare(&case, &home);
+    let ran = run(&case, &home, &mut Pipe(1));
+    let _ = std::fs::remove_dir_all(&home);
+    assert_eq!(ran.status, Ok(0));
+    assert_eq!(ran.frames, 1, "it stopped at the first line it couldn't write");
+    assert_eq!(String::from_utf8_lossy(&ran.err), "");
 }

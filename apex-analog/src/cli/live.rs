@@ -327,12 +327,18 @@ pub fn stream_command(
         |ctx, depths, now| {
             let mut send = |message: Json| {
                 if sinks.is_empty() {
-                    let _ = writeln!(ctx.out, "{}", message.dumps());
-                    let _ = ctx.out.flush();
+                    writeln!(ctx.out, "{}", message.dumps()).and_then(|()| ctx.out.flush()).map_err(|e| {
+                        if e.kind() == std::io::ErrorKind::BrokenPipe {
+                            Error::Closed
+                        } else {
+                            Error::Apex(format!("Can't write the output: {e}"))
+                        }
+                    })?;
                 }
                 for sink in &mut sinks {
                     sink.send(&message);
                 }
+                Ok(())
             };
             if let Some(tracker) = tracker.as_mut() {
                 for e in tracker.update(depths, now) {
@@ -342,17 +348,17 @@ pub fn stream_command(
                         ("mm", Json::Float(e.mm)),
                         ("velocity", Json::Float(e.velocity)),
                         ("t", Json::Float(py_round(e.time, 4))),
-                    ]));
+                    ]))?;
                 }
+                Ok(())
             } else {
                 send(Json::obj(
                     depths
                         .iter()
                         .filter(|(_, mm)| explicit_given || *mm > 0.0)
                         .map(|&(k, mm)| (k, Json::Float(py_round(mm, 2)))),
-                ));
+                ))
             }
-            Ok(())
         },
         None,
         None,

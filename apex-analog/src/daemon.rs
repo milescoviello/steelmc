@@ -293,6 +293,7 @@ impl Daemon {
                 Err(Error::NotFound(m)) => (STATUS_NOT_FOUND, m.into_bytes()),
                 Err(Error::AccessDenied(m)) => (STATUS_DENIED, m.into_bytes()),
                 Err(Error::Apex(m) | Error::Invalid(m)) => (STATUS_ERROR, m.into_bytes()),
+                Err(Error::Closed) => (STATUS_ERROR, Vec::new()),
             };
             let mut frame = vec![status];
             frame.extend(u32::try_from(reply.len()).expect("replies are small").to_le_bytes());
