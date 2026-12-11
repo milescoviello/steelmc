@@ -38,6 +38,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Pillow to record apex-oled, and libturbojpeg for apex-oled's JPEG cases
+        run: |
+          pip install pillow
+          sudo apt-get update && sudo apt-get install -y libturbojpeg0
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
@@ -48,6 +55,7 @@ jobs:
           python3 apex-analog/record_fixtures.py
           python3 aerox/record_fixtures.py
           python3 devices/record_fixtures.py
+          python3 apex-oled/record_fixtures.py
           git diff --exit-code -- '*/tests/*.json'
 
   rust-msrv:

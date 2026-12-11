@@ -1,0 +1,24 @@
+[package]
+name = "apex-oled"
+description = "Drive the OLED on a SteelSeries Apex Pro Gen 3 from Linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap.workspace = true
+gif = "0.13"
+image = { version = "0.25", default-features = false, features = ["bmp", "webp"] }
+png = "0.17"
+signal-hook = "0.3"
+steelmc-common.workspace = true
+steelmc-hid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+steelmc-hid = { workspace = true, features = ["fixtures"] }
+
+[lints]
+workspace = true
