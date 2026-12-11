@@ -1,6 +1,6 @@
 [package]
 name = "steelmc-hid"
-description = "Device access for the steelmc tools (hidraw, uinput, ALSA MIDI, TurboJPEG), and a recorded stand-in device for their tests"
+description = "Device access for the steelmc tools (hidraw, uinput, ALSA MIDI, TurboJPEG, FreeType), and a recorded stand-in device for their tests"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

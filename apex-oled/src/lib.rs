@@ -5,3 +5,5 @@ pub mod cli;
 pub mod client;
 pub mod panel;
 pub mod picture;
+pub mod text;
+pub mod unicode;

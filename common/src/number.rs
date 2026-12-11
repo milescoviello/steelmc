@@ -36,6 +36,24 @@ pub fn float_repr(f: f64) -> String {
     }
 }
 
+/// `%g`, as Python formats a float with it: six significant digits, no trailing zeros.
+pub fn py_g(x: f64) -> String {
+    if x == 0.0 {
+        return "0".to_owned();
+    }
+    let exponent = x.abs().log10().floor() as i32;
+    let rounded = format!("{x:.5e}");
+    let exponent = rounded.split('e').nth(1).and_then(|e| e.parse::<i32>().ok()).unwrap_or(exponent);
+    if !(-4..6).contains(&exponent) {
+        let (mantissa, _) = rounded.split_once('e').unwrap_or((&rounded, ""));
+        let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
+        return format!("{mantissa}e{}{:02}", if exponent < 0 { '-' } else { '+' }, exponent.abs());
+    }
+    let decimals = (5 - exponent).max(0) as usize;
+    let fixed = format!("{x:.decimals$}");
+    if fixed.contains('.') { fixed.trim_end_matches('0').trim_end_matches('.').to_owned() } else { fixed }
+}
+
 /// Python's `round(x, digits)`: the nearest number with that many decimals, from the exact binary value, ties to even.
 pub fn py_round(x: f64, digits: usize) -> f64 {
     if !x.is_finite() {
@@ -46,7 +64,7 @@ pub fn py_round(x: f64, digits: usize) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{float_repr, py_round};
+    use super::{float_repr, py_g, py_round};
 
     /// (bits of x, digits, bits of round(x, digits)) from Python 3.14.
     #[allow(clippy::unreadable_literal)]
@@ -402,5 +420,15 @@ mod tests {
         assert_eq!(float_repr(f64::NAN), "nan");
         assert_eq!(float_repr(f64::INFINITY), "inf");
         assert_eq!(float_repr(f64::NEG_INFINITY), "-inf");
+    }
+
+    #[test]
+    fn g_format_like_python() {
+        assert_eq!(py_g(2.5), "2.5");
+        assert_eq!(py_g(5.0), "5");
+        assert_eq!(py_g(12.345), "12.345");
+        assert_eq!(py_g(71582.788), "71582.8");
+        assert_eq!(py_g(0.25), "0.25");
+        assert_eq!(py_g(1e-7), "1e-07");
     }
 }

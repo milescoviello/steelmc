@@ -1,10 +1,11 @@
 //! Device access for the steelmc tools: hidraw interfaces found through sysfs, virtual input devices through uinput,
-//! a MIDI port through the ALSA sequencer, and JPEG decoding through libjpeg-turbo. [`Replay`] stands in for a device in tests, answering from what a tool
+//! a MIDI port through the ALSA sequencer, JPEG decoding through libjpeg-turbo, and text through FreeType and raqm. [`Replay`] stands in for a device in tests, answering from what a tool
 //! was recorded sending and receiving. Every `unsafe` call in steelmc lives in this crate.
 
 pub mod alsa;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
+pub mod freetype;
 mod hidraw;
 mod replay;
 mod sysfs;

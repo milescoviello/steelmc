@@ -308,8 +308,13 @@ fallback.
 stand-in daemon: the same frames to the panel and the same commands to the
 daemon, pixel for pixel, for the pictures in `tests/pictures` and every command
 done so far. JPEG pictures are decoded by libjpeg-turbo's TurboJPEG library,
-the one Pillow uses, so they come out the same; its cases are skipped where
-`libturbojpeg` isn't installed.
+and text is laid out by raqm and drawn by FreeType: the libraries Pillow uses,
+so both come out the same. Their cases are skipped where `libturbojpeg`, or
+`libraqm` and `libfreetype`, aren't installed. Text cases use the fonts in
+`tests/fonts`, DejaVu and Noto faces cut down to the characters the cases draw
+(their licences are in their name tables), and `fontconfig.json`, what
+fontconfig says about them. `make_unicode_tables.py` writes the Unicode
+properties the layout reads, from Python's `unicodedata`.
 
 ## Prior art
 
