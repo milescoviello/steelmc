@@ -47,6 +47,7 @@ jobs:
           python3 arctis/record_fixtures.py
           python3 apex-analog/record_fixtures.py
           python3 aerox/record_fixtures.py
+          python3 devices/record_fixtures.py
           git diff --exit-code -- '*/tests/*.json'
 
   rust-msrv:
@@ -220,10 +221,10 @@ jobs:
             target="root$(readlink "$link")"
             [ -e "$target" ] || { echo "$link points at a file that wasn't installed"; exit 1; }
           done
-          for c in steelmc-devices steelmc-update; do
+          for c in steelmc-update; do
             PYTHONWARNINGS=$TEST_WARNINGS python "root$(readlink "root/usr/bin/$c")" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
           done
-          for c in arctis apex-analog aerox; do
+          for c in arctis apex-analog aerox steelmc-devices; do
             "root/usr/bin/$c" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
           done
           ls root/usr/lib/udev/rules.d/ root/usr/lib/modules-load.d/steelmc.conf root/usr/share/applications/net.local.steelmc.desktop
