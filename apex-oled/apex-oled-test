@@ -50,6 +50,16 @@ def eq(got, want, what=''):
 
 # --- mirroring the panel ---------------------------------------------------
 
+@check('text finds DejaVu where Debian, Ubuntu and Fedora keep it')
+def _font_dirs():
+    # it looked only where Gentoo and Arch keep it, and drew with Pillow's tiny default font everywhere else
+    for folder in ('/usr/share/fonts/truetype/dejavu', '/usr/share/fonts/dejavu-sans-fonts'):
+        want = folder + '/DejaVuSansCondensed-Bold.ttf'
+        with patch.object(apex.os.path, 'exists', lambda p: p == want), \
+                patch.object(apex, 'FontChain', lambda path, size: ('chain', path)):
+            eq(apex.load_font(13), (('chain', want), True), folder)
+
+
 @check('frame command reports what the panel shows')
 def _frame_command():
     import base64
