@@ -45,6 +45,8 @@ pub enum Error {
     NotFound(String),
     AccessDenied(String),
     Disconnected(String),
+    /// Whatever read this program's output went away, as `head` does once it has its lines. Nothing more to do.
+    Closed,
 }
 
 impl Error {
@@ -55,6 +57,7 @@ impl Error {
             | Error::NotFound(m)
             | Error::AccessDenied(m)
             | Error::Disconnected(m) => m,
+            Error::Closed => "",
         }
     }
 }

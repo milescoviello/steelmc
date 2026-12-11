@@ -570,6 +570,7 @@ pub fn main_with(argv: impl IntoIterator<Item = impl Into<std::ffi::OsString> + 
 fn finish(ctx: &mut Context, result: Result<i32, Error>) -> i32 {
     match result {
         Ok(status) => status,
+        Err(Error::Closed) => 0,
         Err(e) => {
             let _ = writeln!(ctx.err, "apex-analog: {e}");
             1
