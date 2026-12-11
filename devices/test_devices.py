@@ -151,6 +151,24 @@ class Scanning(unittest.TestCase):
             sd.scan = real
         self.assertEqual(json.loads(out.getvalue())[0]["id"], "1038:12c2")
 
+    def test_json_goes_before_or_after_the_command(self):
+        # the usage text says "steelmc-devices ... --json", but after a command it used to be an error
+        self.sys.device("3-8.2", "1038", "12c2", "0101", hid=[ARCTIS])
+        real = sd.scan
+        sd.scan = lambda: real(self.usb)
+        try:
+            for argv in (["--json", "list"], ["list", "--json"], ["--json", "probe"], ["probe", "--json"]):
+                out = io.StringIO()
+                with self.subTest(argv), contextlib.redirect_stdout(out):
+                    self.assertEqual(sd.main(argv), 0)
+                    self.assertEqual(json.loads(out.getvalue())[0]["id"], "1038:12c2")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                sd.main(["list"])
+            self.assertTrue(out.getvalue().startswith("1038:12c2"))
+        finally:
+            sd.scan = real
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -110,6 +110,19 @@ class Encoding(unittest.TestCase):
         with self.assertRaises(gear.Refused):
             gear.frame(s2, "10ms:red@0,blue@50,green@100")
 
+    def test_gradient_positions_stay_in_order_and_range(self):
+        # these used to make bytes out of range, which crashed on the way to the device instead of being refused
+        s = next(x for f, _ in FAMILIES.values() for x in f["settings"].values() if x["type"] == "gradient")
+        for bad in ("red@0,blue@200", "red@0,blue@-5", "red@60,blue@20"):
+            with self.subTest(bad), self.assertRaises(gear.Refused):
+                gear.frame(s, bad)
+        self.assertEqual(gear.frame(s, "red@0,blue@50,green@50")[-4:], [0, 0xFF, 0, 0])
+
+    def test_infinity_is_not_a_number(self):
+        s = family("1824")["settings"]["sensitivity"]  # crashed with OverflowError before
+        with self.assertRaisesRegex(gear.Refused, "isn't a number"):
+            gear.frame(s, "inf")
+
 
 class Keyboards(unittest.TestCase):
     def test_actuation_is_per_key_with_overrides(self):
@@ -288,6 +301,17 @@ class Talking(unittest.TestCase):
         g.save()
         self.assertEqual([x[2] for x in self.sent], [0x95, 0x80, 0x83, 0x93])
         self.assertTrue(all(len(x) == 16 for x in self.sent))
+
+    def test_a_settings_file_edited_into_something_else_starts_over(self):
+        path = os.path.join(self.config.name, "steelmc", "devices.json")
+        os.makedirs(os.path.dirname(path))
+        for content in ("[1, 2]", '{"1824": "fast"}'):
+            with self.subTest(content):
+                with open(path, "w") as f:
+                    f.write(content)
+                self.assertEqual(gear.remembered("1824"), {})
+                self.open("1824").set("polling_rate", "500")
+                self.assertEqual(gear.remembered("1824"), {"polling_rate": "500"})
 
     def test_nothing_unlisted_is_sent(self):
         g = self.open("1824")

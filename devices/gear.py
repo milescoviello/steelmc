@@ -71,7 +71,7 @@ def nearest(choices, value):
 def _number(text):
     try:
         return int(float(str(text).strip()))
-    except ValueError:
+    except (ValueError, OverflowError):  # OverflowError: inf
         raise Refused(f"{text!r} isn't a number.") from None
 
 
@@ -278,7 +278,10 @@ def parse_gradient(value):
         part = part.strip()
         if "@" in part:
             color, pos = part.rsplit("@", 1)
-            stops.append((_number(pos.rstrip("%")), parse_color(color)))
+            percent = _number(pos.rstrip("%"))
+            if not 0 <= percent <= 100:
+                raise Refused(f"{percent}% is outside 0 to 100.")
+            stops.append((percent, parse_color(color)))
         else:
             stops.append((0 if not stops else 100, parse_color(part)))
     if not stops:
@@ -302,6 +305,8 @@ def encode_gradient(s, value):
     last = 0
     for pos, color in stops:
         real = int(pos * 255 / 100)
+        if real < last:
+            raise Refused("Colour positions have to go up.")
         body += color + [real - last]
         last = real
     return header + body
@@ -621,12 +626,19 @@ def remembered(pid=None):
             data = json.load(f)
     except (OSError, ValueError):
         data = {}
-    return data.get(pid, {}) if pid else data
+    if not isinstance(data, dict):  # edited by hand into something else
+        data = {}
+    if pid:
+        values = data.get(pid, {})
+        return values if isinstance(values, dict) else {}
+    return data
 
 
 def remember(pid, name, value):
     data = remembered()
-    data.setdefault(pid, {})[name] = value
+    if not isinstance(data.get(pid), dict):
+        data[pid] = {}
+    data[pid][name] = value
     path = _state_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
