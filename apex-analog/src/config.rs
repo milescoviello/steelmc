@@ -92,6 +92,28 @@ pub fn to_json(value: &Value) -> Json {
     }
 }
 
+/// A JSON value as Python prints the value it decodes to.
+pub fn value_repr(value: &Value) -> String {
+    match value {
+        Value::Null => "None".to_owned(),
+        Value::Bool(b) => if *b { "True" } else { "False" }.to_owned(),
+        Value::Number(n) => {
+            n.as_i64().map_or_else(|| steelmc_common::float_repr(n.as_f64().unwrap_or(0.0)), |i| i.to_string())
+        }
+        Value::String(s) => steelmc_common::py_repr(s),
+        Value::Array(items) => format!("[{}]", items.iter().map(value_repr).collect::<Vec<_>>().join(", ")),
+        Value::Object(map) => {
+            format!(
+                "{{{}}}",
+                map.iter()
+                    .map(|(k, v)| format!("{}: {}", steelmc_common::py_repr(k), value_repr(v)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{load_json, to_json, write_private};

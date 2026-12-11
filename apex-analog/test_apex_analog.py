@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 import apex_analog as a
 
@@ -1672,6 +1673,16 @@ class Files(unittest.TestCase):
     def test_unknown_macro_in_a_rule_is_explained(self):
         with self.assertRaisesRegex(ValueError, "No macro called nope"):
             a.Mapper(["J=macro:nope"], swallow=False, pause_key=None)
+
+    def test_a_bad_rule_makes_no_virtual_device(self):
+        """Every rule is checked first: a controller made before the bad rule was found stayed behind, never centred."""
+        made = []
+        with mock.patch.object(a, "_Uinput", lambda name, *_, **__: made.append(name) or mock.MagicMock()):
+            with self.assertRaisesRegex(ValueError, "No macro called nope"):
+                a.Mapper(["W=rt", "J=macro:nope"], swallow=False, pause_key=None)
+            with self.assertRaisesRegex(ValueError, "used whole and as halves"):
+                a.Mapper(["W=rt", "A=clutch", "J=axis:1", "K=axis:1+"], swallow=False, pause_key=None)
+        self.assertEqual(made, [])
 
 
 class Macros(unittest.TestCase):

@@ -1313,7 +1313,7 @@ class Axes:
                                          abses={code: (0, self.MAX) for code in self.CODES})
         self.paths = [d.path for d in self.devices.values()]
         self._sent = {}
-        self.rest = {n: (0.5 if n in centred else 0.0) for n in numbers}
+        self.rest = {n: (0.5 if n in centred else 0.0) for n in sorted(numbers)}
         self.set(dict(self.rest))
 
     def __enter__(self):
@@ -1331,7 +1331,7 @@ class Axes:
                 bank, index = divmod(number - 1, len(self.CODES))
                 self.devices[bank].emit(EV_ABS, self.CODES[index], level)
                 changed.add(bank)
-        for bank in changed:
+        for bank in sorted(changed):
             self.devices[bank].sync()
 
     def close(self):
@@ -1393,7 +1393,7 @@ class VirtualKeys:
         self.release(name)
 
     def close(self):
-        for code in list(self.down):
+        for code in sorted(self.down):
             self.send(code, 0)
         self.device.close()
 
@@ -1535,7 +1535,7 @@ class Swallow(threading.Thread):
             if value == 1:
                 self.paused = not self.paused
                 if not self.paused:
-                    for held in self.output.down & self.blocked:  # a key typed during the pause must not stay down
+                    for held in sorted(self.output.down & self.blocked):  # a key typed during the pause must not stay down
                         self.output.send(held, 0)
             return
         if code in self.blocked and not self.paused:
@@ -1716,7 +1716,7 @@ def play_macro(output, events):
             output.send(code, value)
             (pressed.add if value else pressed.discard)(code)
     finally:
-        for code in pressed:  # nothing may stay held
+        for code in sorted(pressed):  # nothing may stay held
             output.send(code, 0)
 
 
@@ -1747,7 +1747,7 @@ class _KeyHolder:
         if self.swallow and self.swallow.paused != paused:
             self.swallow.paused = paused
             if not paused and self.swallow.output:
-                for held in self.swallow.output.down & self.swallow.blocked:  # a key typed during the pause must not stay down
+                for held in sorted(self.swallow.output.down & self.swallow.blocked):  # a key typed during the pause must not stay down
                     self.swallow.output.send(held, 0)
 
     def held_keys(self):
@@ -1815,27 +1815,27 @@ class Mapper(_KeyHolder):
         self.want_swallow = self.want_swallow and bool(self.held)  # shortcuts never need to grab the keyboard
         self.ss_taps = [m for m in self.maps if m.ss_tap]
         self.ss_held_for, self.ss_spoiled = None, False  # seconds SS has been down, and whether anything else was pressed
+        shared = {m.target for m in self.maps if m.kind == "axis" and m.sign}
+        whole = {m.target for m in self.maps if m.kind == "axis" and not m.sign}
+        if shared & whole:
+            raise ValueError(f"axis:{min(shared & whole)} is used whole and as halves. Use axis:N on its own, or axis:N+ and axis:N-.")
+        self.macros, self.macro_thread = {}, None
+        wanted = sorted({m.target for m in self.maps if m.kind == "macro"})
+        if wanted:  # every rule is checked before any virtual device is made
+            saved = _load_json(_config_path("macros.json"))
+            missing = [name for name in wanted if name not in saved]
+            if missing:
+                raise ValueError(f"No macro called {' '.join(missing)}. Save one with: apex-analog macro add NAME STEP...")
+            self.macros = {name: compile_macro(saved[name]) for name in wanted}
         self.pads = {}
         for player in sorted({m.player for m in self.maps if m.kind in ("stick", "trigger", "button")}):
             self.pads[player] = Gamepad(f"Apex Analog Player {player} (Xbox 360 layout)")
         kinds = {m.kind for m in self.maps}
         self.pedals = Pedals() if "pedal" in kinds else None
-        shared = {m.target for m in self.maps if m.kind == "axis" and m.sign}
-        whole = {m.target for m in self.maps if m.kind == "axis" and not m.sign}
-        if shared & whole:
-            raise ValueError(f"axis:{min(shared & whole)} is used whole and as halves. Use axis:N on its own, or axis:N+ and axis:N-.")
         self.axes = Axes(shared | whole, centred=shared) if "axis" in kinds else None
         self.mouse = Mouse() if kinds & {"mouse-axis", "mouse-button"} else None
         self.key_outputs = {m.target for m in self.maps if m.kind in ("key", "tap")}
-        self.macros, self.macro_thread = {}, None
-        wanted = {m.target for m in self.maps if m.kind == "macro"}
-        if wanted:
-            saved = _load_json(_config_path("macros.json"))
-            missing = sorted(wanted - set(saved))
-            if missing:
-                raise ValueError(f"No macro called {' '.join(missing)}. Save one with: apex-analog macro add NAME STEP...")
-            self.macros = {name: compile_macro(saved[name]) for name in wanted}
-            self.key_outputs |= {code for events in self.macros.values() for code, _, _ in events}
+        self.key_outputs |= {code for events in self.macros.values() for code, _, _ in events}
         self.remainder = {}
         self.values = {}
 

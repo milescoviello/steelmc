@@ -3,29 +3,126 @@
 
 use apex_analog::cli::{Context, main_with};
 use apex_analog::config::Paths;
+use apex_analog::holder::{KeyGrab, Process, Recorded};
 use apex_analog::inputs::{Audio, CarData, Inputs, Stats};
+use apex_analog::mapping::{MacroEvent, play_macro};
+use apex_analog::midi::MidiOut;
 use apex_analog::profile::KeySource;
-use apex_analog::{Direct, Keyboard, Link};
-use serde_json::Value;
+use apex_analog::vdev::{SharedKeys, VirtualDevice};
+use apex_analog::{Direct, Error, Keyboard, Link};
+use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use steelmc_hid::uinput::Capabilities;
 use steelmc_hid::{Replay, Transport, fixtures};
 
 /// Car data packets, one list per read.
 type Script = Rc<RefCell<Vec<Vec<(u8, f32, bool)>>>>;
 
+/// What the virtual devices, the key grab, the MIDI port and commands did, in order, as the recording keeps it.
+type Log = Arc<Mutex<Vec<Value>>>;
+
+fn note(log: &Log, entry: Value) {
+    log.lock().expect("log").push(entry);
+}
+
 /// The rest of the computer, as the recording scripted it.
-#[derive(Clone)]
 struct ScriptedInputs {
     audio: [f64; 14],
     stats: Vec<(String, Vec<f64>)>,
     packets: Script,
     title: String,
     presses: Vec<Vec<&'static str>>,
+    log: Log,
+    made: u32,
+    grab_error: Option<String>,
+    recorded: Option<Vec<Recorded>>,
+}
+
+/// The key codes the stand-in keyboard has, as record_fixtures.py's GRAB_KEYS.
+const GRAB_KEYS: [u16; 16] = [1, 2, 3, 4, 5, 15, 16, 17, 18, 19, 30, 31, 32, 42, 57, 119];
+
+struct FakeDevice {
+    name: String,
+    path: String,
+    log: Log,
+}
+
+impl VirtualDevice for FakeDevice {
+    fn emit(&mut self, kind: u16, code: u16, value: i32) {
+        note(&self.log, json!(["emit", self.name, kind, code, value]));
+    }
+    fn path(&self) -> Option<String> {
+        Some(self.path.clone())
+    }
+}
+
+impl Drop for FakeDevice {
+    fn drop(&mut self) {
+        note(&self.log, json!(["destroy", self.name]));
+    }
+}
+
+struct FakeGrab(Log);
+
+impl KeyGrab for FakeGrab {
+    fn capabilities(&mut self) -> BTreeSet<u16> {
+        GRAB_KEYS.into_iter().collect()
+    }
+    fn grab(&mut self, _output: Option<SharedKeys>, _paused: Arc<AtomicBool>) -> bool {
+        note(&self.0, json!(["grab"]));
+        true
+    }
+}
+
+impl Drop for FakeGrab {
+    fn drop(&mut self) {
+        note(&self.0, json!(["let go"]));
+    }
+}
+
+struct FakeMidi(Log);
+
+impl MidiOut for FakeMidi {
+    fn address(&self) -> String {
+        "128:0".to_owned()
+    }
+    fn note_on(&mut self, channel: u8, note_number: u8, velocity: u8) {
+        note(&self.0, json!(["note_on", channel, note_number, velocity]));
+    }
+    fn note_off(&mut self, channel: u8, note_number: u8, velocity: u8) {
+        note(&self.0, json!(["note_off", channel, note_number, velocity]));
+    }
+    fn key_pressure(&mut self, channel: u8, note_number: u8, pressure: u8) {
+        note(&self.0, json!(["key_pressure", channel, note_number, pressure]));
+    }
+    fn controller(&mut self, channel: u8, number: u32, value: i32) {
+        note(&self.0, json!(["controller", channel, number, value]));
+    }
+    fn channel_pressure(&mut self, channel: u8, pressure: i32) {
+        note(&self.0, json!(["channel_pressure", channel, pressure]));
+    }
+    fn pitch_bend(&mut self, channel: u8, value: i32) {
+        note(&self.0, json!(["pitch_bend", channel, value]));
+    }
+    fn close(&mut self) {
+        note(&self.0, json!(["midi closed"]));
+    }
+}
+
+/// A command or macro that has already finished.
+struct Finished;
+
+impl Process for Finished {
+    fn done(&mut self) -> bool {
+        true
+    }
 }
 
 struct Levels([f64; 14]);
@@ -74,6 +171,43 @@ impl Inputs for ScriptedInputs {
     fn key_events(&mut self) -> Option<Box<dyn KeySource>> {
         Some(Box::new(Scripted(self.presses.clone())))
     }
+    fn device(
+        &mut self,
+        name: &str,
+        ids: (u16, u16, u16, u16),
+        caps: &Capabilities,
+    ) -> Result<Box<dyn VirtualDevice>, Error> {
+        self.made += 1;
+        let abses: Vec<Value> = caps.abses.iter().map(|&(c, low, high)| json!([c, low, high])).collect();
+        note(&self.log, json!(["create", name, [ids.0, ids.1, ids.2, ids.3], caps.keys, caps.rels, abses]));
+        let path = format!("/dev/input/virtual{}", self.made);
+        Ok(Box::new(FakeDevice { name: name.to_owned(), path, log: Arc::clone(&self.log) }))
+    }
+    fn key_grab(&mut self, blocked: &BTreeSet<u16>, pause_code: Option<u16>) -> Result<Box<dyn KeyGrab>, String> {
+        if let Some(e) = &self.grab_error {
+            return Err(e.clone());
+        }
+        note(&self.log, json!(["hold", blocked, pause_code]));
+        Ok(Box::new(FakeGrab(Arc::clone(&self.log))))
+    }
+    fn midi(&mut self, name: &str) -> Result<Box<dyn MidiOut>, Error> {
+        note(&self.log, json!(["midi", name]));
+        Ok(Box::new(FakeMidi(Arc::clone(&self.log))))
+    }
+    fn run(&mut self, command: &str) -> Option<Box<dyn Process>> {
+        note(&self.log, json!(["run", command]));
+        Some(Box::new(Finished))
+    }
+    fn play(&mut self, keys: SharedKeys, events: Vec<MacroEvent>) -> Box<dyn Process> {
+        play_macro(&keys, &events, |_| {}, &mut || false);
+        Box::new(Finished)
+    }
+    fn record_macro(&mut self, stopped: &mut dyn FnMut() -> bool) -> Result<Option<Vec<Recorded>>, Error> {
+        match &self.recorded {
+            Some(events) => Ok(Some(events.clone())),
+            None => apex_analog::holder::record_macro(Vec::new(), stopped),
+        }
+    }
 }
 
 fn floats(value: &Value) -> Vec<f64> {
@@ -85,7 +219,7 @@ fn packet(p: &Value) -> (u8, f32, bool) {
     (gear, p[1].as_f64().expect("rpm") as f32, p[2].as_bool().expect("light"))
 }
 
-fn scripted_inputs(case: &Value, presses: Vec<Vec<&'static str>>) -> ScriptedInputs {
+fn scripted_inputs(case: &Value, presses: Vec<Vec<&'static str>>, log: &Log) -> ScriptedInputs {
     let audio = floats(&case["audio"]);
     let packets: Vec<Vec<(u8, f32, bool)>> = case["packets"]
         .as_array()
@@ -100,17 +234,29 @@ fn scripted_inputs(case: &Value, presses: Vec<Vec<&'static str>>) -> ScriptedInp
         packets: Rc::new(RefCell::new(packets)),
         title: case["title"].as_str().unwrap_or("").to_owned(),
         presses,
+        log: Arc::clone(log),
+        made: 0,
+        grab_error: case["grab_error"].as_str().map(str::to_owned),
+        recorded: case["recorded"].as_array().map(|events| {
+            events
+                .iter()
+                .map(|e| {
+                    let n = |i: usize| e[i].as_i64().expect("number");
+                    (u16::try_from(n(0)).expect("code"), i32::try_from(n(1)).expect("value"), n(2).unsigned_abs())
+                })
+                .collect()
+        }),
     }
 }
 
-type Kept = std::sync::Arc<std::sync::Mutex<Vec<Value>>>;
+type Kept = Arc<Mutex<Vec<Value>>>;
 
 /// apex-oledd's socket: takes each message and answers it, keeping what it got.
 fn oledd_stand_in(path: &Path) -> (Kept, std::os::unix::net::UnixListener) {
     use std::io::{BufRead, Write};
     let listener = std::os::unix::net::UnixListener::bind(path).expect("bind");
-    let messages: Kept = std::sync::Arc::default();
-    let (kept, accepting) = (std::sync::Arc::clone(&messages), listener.try_clone().expect("clone"));
+    let messages: Kept = Arc::default();
+    let (kept, accepting) = (Arc::clone(&messages), listener.try_clone().expect("clone"));
     std::thread::spawn(move || {
         for connection in accepting.incoming() {
             let Ok(mut connection) = connection else { return };
@@ -220,6 +366,7 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
         })
         .unwrap_or_default();
     let oledd = case["oledd"].is_array().then(|| oledd_stand_in(&home.join("run/apex-oledd.sock")));
+    let log: Log = Arc::default();
     let status = catch_unwind(AssertUnwindSafe(|| {
         let mut ctx = Context {
             out: &mut out,
@@ -250,7 +397,8 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
                 frame.set(frame.get() + 1);
                 false
             }),
-            inputs: Rc::new(RefCell::new(scripted_inputs(case, presses.clone()))),
+            interrupted: Box::new(|| false), // the recording only ever stops at the end of its scripted keys
+            inputs: Rc::new(RefCell::new(scripted_inputs(case, presses.clone(), &log))),
         };
         main_with(argv, &mut ctx)
     }));
@@ -268,6 +416,10 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
         String::from_utf8_lossy(&err).replace(&home_text, "$HOME"),
     );
     problems.extend(oledd.and_then(|(messages, listener)| oledd_differs(case, &messages, listener)));
+    let devices = Value::Array(log.lock().expect("log").clone());
+    if devices != case["devices"] {
+        problems.push(format!("devices\n{devices}\nrecorded\n{}", case["devices"]));
+    }
     let recorded = i32::try_from(case["status"].as_i64().expect("status")).expect("status");
     if status != recorded {
         problems.push(format!("status {status}, recorded {recorded}"));

@@ -38,6 +38,7 @@ pub fn overlay(ctx: &mut Context, port: u16, keys: &str, hz: Option<f64>) -> Res
             Ok(())
         },
         None,
+        None,
     )?;
     Ok(0)
 }
@@ -255,7 +256,7 @@ pub fn auto(ctx: &mut Context, config: Option<&str>, example: bool, hz: Option<f
         if count == 1 { "" } else { "s" }
     );
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(60.0);
-    let result = run_loop(ctx, hz, &Keys::All, |_, _, _| Ok(()), Some(&mut auto));
+    let result = run_loop(ctx, hz, &Keys::All, |_, _, _| Ok(()), Some(&mut auto), None);
     for line in &auto.err {
         let _ = writeln!(ctx.err, "{line}");
     }
