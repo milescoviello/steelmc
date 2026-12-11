@@ -303,6 +303,14 @@ which events count, hotplug and unplug, against a fake sysfs and pipes rather
 than real `/dev/input`), what wins when blanking reasons overlap, and config
 fallback.
 
+`apex-oled` is moving to Rust (#16). `cargo test -p apex-oled` replays what
+`record_fixtures.py` recorded from the Python on a made-up hidraw tree, with a
+stand-in daemon: the same frames to the panel and the same commands to the
+daemon, pixel for pixel, for the pictures in `tests/pictures` and every command
+done so far. JPEG pictures are decoded by libjpeg-turbo's TurboJPEG library,
+the one Pillow uses, so they come out the same; its cases are skipped where
+`libturbojpeg` isn't installed.
+
 ## Prior art
 
 - [not-jan/apex-tux](https://github.com/not-jan/apex-tux) — Rust, covers
