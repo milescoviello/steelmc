@@ -351,11 +351,92 @@ class OleddStandIn:
         self.server.close()
 
 
+DEVICES = []  # what the case's virtual devices, key grab, MIDI port and commands did, in order
+GRAB_KEYS = [1, 2, 3, 4, 5, 15, 16, 17, 18, 19, 30, 31, 32, 42, 57, 119]  # the key codes the stand-in keyboard has
+GRAB_DENIED = PermissionError(13, "Permission denied", "/dev/input/event3")
+
+
+class FakeUinput:
+    """_Uinput, keeping what each virtual device was made with and sent."""
+    made = 0
+
+    def __init__(self, name, ids, keys=(), rels=(), abses=None):
+        FakeUinput.made += 1
+        self.name, self.path = name, f"/dev/input/virtual{FakeUinput.made}"
+        DEVICES.append(["create", name, list(ids), list(keys), list(rels), [[c, lo, hi] for c, (lo, hi) in (abses or {}).items()]])
+
+    def emit(self, kind, code, value):
+        DEVICES.append(["emit", self.name, kind, code, value])
+
+    def sync(self):
+        self.emit(a.EV_SYN, 0, 0)
+
+    def close(self):
+        DEVICES.append(["destroy", self.name])
+
+
+class FakeSwallow:
+    """Swallow, keeping what it was asked to hold back, without touching an input device. refuse is raised instead, for
+    a case with no access to them."""
+    refuse = None
+
+    def __init__(self, blocked, output, pause_code=None, nodes=None):
+        if FakeSwallow.refuse:
+            raise FakeSwallow.refuse
+        self.blocked, self.output, self.pause_code, self.paused, self.fds = set(blocked), output, pause_code, False, []
+        DEVICES.append(["hold", sorted(blocked), pause_code])
+
+    def capabilities(self):
+        return set(GRAB_KEYS)
+
+    def grab(self, wait=3.0):
+        DEVICES.append(["grab"])
+        return True
+
+    def stop(self):
+        DEVICES.append(["let go"])
+
+
+class FakeMidi:
+    """AlsaMidi, keeping every event sent."""
+    address = "128:0"
+
+    def __init__(self, name="Apex Analog"):
+        DEVICES.append(["midi", name])
+
+    def __getattr__(self, kind):
+        return lambda *values: DEVICES.append([kind, *values])
+
+    def note_off(self, channel, note, velocity=64):
+        DEVICES.append(["note_off", channel, note, velocity])
+
+    def close(self):
+        DEVICES.append(["midi closed"])
+
+
+class FakePopen:
+    """subprocess.Popen for the commands rules run: kept, never run, and finished at once."""
+
+    def __init__(self, command, **_):
+        DEVICES.append(["run", command])
+
+    def poll(self):
+        return 0
+
+
+def play_now(mapper, name):
+    """Mapper._play without its thread, so the recording has every macro keystroke in order."""
+    if mapper.virtual_keys:
+        a.play_macro(mapper.virtual_keys, mapper.macros[name])
+
+
 def cli(name, argv, input=None, files=None, setup=None, loose=False, product="1640", frames=None, hz=60, clock_step=0.0,
-        key_presses=(), stdin="", audio=None, stats=None, packets=None, title="", oledd=False, **sim):
+        key_presses=(), stdin="", audio=None, stats=None, packets=None, title="", oledd=False, grab_denied=False,
+        recorded=None, **sim):
     """One command line, run by apex_analog.main against the simulated keyboard with no daemon, in an empty home: what it
     sent, printed and returned, and the files it left. files are written there first; setup changes the keyboard's
-    state first. loose cases are argparse's own text, compared by status only."""
+    state first. loose cases are argparse's own text, compared by status only. grab_denied refuses access to the
+    keyboard's input devices; recorded is what macro record hears."""
     ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     keyboard = SimKeyboard(theirs, **sim)
     if setup:
@@ -399,6 +480,9 @@ def cli(name, argv, input=None, files=None, setup=None, loose=False, product="16
         self.current, self.done = None, False
         self.window = self.title()
 
+    DEVICES.clear()
+    FakeUinput.made = 0
+    FakeSwallow.refuse = GRAB_DENIED if grab_denied else None
     with tempfile.TemporaryDirectory() as home:
         os.makedirs(os.path.join(home, "run"))
         stand_in = OleddStandIn(os.path.join(home, "run", "apex-oledd.sock")) if oledd else None
@@ -430,6 +514,13 @@ def cli(name, argv, input=None, files=None, setup=None, loose=False, product="16
                 patches.enter_context(mock.patch.object(a.RevLights, "start", rev_start))
                 patches.enter_context(mock.patch.object(a.AutoProfiles, "start", auto_start))
                 patches.enter_context(mock.patch.object(a, "_window_title", lambda: title))
+                patches.enter_context(mock.patch.object(a, "_Uinput", FakeUinput))
+                patches.enter_context(mock.patch.object(a, "Swallow", FakeSwallow))
+                patches.enter_context(mock.patch.object(a, "AlsaMidi", FakeMidi))
+                patches.enter_context(mock.patch.object(a.subprocess, "Popen", FakePopen))
+                patches.enter_context(mock.patch.object(a.Mapper, "_play", play_now))
+                if recorded is not None:
+                    patches.enter_context(mock.patch.object(a, "_record_macro", lambda: [list(e) for e in recorded]))
                 result = record.run(name, argv, lambda: a.main(argv), tracer, input=input)
             result["files"] = files or {}
             result["after"] = read_tree(home)
@@ -438,7 +529,8 @@ def cli(name, argv, input=None, files=None, setup=None, loose=False, product="16
             result["product"] = product
             result.update(frames=len(frames or []), hz=hz, clock_step=clock_step, key_presses=list(key_presses), stdin=stdin,
                           audio=audio or [0.0] * 14, stats=stats or {}, packets=packets or [], title=title,
-                          oledd=stand_in.messages if stand_in else None)
+                          oledd=stand_in.messages if stand_in else None, devices=list(DEVICES),
+                          grab_error=str(GRAB_DENIED) if grab_denied else None, recorded=recorded)
             if stand_in:
                 stand_in.close()
         finally:
@@ -557,6 +649,95 @@ LIVE_CASES = [
     *MORE_CASES,
 ]
 
+TOGGLE = [{}, {"SS": 255}, {"SS": 255, "J": 255}, {"SS": 255}, {"W": 200}, {}, {"SS": 255, "J": 255}, {"W": 200}, {}]
+TAPPED = [{}, {"SS": 255}, {}, {"SS": 255}, {"SS": 255, "J": 255}, {"SS": 255}, {}, {"J": 255}, {"J": 255, "SS": 255},
+          {"SS": 255}, {"SS": 255, "J": 200}, {}, {"SS": 255}] + [{"SS": 255}] * 25 + [{}]
+MOUSE = [{}, {"J": 255}, {"J": 255, "I": 128}, {"L": 60}, {"U": 255}, {"H": 255}, {"H": 255, ";": 255}, {";": 30}, {}]
+OUTPUTS = [{}, {"W": 255}, {"W": 255}, {"W": 255}, {"W": 60}, {}, {"SPACE": 255}, {"SPACE": 255}, {}, {"J": 255}, {"J": 255},
+           {}, {"J": 255}, {}]
+LEVERS = [{}, {"W": 128}, {"W": 255, "A": 200}, {"D": 255}, {"A": 100, "D": 100}, {"SPACE": 255}, {}]
+PIANO = [{}, {"Z": 60}, {"Z": 255}, {"Z": 255, "X": 120}, {"Z": 20, "X": 255}, {"TAB": 200}, {"CAPS": 255}, {"LSHIFT": 128},
+         {"F": 255, "Z": 200}, {}]
+TYPED = [{}, {"W": 60}, {"W": 255}, {"W": 20}, {}, {"A": 60}, {"A": 60, "S": 60}, {"S": 60}, {"S": 30}, {}, {"J": 255}, {},
+         {"LSHIFT": 200, "K": 60}, {"LSHIFT": 200}, {}] + [{"L": 60}] * 12 + [{}]
+MACROS = '{"hello": [{"text": "Hi!"}, 50.0, "LCTRL+C"], "held": [{"events": [[29, 1, 0], [46, 1, 20]]}]}'
+SHORTCUTS = '{"J": "key:F13", "SS": "run:true"}'
+MODE_CASES = [
+    cli("gamepad", ["gamepad", "--watch"], frames=TYPING, hz=120),
+    cli("gamepad-detach-no-daemon", ["gamepad"]),
+    cli("map-two-players", ["map", "--watch", "W=lt", "A=lx-", "J=a", "SPACE=dpad-up", "S=p2:rt", "D=p2:ly+"], frames=TYPING,
+        hz=120),
+    cli("map-stick2", ["map", "--watch", "stick2", "--curve", "1.5", "--deadzone", "0.5"], frames=LONG, hz=120),
+    cli("map-mouse", ["map", "--watch", "mouse", "--mouse-speed", "600"], frames=MOUSE, hz=120),
+    cli("map-outputs", ["map", "--watch", "W=tap:RIGHT", "SPACE=run:echo hi", "J=volume+", "A=key:F13@2.0"], frames=OUTPUTS,
+        hz=120),
+    cli("map-rapid", ["map", "--watch", "W=key:F14", "--rapid", "0.3"], frames=LONG, hz=120),
+    cli("map-levers", ["map", "--watch", "W=clutch", "LSHIFT=handbrake", "A=axis:1+", "D=axis:1-", "SPACE=axis:9", "S=axis:2"],
+        frames=LEVERS, hz=120),
+    cli("map-macro", ["map", "--watch", "J=macro:hello", "W=macro:held@3.0"], frames=OUTPUTS, hz=120,
+        files={"config/apex-analog/macros.json": MACROS}),
+    cli("map-macro-missing", ["map", "--watch", "J=macro:nope", "W=rt"], frames=OUTPUTS, hz=120),
+    cli("map-chords", ["map", "--watch", "SS+J=key:F13", "SS+W=run:notify-send hi", "A=rt"], frames=TAPPED, hz=120),
+    cli("map-toggle", ["map", "--watch", "W=rt", "--toggle", "J", "--toggle-colors", "0000ff"], frames=TOGGLE, hz=120),
+    cli("map-toggle-taken", ["map", "--watch", "W=rt", "--toggle", "Q"], frames=TOGGLE, hz=120),
+    cli("map-lights", ["map", "--watch", "W=rt", "--lights", "--keep"], frames=TYPING, hz=120),
+    cli("map-no-swallow", ["map", "--watch", "W=rt", "--no-swallow", "--pause-key", ""], frames=TYPING, hz=120),
+    cli("map-grab-denied", ["map", "--watch", "W=key:F13"], frames=TYPING, hz=120, grab_denied=True),
+    cli("map-all-keys", ["map", "--watch", "W=rt", "--keys", "all"], frames=TYPING, hz=120),
+    cli("map-network-needs-keys", ["map", "--watch", "W=rt", "--udp", "127.0.0.1:9"], frames=TYPING, hz=120),
+    cli("map-udp", ["map", "--watch", "W=rt", "--udp", "127.0.0.1:9", "--keys", "W,A"], frames=TYPING, hz=120),
+    cli("map-nothing", ["map", "--watch"], frames=TYPING, hz=120),
+    cli("map-bad-output", ["map", "--watch", "W=nonsense"], frames=TYPING, hz=120),
+    cli("map-bad-rule", ["map", "--watch", "W"], frames=TYPING, hz=120),
+    cli("map-bad-depth", ["map", "--watch", "J=key:F13@deep"], frames=TYPING, hz=120),
+    cli("map-p2-mouse", ["map", "--watch", "J=p2:mouse-left"], frames=TYPING, hz=120),
+    cli("map-ss-tap-stick", ["map", "--watch", "SS=lx-"], frames=TYPING, hz=120),
+    cli("map-ss-taken", ["map", "--watch", "SS+T=key:F13"], frames=TYPING, hz=120),
+    cli("map-axis-both", ["map", "--watch", "W=axis:1", "A=axis:1+"], frames=TYPING, hz=120),
+    cli("map-axis-too-far", ["map", "--watch", "W=axis:65"], frames=TYPING, hz=120),
+    cli("map-full", ["map", "--watch", "W=rt", "--full", "0.2"], frames=TYPING, hz=120),
+    cli("map-bad-pause-key", ["map", "--watch", "W=rt", "--pause-key", "NOPE"], frames=TYPING, hz=120),
+    cli("map-unfitted", ["map", "--watch", "INT1=rt"], frames=TYPING, hz=120),
+    cli("shortcut-list-none", ["shortcut", "list"]),
+    cli("shortcut-list", ["shortcut", "list"], files={"config/apex-analog/shortcuts.json": SHORTCUTS}),
+    cli("shortcut-list-json", ["shortcut", "list", "--json"], files={"config/apex-analog/shortcuts.json": SHORTCUTS}),
+    cli("shortcut-add", ["shortcut", "add", "j", "volume+"], files={"config/apex-analog/shortcuts.json": SHORTCUTS}),
+    cli("shortcut-add-tap", ["shortcut", "add", "SS", "key:F13"]),
+    cli("shortcut-add-taken", ["shortcut", "add", "Q", "key:F13"]),
+    cli("shortcut-add-bad", ["shortcut", "add", "J", "lx-"]),
+    cli("shortcut-add-no-output", ["shortcut", "add", "J"]),
+    cli("shortcut-no-key", ["shortcut", "remove"]),
+    cli("shortcut-remove", ["shortcut", "remove", "J"], files={"config/apex-analog/shortcuts.json": SHORTCUTS}),
+    cli("shortcuts-none", ["shortcuts", "--watch"]),
+    cli("shortcuts", ["shortcuts", "--watch"], frames=TAPPED, hz=120, files={"config/apex-analog/shortcuts.json": SHORTCUTS}),
+    cli("midi", ["midi", "--watch"], frames=TYPING, hz=300),
+    cli("midi-piano", ["midi", "--watch", "--no-swallow"], frames=PIANO, hz=300),
+    cli("midi-grid", ["midi", "--watch", "--layout", "grid", "--aftertouch", "channel", "--cc", "F=74", "--channel", "2",
+                      "--octave", "-1"], frames=PIANO, hz=300),
+    cli("midi-lights", ["midi", "--watch", "--aftertouch", "off", "--lights", "--soft", "4", "--hard", "80"], frames=PIANO,
+        hz=300),
+    cli("midi-channel", ["midi", "--watch", "--channel", "17"], frames=PIANO, hz=300),
+    cli("midi-bad-cc", ["midi", "--watch", "--cc", "F"], frames=PIANO, hz=300),
+    cli("midi-cc-not-a-number", ["midi", "--watch", "--cc", "F=x"], frames=PIANO, hz=300),
+    cli("type", ["type", "--watch"], frames=TYPED, hz=300),
+    cli("type-combo", ["type", "--watch", "--combo", "J=LCTRL+J", "--combo", ";=F13", "--hold", "0.02"], frames=TYPED, hz=300),
+    cli("type-deep", ["type", "--watch", "--deep", "1.0"], frames=TYPED, hz=300),
+    cli("type-bad-combo", ["type", "--watch", "--combo", "J=NOPE"], frames=TYPED, hz=300),
+    cli("macro-list-none", ["macro", "list"]),
+    cli("macro-list", ["macro", "list"], files={"config/apex-analog/macros.json": MACROS}),
+    cli("macro-add", ["macro", "add", "copy", "text:Hi there!", "100", "1.5", "LCTRL+C"],
+        files={"config/apex-analog/macros.json": MACROS}),
+    cli("macro-add-bad", ["macro", "add", "copy", "NOPE+C"]),
+    cli("macro-add-nothing", ["macro", "add", "copy"]),
+    cli("macro-no-name", ["macro", "run"]),
+    cli("macro-delete", ["macro", "delete", "hello"], files={"config/apex-analog/macros.json": MACROS}),
+    cli("macro-delete-missing", ["macro", "delete", "nope"], files={"config/apex-analog/macros.json": MACROS}),
+    cli("macro-run", ["macro", "run", "hello"], files={"config/apex-analog/macros.json": MACROS}),
+    cli("macro-run-held", ["macro", "run", "held"], files={"config/apex-analog/macros.json": MACROS}),
+    cli("macro-record-no-keyboard", ["macro", "record", "mine"]),
+    cli("macro-record", ["macro", "record", "mine"], recorded=[[30, 1, 0], [30, 0, 85], [48, 1, 120], [48, 0, 60]]),
+]
+
 PRESETS = '{"fast": {"W": [21, 18, 2], "A": [21, 18, 2], "LGUI": [60, 55, 0], "INT1": [50, 46, 0]}}'
 CLI_CASES = [
     cli("help", ["help"]),
@@ -643,6 +824,7 @@ CLI_CASES = [
     cli("save-bad-slot", ["save", "--slot", "6", "--yes"]),
     cli("unknown-command", ["nope"]),
     *LIVE_CASES,
+    *MODE_CASES,
 ]
 
 if __name__ == "__main__":

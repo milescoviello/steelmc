@@ -5,6 +5,7 @@ mod binds;
 mod extras;
 mod info;
 mod live;
+mod modes;
 mod screen;
 mod settings;
 
@@ -54,6 +55,11 @@ impl Context<'_> {
 
     fn say(&mut self, line: &str) {
         let _ = writeln!(self.out, "{line}");
+    }
+
+    /// A note about what's going on, on stderr, so it never mixes with output meant for a pipe.
+    fn tell(&mut self, line: &str) {
+        let _ = writeln!(self.err, "{line}");
     }
 
     /// Asks a question on the terminal; only "yes" goes ahead.
@@ -208,6 +214,63 @@ enum Command {
     LayerKey {
         /// any key, or SS to put it back. Leave out to see which it is
         key: Option<String>,
+    },
+    /// turn keys into a virtual controller; with no rules, W S A D drive
+    Gamepad {
+        #[command(flatten)]
+        args: modes::MapArgs,
+    },
+    /// send keys to controllers, pedals, the mouse, keystrokes, or commands
+    #[command(
+        after_help = "Rules look like KEY=OUTPUT, or KEY=OUTPUT@mm for on/off outputs. Sticks: lx- lx+ ly- ly+ rx- rx+ \
+                      ry- ry+. Triggers: lt rt. Buttons: a b x y lb rb back start guide ls rs dpad-up dpad-down \
+                      dpad-left dpad-right. Add p2: for a second controller. Pedals: clutch handbrake pedal3 pedal4 \
+                      pedal5 pedal6. Plain axes, eight to a device: axis:1 to axis:64. Two keys can share one, resting \
+                      in the middle: J=axis:1+ K=axis:1-. Mouse: mouse-x- mouse-x+ mouse-y- mouse-y+ wheel- wheel+ \
+                      hwheel- hwheel+ mouse-left mouse-right mouse-middle. Keystroke: key:F13. Repeating keystroke, \
+                      faster the deeper you press: tap:RIGHT. Desktop: volume+ volume- brightness+ brightness-. Any \
+                      command: run:your-command. A saved macro: macro:NAME. Presets: drive, stick, mouse, drive2, \
+                      stick2, manual. Keep rules in a file, one per line, and pass @file."
+    )]
+    Map {
+        #[command(flatten)]
+        args: modes::MapArgs,
+    },
+    /// play the keyboard as a MIDI instrument
+    Midi {
+        #[command(flatten)]
+        args: modes::MidiArgs,
+    },
+    /// press deep for capitals or key combos, with no Shift
+    Type {
+        #[command(flatten)]
+        args: modes::TypeArgs,
+    },
+    /// save, record and run keystroke sequences, and fire them from any key with macro:NAME
+    Macro {
+        action: modes::MacroAction,
+        name: Option<String>,
+        /// for add: a combo like LCTRL+C, a wait in ms like 100, or text:"hello there"
+        #[arg(value_name = "STEP")]
+        steps: Vec<String>,
+    },
+    /// hold the SteelSeries key and press another to fire something
+    Shortcut {
+        action: modes::ShortcutAction,
+        key: Option<String>,
+        /// key:F13, macro:NAME, run:your-command, volume+, or anything else map takes
+        output: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// run your saved shortcuts. shortcut add starts this for you
+    Shortcuts {
+        /// updates per second
+        #[arg(long)]
+        hz: Option<f64>,
+        /// stay in this terminal, showing what it's doing, instead of running in the background
+        #[arg(long)]
+        watch: bool,
     },
     /// live bars in the terminal (the default)
     Bars {
@@ -435,12 +498,48 @@ fn needs_daemon(command: &Command) -> bool {
             | Command::Off { .. }
             | Command::Autostart { .. }
             | Command::Help { .. }
+            | Command::Macro { .. }
     )
+}
+
+/// `map` and `gamepad` read `@file` as the arguments in that file, one per line, as their rules can be long.
+fn expand_files(argv: Vec<std::ffi::OsString>) -> Result<Vec<std::ffi::OsString>, String> {
+    fn expand(arg: std::ffi::OsString, out: &mut Vec<std::ffi::OsString>, depth: usize) -> Result<(), String> {
+        let text = arg.to_string_lossy();
+        let Some(path) = text.strip_prefix('@').filter(|_| depth < 32) else {
+            out.push(arg);
+            return Ok(());
+        };
+        let contents = std::fs::read_to_string(path).map_err(|e| format!("{e}: {}", steelmc_common::py_repr(path)))?;
+        for line in contents.lines() {
+            expand(line.into(), out, depth + 1)?;
+        }
+        Ok(())
+    }
+    if !argv.get(1).is_some_and(|c| c == "map" || c == "gamepad") {
+        return Ok(argv);
+    }
+    let mut out = Vec::new();
+    for (i, arg) in argv.into_iter().enumerate() {
+        if i < 2 {
+            out.push(arg);
+        } else {
+            expand(arg, &mut out, 0)?;
+        }
+    }
+    Ok(out)
 }
 
 /// Parses the command line and runs it. Returns the exit status.
 pub fn main_with(argv: impl IntoIterator<Item = impl Into<std::ffi::OsString> + Clone>, ctx: &mut Context) -> i32 {
-    let argv_copy: Vec<std::ffi::OsString> = argv.into_iter().map(Into::into).collect();
+    let original: Vec<std::ffi::OsString> = argv.into_iter().map(Into::into).collect();
+    let argv_copy = match expand_files(original.clone()) {
+        Ok(argv) => argv,
+        Err(e) => {
+            let _ = writeln!(ctx.err, "apex-analog: error: {e}");
+            return 2;
+        }
+    };
     let parsed = match Args::try_parse_from(&argv_copy) {
         Ok(parsed) => parsed,
         Err(e) => {
@@ -455,7 +554,7 @@ pub fn main_with(argv: impl IntoIterator<Item = impl Into<std::ffi::OsString> + 
     }
     let command = parsed.command.unwrap_or(Command::Bars { keys: None, hz: None });
     if let Some(name) = job_name(&command) {
-        let raw: Vec<String> = argv_copy.iter().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+        let raw: Vec<String> = original.iter().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
         let result = live::detach(ctx, name, &raw);
         return finish(ctx, result);
     }
@@ -491,6 +590,11 @@ fn job_name(command: &Command) -> Option<&'static str> {
         Command::Overlay { watch: false, .. } => Some("overlay"),
         Command::Oled { watch: false, .. } => Some("oled"),
         Command::Auto { watch: false, example: false, .. } => Some("auto"),
+        Command::Gamepad { args } if !args.watch => Some("gamepad"),
+        Command::Map { args } if !args.watch => Some("map"),
+        Command::Midi { args } if !args.watch => Some("midi"),
+        Command::Type { args } if !args.watch => Some("type"),
+        Command::Shortcuts { watch: false, .. } => Some("shortcuts"),
         _ => None,
     }
 }
@@ -531,6 +635,15 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         Command::Record { hz } => live::record(ctx, hz),
         Command::Profile { off, on, reset } => live::profile(ctx, off, on, reset),
         Command::Health { press, all } => live::health(ctx, press, all),
+        Command::Gamepad { args } => modes::map(ctx, "gamepad", &args),
+        Command::Map { args } => modes::map(ctx, "map", &args),
+        Command::Midi { args } => modes::midi(ctx, &args),
+        Command::Type { args } => modes::type_command(ctx, &args),
+        Command::Macro { action, name, steps } => modes::macro_command(ctx, action, name.as_deref(), &steps),
+        Command::Shortcut { action, key, output, json } => {
+            modes::shortcut(ctx, action, key.as_deref(), output.as_deref(), json)
+        }
+        Command::Shortcuts { hz, watch: _ } => modes::shortcuts(ctx, hz),
     }
 }
 
@@ -544,4 +657,29 @@ fn command_help(name: &str) -> Option<String> {
 /// "1 key" or "4 keys".
 fn keys_count(n: usize) -> String {
     format!("{n} key{}", if n == 1 { "" } else { "s" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::expand_files;
+    use std::ffi::OsString;
+
+    #[test]
+    fn rules_from_files() {
+        let dir = std::env::temp_dir().join(format!("apex-analog-rules-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (outer, inner) = (dir.join("outer.txt"), dir.join("inner.txt"));
+        std::fs::write(&inner, "J=key:F13\n").unwrap();
+        std::fs::write(&outer, format!("W=rt\n@{}\nA=lx-\n", inner.display())).unwrap();
+        let argv = |args: &[&str]| args.iter().map(OsString::from).collect::<Vec<_>>();
+        let expanded =
+            expand_files(argv(&["apex-analog", "map", &format!("@{}", outer.display()), "--hz", "60"])).unwrap();
+        assert_eq!(expanded, argv(&["apex-analog", "map", "W=rt", "J=key:F13", "A=lx-", "--hz", "60"]));
+        assert_eq!(
+            expand_files(argv(&["apex-analog", "lights", "@x"])).unwrap(),
+            argv(&["apex-analog", "lights", "@x"])
+        );
+        assert!(expand_files(argv(&["apex-analog", "gamepad", "@/nonexistent/rules"])).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

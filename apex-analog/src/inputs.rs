@@ -1,11 +1,18 @@
-//! What some commands read from the rest of the computer: what's playing, system load, a game's car data, the focused
-//! window, and key events. One trait, so tests can script each of them.
+//! What some commands reach outside the keyboard: what's playing, system load, a game's car data, the focused window,
+//! key events, virtual devices, MIDI and commands. One trait, so tests can stand in for each of them.
 
+use crate::Error;
+use crate::holder::{KeyGrab, Process};
+use crate::mapping::MacroEvent;
+use crate::midi::MidiOut;
 use crate::profile::KeySource;
+use crate::vdev::{SharedKeys, VirtualDevice};
+use std::collections::BTreeSet;
 use std::io::Read;
 use std::net::UdpSocket;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use steelmc_hid::uinput::Capabilities;
 
 /// How loud each of 14 frequency bands is, 0 to 1.
 pub trait Audio {
@@ -30,6 +37,23 @@ pub trait Inputs {
     /// The focused window's title.
     fn window_title(&mut self) -> Result<String, String>;
     fn key_events(&mut self) -> Option<Box<dyn KeySource>>;
+    /// A virtual input device with this name, (bus, vendor, product, version) and capabilities.
+    fn device(
+        &mut self,
+        name: &str,
+        ids: (u16, u16, u16, u16),
+        caps: &Capabilities,
+    ) -> Result<Box<dyn VirtualDevice>, Error>;
+    /// A way to keep these keys from typing, with the pause key that lets them type again; why not, if there's none.
+    fn key_grab(&mut self, blocked: &BTreeSet<u16>, pause_code: Option<u16>) -> Result<Box<dyn KeyGrab>, String>;
+    /// A virtual MIDI port with this name.
+    fn midi(&mut self, name: &str) -> Result<Box<dyn MidiOut>, Error>;
+    /// Starts a shell command, if it can.
+    fn run(&mut self, command: &str) -> Option<Box<dyn Process>>;
+    /// Plays a macro on this keyboard beside the key loop.
+    fn play(&mut self, keys: SharedKeys, events: Vec<MacroEvent>) -> Box<dyn Process>;
+    /// Listens to the keyboard until Pause: each key down or up, and the milliseconds since the one before.
+    fn record_macro(&mut self) -> Result<Vec<(u16, i32, u64)>, Error>;
 }
 
 /// The real computer.
@@ -65,6 +89,35 @@ impl Inputs for System {
 
     fn key_events(&mut self) -> Option<Box<dyn KeySource>> {
         Some(Box::new(crate::keyevents::KeyEvents::default()))
+    }
+
+    fn device(
+        &mut self,
+        name: &str,
+        ids: (u16, u16, u16, u16),
+        caps: &Capabilities,
+    ) -> Result<Box<dyn VirtualDevice>, Error> {
+        crate::vdev::uinput_device(name, ids, caps)
+    }
+
+    fn key_grab(&mut self, blocked: &BTreeSet<u16>, pause_code: Option<u16>) -> Result<Box<dyn KeyGrab>, String> {
+        crate::holder::Swallow::open(blocked, pause_code).map(|s| Box::new(s) as Box<dyn KeyGrab>)
+    }
+
+    fn midi(&mut self, name: &str) -> Result<Box<dyn MidiOut>, Error> {
+        crate::midi::AlsaMidi::open(name).map(|m| Box::new(m) as Box<dyn MidiOut>)
+    }
+
+    fn run(&mut self, command: &str) -> Option<Box<dyn Process>> {
+        crate::holder::Command::start(command).map(|c| Box::new(c) as Box<dyn Process>)
+    }
+
+    fn play(&mut self, keys: SharedKeys, events: Vec<MacroEvent>) -> Box<dyn Process> {
+        Box::new(crate::holder::Playing::start(keys, events))
+    }
+
+    fn record_macro(&mut self) -> Result<Vec<(u16, i32, u64)>, Error> {
+        crate::holder::record_macro(crate::holder::open_key_devices().map_err(Error::AccessDenied)?)
     }
 }
 

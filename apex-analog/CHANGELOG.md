@@ -4,6 +4,7 @@
 
 - `lights --effect heatmap` now updates as you type, instead of showing the totals from when it started
 - `shortcut`: hold the SteelSeries key and press another key to fire a keystroke, macro or command
+- `map` and `gamepad` check every rule before making any virtual device, so a bad rule no longer leaves a controller behind
 
 ## 0.1.0 — 2026-11-05
 

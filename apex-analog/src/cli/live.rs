@@ -5,6 +5,7 @@ use super::screen::Screen;
 use crate::Error;
 use crate::curve::TRAVEL_MM;
 use crate::effects::EffectOptions;
+use crate::holder::Holder;
 use crate::keys::{Keys, key_names};
 use crate::lights::{Board, Lighting, Rgb};
 use crate::net::{OscSink, ServeSink, Sink, UdpSink, host_port, is_loopback};
@@ -13,30 +14,72 @@ use crate::profile::{TypingProfile, TypingRecorder, key_health};
 use crate::remote::{JOB, OFF};
 use serde_json::Value;
 use std::fmt::Write as _;
-use steelmc_common::{Json, py_repr, py_round};
+use steelmc_common::{Json, py_round};
 
 type Depths = Vec<(&'static str, f64)>;
 /// A key's health: name, rest offset, noise, range, and what looks wrong.
 type Row<'a> = (&'a str, f64, f64, i64, Vec<String>);
 
-/// Read, act, repeat at `hz` until stopped. Comes back after an unplug or a suspend, and lets go of the lights while the
-/// keyboard is away.
+/// A key-driven mode, and what its screen shows.
+pub struct Driven<'h> {
+    pub holder: &'h mut dyn Holder,
+    screen: Option<Screen>,
+    scans: u32,
+    rate: f64,
+    last: f64,
+    drawn: f64,
+}
+
+impl<'h> Driven<'h> {
+    /// Shows the mode's own lines while it runs in a terminal.
+    pub fn new(ctx: &mut Context, holder: &'h mut dyn Holder) -> Result<Driven<'h>, Error> {
+        let screen = ctx.terminal.then(Screen::open).transpose()?;
+        let last = (ctx.clock)();
+        Ok(Driven { holder, screen, scans: 0, rate: 0.0, last, drawn: 0.0 })
+    }
+
+    /// Puts the terminal back and hands the mode back, to be closed.
+    pub fn finish(self) -> &'h mut dyn Holder {
+        drop(self.screen);
+        self.holder
+    }
+
+    fn frame(&mut self, now: f64) {
+        self.scans += 1;
+        if now - self.last >= 1.0 {
+            (self.rate, self.scans, self.last) = (f64::from(self.scans) / (now - self.last), 0, now);
+        }
+        if let Some(screen) = &self.screen {
+            if now - self.drawn >= 0.05 {
+                self.drawn = now;
+                screen.draw(&self.holder.lines(self.rate));
+            }
+        }
+    }
+}
+
+/// Read, act, repeat at `hz` until stopped. Comes back after an unplug or a suspend, and lets go of the lights, and of
+/// every output a mode holds, while the keyboard is away.
 pub fn run_loop<'l>(
     ctx: &mut Context,
     hz: f64,
     keys: &Keys,
     mut on_frame: impl FnMut(&mut Context, &Depths, f64) -> Result<(), Error>,
     mut lights: Option<&mut (dyn Lighting + 'l)>,
+    mut driven: Option<&mut Driven>,
 ) -> Result<(), Error> {
     if !crate::in_job() {
         drop(ctx.keyboard()?); // a problem at the start is reported; a job has no one to report to, so it waits
     }
     let mut waiting = false;
     loop {
-        match session(ctx, hz, keys, &mut on_frame, lights.as_deref_mut(), &mut waiting) {
+        match session(ctx, hz, keys, &mut on_frame, lights.as_deref_mut(), driven.as_deref_mut(), &mut waiting) {
             Ok(()) => return Ok(()),
             Err(Error::AccessDenied(m)) if !waiting && !crate::in_job() => return Err(Error::AccessDenied(m)),
             Err(Error::Disconnected(_) | Error::NotFound(_) | Error::AccessDenied(_)) => {
+                if let Some(driven) = driven.as_deref_mut() {
+                    driven.holder.release(ctx.err)?;
+                }
                 if !waiting {
                     let _ = writeln!(ctx.err, "Keyboard went away. Waiting for it.");
                     waiting = true;
@@ -51,13 +94,14 @@ pub fn run_loop<'l>(
     }
 }
 
-/// One stretch with the keyboard connected: lights on, read until stopped, lights off.
+/// One stretch with the keyboard connected: the mode attached, lights on, read until stopped, lights off.
 fn session<'l>(
     ctx: &mut Context,
     hz: f64,
     keys: &Keys,
     on_frame: &mut impl FnMut(&mut Context, &Depths, f64) -> Result<(), Error>,
     mut lights: Option<&mut (dyn Lighting + 'l)>,
+    mut driven: Option<&mut Driven>,
     waiting: &mut bool,
 ) -> Result<(), Error> {
     let mut kb = ctx.keyboard()?;
@@ -65,10 +109,17 @@ fn session<'l>(
         let _ = writeln!(ctx.err, "Keyboard is back.");
         *waiting = false;
     }
+    if let Some(driven) = driven.as_deref_mut() {
+        let missing: Vec<&str> = driven.holder.keys().iter().copied().filter(|k| !kb.keys.contains(k)).collect();
+        if !missing.is_empty() {
+            return Err(Error::Apex(format!("No sensor fitted on this keyboard for: {}", missing.join(" "))));
+        }
+        driven.holder.attach(ctx.err)?;
+    }
     if let Some(lights) = lights.as_deref_mut() {
         lights.start(&mut kb)?;
     }
-    let result = stream(ctx, &mut kb, hz, keys, on_frame, lights.as_deref_mut());
+    let result = stream(ctx, &mut kb, hz, keys, on_frame, lights.as_deref_mut(), driven);
     if let Some(lights) = lights {
         lights.stop(&mut kb)?;
     }
@@ -83,19 +134,29 @@ fn stream<'l>(
     keys: &Keys,
     on_frame: &mut impl FnMut(&mut Context, &Depths, f64) -> Result<(), Error>,
     mut lights: Option<&mut (dyn Lighting + 'l)>,
+    mut driven: Option<&mut Driven>,
 ) -> Result<(), Error> {
     let period = 1.0 / hz;
     let mut due = (ctx.clock)();
+    let mut last = due;
     loop {
         if (ctx.stopped)() {
             return Ok(());
         }
-        let depths = kb.read(keys)?;
+        let every = driven.as_deref().is_some_and(|d| d.holder.wants_every_key());
+        let depths = kb.read(if every { &Keys::All } else { keys })?;
         let now = (ctx.clock)();
+        if let Some(driven) = driven.as_deref_mut() {
+            driven.holder.update(&depths, now - last, ctx.err)?;
+        }
+        last = now;
         if let Some(lights) = lights.as_deref_mut() {
             lights.update(kb, &depths, now)?;
         }
         on_frame(ctx, &depths, now)?;
+        if let Some(driven) = driven.as_deref_mut() {
+            driven.frame(now);
+        }
         due += period;
         let delay = due - (ctx.clock)();
         if delay > 0.0 {
@@ -209,7 +270,7 @@ impl Outputs<'_> {
         self.udp.is_some() || self.osc.is_some() || self.serve.is_some_and(|p| p != 0)
     }
 
-    fn sinks(&self, keys: Option<&str>) -> Result<Vec<Box<dyn Sink>>, Error> {
+    pub(super) fn sinks(&self, keys: Option<&str>) -> Result<Vec<Box<dyn Sink>>, Error> {
         if self.any() {
             let targets: Vec<&str> = [self.udp, self.osc].into_iter().flatten().collect();
             let Some(keys) = keys.filter(|k| !k.is_empty()) else {
@@ -294,6 +355,7 @@ pub fn stream_command(
             Ok(())
         },
         None,
+        None,
     )?;
     Ok(0)
 }
@@ -375,7 +437,7 @@ pub fn lights(
         screen.draw(&lines);
     }
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(60.0);
-    run_loop(ctx, hz, &names, |_, _, _| Ok(()), Some(effect.as_mut()))?;
+    run_loop(ctx, hz, &names, |_, _, _| Ok(()), Some(effect.as_mut()), None)?;
     drop(screen);
     Ok(0)
 }
@@ -385,32 +447,18 @@ fn rgb_any(value: &Value) -> Result<Rgb, Error> {
     if let Some(text) = value.as_str() {
         return rgb(text);
     }
-    let bad = || Error::Invalid(format!("{} should be a colour like \"FF5A00\" or [255, 90, 0]", value_repr(value)));
+    let bad = || {
+        Error::Invalid(format!(
+            "{} should be a colour like \"FF5A00\" or [255, 90, 0]",
+            crate::config::value_repr(value)
+        ))
+    };
     let list = value.as_array().filter(|l| l.len() == 3).ok_or_else(bad)?;
     let mut out = [0; 3];
     for (slot, v) in out.iter_mut().zip(list) {
         *slot = v.as_u64().and_then(|n| u8::try_from(n).ok()).filter(|_| v.is_u64()).ok_or_else(bad)?;
     }
     Ok(out)
-}
-
-/// A JSON value as Python prints the value it decodes to.
-fn value_repr(value: &Value) -> String {
-    match value {
-        Value::Null => "None".to_owned(),
-        Value::Bool(b) => if *b { "True" } else { "False" }.to_owned(),
-        Value::Number(n) => {
-            n.as_i64().map_or_else(|| steelmc_common::float_repr(n.as_f64().unwrap_or(0.0)), |i| i.to_string())
-        }
-        Value::String(s) => py_repr(s),
-        Value::Array(items) => format!("[{}]", items.iter().map(value_repr).collect::<Vec<_>>().join(", ")),
-        Value::Object(map) => {
-            format!(
-                "{{{}}}",
-                map.iter().map(|(k, v)| format!("{}: {}", py_repr(k), value_repr(v))).collect::<Vec<_>>().join(", ")
-            )
-        }
-    }
 }
 
 /// Colours from any program: one JSON object per line on stdin, like `{"W": "FF0000", "ESC": [0, 255, 0]}`,
@@ -486,7 +534,8 @@ pub fn record(ctx: &mut Context, hz: Option<f64>) -> Result<i32, Error> {
     let mut recorder = TypingRecorder::new(ctx.paths.state("typing-profile.json"), press_points, events, now);
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(60.0);
     let failed = |e: std::io::Error| Error::Apex(format!("Can't save the typing profile: {e}"));
-    let result = run_loop(ctx, hz, &Keys::All, |_, depths, now| recorder.update(depths, now).map_err(failed), None);
+    let result =
+        run_loop(ctx, hz, &Keys::All, |_, depths, now| recorder.update(depths, now).map_err(failed), None, None);
     recorder.save().map_err(failed)?;
     result.map(|()| 0)
 }
