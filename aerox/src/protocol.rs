@@ -491,28 +491,10 @@ pub fn parse_color(text: &str) -> Result<[u8; 3], Error> {
     Ok(std::array::from_fn(|i| u8::from_str_radix(&value[2 * i..2 * i + 2], 16).expect("checked above")))
 }
 
-/// `%g`, as Python formats a float with it: six significant digits, no trailing zeros.
-pub fn py_g(x: f64) -> String {
-    if x == 0.0 {
-        return "0".to_owned();
-    }
-    let exponent = x.abs().log10().floor() as i32;
-    let rounded = format!("{x:.5e}");
-    let exponent = rounded.split('e').nth(1).and_then(|e| e.parse::<i32>().ok()).unwrap_or(exponent);
-    if !(-4..6).contains(&exponent) {
-        let (mantissa, _) = rounded.split_once('e').unwrap_or((&rounded, ""));
-        let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
-        return format!("{mantissa}e{}{:02}", if exponent < 0 { '-' } else { '+' }, exponent.abs());
-    }
-    let decimals = (5 - exponent).max(0) as usize;
-    let fixed = format!("{x:.decimals$}");
-    if fixed.contains('.') { fixed.trim_end_matches('0').trim_end_matches('.').to_owned() } else { fixed }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
-        READS, WRITES, build_frame, check_allowed, describe_action, parse_action, parse_color, py_g, record_index,
+        READS, WRITES, build_frame, check_allowed, describe_action, parse_action, parse_color, record_index,
         reply_matches,
     };
 
@@ -550,9 +532,5 @@ mod tests {
         assert_eq!(record_index("s3").unwrap(), 6);
         assert!(record_index("side 13").is_err());
         assert_eq!(parse_color("#FF5A00").unwrap(), [255, 90, 0]);
-        assert_eq!(py_g(2.5), "2.5");
-        assert_eq!(py_g(5.0), "5");
-        assert_eq!(py_g(12.345), "12.345");
-        assert_eq!(py_g(71582.788), "71582.8");
     }
 }

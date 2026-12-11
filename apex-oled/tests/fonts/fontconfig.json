@@ -1,0 +1,41 @@
+[
+ [
+  [
+   "fc-query",
+   "--index",
+   "0",
+   "--format",
+   "%{file}\t%{index}\t%{scalable}\t%{color}\t%{charset}\n",
+   "$FONTS/DejaVuSansCondensed-Bold.ttf"
+  ],
+  "$FONTS/DejaVuSansCondensed-Bold.ttf\t0\tTrue\tFalse\t20-7e a0-ff 301 2013-2014 2018-2019 201c-201d 2026\n"
+ ],
+ [
+  [
+   "fc-match",
+   "--format",
+   "%{file}\t%{index}\t%{scalable}\t%{color}\t%{charset}\n",
+   "Noto Sans CJK JP"
+  ],
+  "$FONTS/NotoSansCJKjp-Bold.otf\t0\tTrue\tFalse\t306e 30ad 30b9 30c6 30c8 540d 65e5 66f2 672c 6b4c 8a9e\n"
+ ],
+ [
+  [
+   "fc-match",
+   "--format",
+   "%{file}\t%{index}\t%{scalable}\t%{color}\t%{charset}\n",
+   "Noto Emoji"
+  ],
+  "$FONTS/NotoColorEmoji.ttf\t0\tTrue\tTrue\t1f1e6-1f1ff 1f600\n"
+ ],
+ [
+  [
+   "fc-match",
+   "-a",
+   "--format",
+   "%{file}\t%{index}\t%{scalable}\t%{color}\t%{charset}\n",
+   "sans-serif"
+  ],
+  "$FONTS/fixed.pcf\t0\tFalse\tFalse\t20-7e 5d0-5ea\n$FONTS/CatchAll.ttf\t0\tTrue\tFalse\t2603\n$FONTS/DejaVuSansCondensed-Bold.ttf\t0\tTrue\tFalse\t20-7e a0-ff 301 2013-2014 2018-2019 201c-201d 2026\n$FONTS/NotoSansThai-Bold.ttf\t0\tTrue\tFalse\te04 e07 e14 e1a e1e e23 e25 e27 e2a e31 e35 e40\n$FONTS/NotoSansHebrew-Bold.ttf\t0\tTrue\tFalse\t20 5d5 5dc-5dd 5e1-5e2 5e4 5e8-5e9\n$FONTS/NotoSansArabic-Bold.ttf\t0\tTrue\tFalse\t20 623 627-629 62d 631 639-63a 644-646 64a\n$FONTS/NotoSansDevanagari-Bold.ttf\t0\tTrue\tFalse\t20 917 924 926 928 92e-92f 938 93e-941 947 94d\n"
+ ]
+]

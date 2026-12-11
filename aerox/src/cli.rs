@@ -3,11 +3,11 @@
 use crate::Error;
 use crate::device::{Aerox, LightingChange, VERSION, dpi_json, lighting_json, reactive_json};
 use crate::protocol::{
-    Battery, Dpi, Lighting, RECORD_NAMES, Reactive, defaults, describe_action, hex, parse_color, py_g, record_index,
+    Battery, Dpi, Lighting, RECORD_NAMES, Reactive, defaults, describe_action, hex, parse_color, record_index,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 use std::io::{BufRead, Write};
-use steelmc_common::{Json, py_repr};
+use steelmc_common::{Json, py_g, py_repr};
 use steelmc_hid::Transport;
 
 const UNSAVED: &str = "Applied until the mouse powers off. Run `aerox save` to keep it.";

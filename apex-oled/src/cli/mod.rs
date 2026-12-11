@@ -1,37 +1,41 @@
 //! The `apex-oled` command line.
 
+mod text;
+
 use crate::client;
 use crate::panel::{Display, FB_LEN, NoPanel};
 use crate::picture::Picture;
 use clap::{Parser, Subcommand};
 use std::ffi::OsString;
+use std::io::BufRead;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use steelmc_common::{Json, base64, float_repr};
 use steelmc_hid::{OpenError, Transport};
+pub use text::Fonts;
 
 /// The options every command takes, before or after its name.
 #[derive(Debug, clap::Args)]
-struct Common {
+pub(crate) struct Common {
     /// hidraw node to use (default: autodetect)
     #[arg(long, global = true)]
-    device: Option<PathBuf>,
+    pub(crate) device: Option<PathBuf>,
     /// white background
     #[arg(long, global = true)]
-    invert: bool,
+    pub(crate) invert: bool,
     /// font size (needs Pillow truetype)
     #[arg(long, global = true, default_value_t = 13)]
-    size: i64,
+    pub(crate) size: i64,
     #[arg(long, global = true, default_value = "left", value_parser = ["left", "center", "right"])]
-    align: String,
+    pub(crate) align: String,
     #[arg(long, global = true, default_value_t = 3, value_name = "N")]
-    lines_per_frame: i64,
+    pub(crate) lines_per_frame: i64,
     /// how long a frame holds the screen when the daemon is running (default 5)
     #[arg(long, global = true, default_value_t = 5.0, value_name = "SECS")]
-    notify: f64,
+    pub(crate) notify: f64,
     /// write straight to the panel, bypassing the daemon (they will fight over it)
     #[arg(long, global = true)]
-    direct: bool,
+    pub(crate) direct: bool,
 }
 
 #[derive(Debug, Parser)]
@@ -45,10 +49,36 @@ struct Args {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// show one or more lines
+    Text {
+        #[arg(required = true)]
+        lines: Vec<String>,
+    },
     /// show an image file (dithered)
     Image { file: PathBuf },
     /// blank the screen
     Clear,
+    /// stream stdin to the screen
+    Pipe {
+        #[arg(long, default_value = "lines", value_parser = ["lines", "frames"])]
+        mode: String,
+    },
+    /// scroll long text
+    Marquee {
+        text: String,
+        #[arg(long, default_value_t = 0.03)]
+        delay: f64,
+        #[arg(long, default_value_t = 2, allow_negative_numbers = true)]
+        step: i64,
+        #[arg(long)]
+        once: bool,
+    },
+    /// repeatedly run a command and show its output
+    Watch {
+        command: String,
+        #[arg(long, default_value_t = 2.0)]
+        interval: f64,
+    },
     /// switch which view the daemon shows
     Mode {
         /// idle | lyrics | qwen | game | auto
@@ -67,6 +97,8 @@ enum Command {
         #[arg(long = "loop")]
         repeat: bool,
     },
+    /// report device and capabilities
+    Info,
 }
 
 /// Time, which tests replace with their own.
@@ -107,10 +139,18 @@ pub struct World<'a, T: Transport> {
     pub clock: Box<dyn Clock + 'a>,
     /// Whether Ctrl-C or SIGTERM came.
     pub interrupted: Box<dyn Fn() -> bool + 'a>,
+    /// Catches Ctrl-C and SIGTERM from here on, for the commands that run until they come.
+    pub catch_signals: Box<dyn FnMut() + 'a>,
+    /// Fonts, and fontconfig, for drawing text.
+    pub fonts: Fonts<'a>,
+    /// What `pipe` reads.
+    pub input: Box<dyn BufRead + 'a>,
+    /// Runs a shell command for `watch` and returns what it printed.
+    pub shell: Box<dyn FnMut(&str) -> String + 'a>,
 }
 
 /// Why a command stopped: the message the tool exits with.
-struct Fail(String);
+pub(crate) struct Fail(pub(crate) String);
 
 impl From<NoPanel> for Fail {
     fn from(e: NoPanel) -> Fail {
@@ -118,14 +158,14 @@ impl From<NoPanel> for Fail {
     }
 }
 
-fn lost(e: &std::io::Error) -> Fail {
+pub(crate) fn lost(e: &std::io::Error) -> Fail {
     Fail(format!("apex-oled: lost the keyboard, was it unplugged? ({e})"))
 }
 
 /// Where frames go: through apex-oledd when it's running, as an expiring top-priority notification (it owns the
 /// panel and redraws every tick), or else straight to the panel.
-struct Sink<T: Transport> {
-    panel: Option<Display<T>>,
+pub(crate) struct Sink<T: Transport> {
+    pub(crate) panel: Option<Display<T>>,
 }
 
 impl<T: Transport> Sink<T> {
@@ -138,14 +178,21 @@ impl<T: Transport> Sink<T> {
         Ok(Sink { panel: Some(Display::open(device, &world.hidraw, &mut world.open)?) })
     }
 
-    fn show(&mut self, picture: &Picture, common: &Common, world: &mut World<'_, T>) -> Result<(), Fail> {
+    /// Shows a picture; through the daemon, it holds the screen for `secs`.
+    pub(crate) fn show(
+        &mut self,
+        picture: &Picture,
+        secs: f64,
+        common: &Common,
+        world: &mut World<'_, T>,
+    ) -> Result<(), Fail> {
         if let Some(panel) = &mut self.panel {
             let picture = if common.invert { picture.inverted() } else { picture.clone() };
             return panel.send(&picture.frame()).map_err(|e| lost(&e));
         }
         let message = [
             ("cmd", "notify".into()),
-            ("secs", Json::Float(common.notify)),
+            ("secs", Json::Float(if secs == 0.0 { common.notify } else { secs })),
             ("invert", Json::Bool(common.invert)),
             ("fb", base64(&picture.frame()).into()),
         ];
@@ -154,7 +201,7 @@ impl<T: Transport> Sink<T> {
     }
 }
 
-fn ask<T: Transport>(world: &World<'_, T>, message: &[(&str, Json)]) -> Option<Json> {
+pub(crate) fn ask<T: Transport>(world: &World<'_, T>, message: &[(&str, Json)]) -> Option<Json> {
     client::send(&world.socket, &Json::obj(message.iter().cloned()))
 }
 
@@ -168,7 +215,7 @@ fn image<T: Transport>(file: &Path, common: &Common, sink: &mut Sink<T>, world: 
     let data = std::fs::read(file).map_err(|e| Fail(format!("apex-oled: {}: {e}", file.display())))?;
     let picture =
         Picture::decode(&data).map_err(|e| Fail(format!("apex-oled: cannot read {}: {e}", file.display())))?;
-    sink.show(&picture, common, world)
+    sink.show(&picture, common.notify, common, world)
 }
 
 /// Plays a file of packed frames straight to the panel, on an absolute schedule so a long video doesn't drift. A
@@ -209,6 +256,7 @@ fn play<T: Transport>(
         }
     };
     release(world, if repeat { Json::Int(1800) } else { Json::Float(total + 5.0) });
+    (world.catch_signals)();
     let mut panel = Display::open(common.device.as_deref(), &world.hidraw, &mut world.open)?;
     let mut late = 0;
     loop {
@@ -271,6 +319,16 @@ fn run<T: Transport>(args: &Args, world: &mut World<'_, T>, out: &mut dyn Write)
             Ok(())
         }
         Command::Play { file, fps, repeat } => play(file, *fps, *repeat, common, world, out),
+        Command::Text { lines } => text::lines(&mut sink, lines, common.notify, common, world),
+        Command::Pipe { mode } => text::pipe(&mut sink, mode == "frames", common, world),
+        Command::Marquee { text, delay, step, once } => {
+            text::marquee(&mut sink, text, *delay, *step, *once, common, world)
+        }
+        Command::Watch { command, interval } => text::watch(&mut sink, command, *interval, common, world),
+        Command::Info => {
+            text::info(&sink, world, out);
+            Ok(())
+        }
     }
 }
 

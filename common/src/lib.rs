@@ -8,5 +8,5 @@ mod repr;
 
 pub use base64::base64;
 pub use json::Json;
-pub use number::{float_repr, py_round};
+pub use number::{float_repr, py_g, py_round};
 pub use repr::{py_bytes_repr, py_repr};

@@ -3,11 +3,13 @@
 for the Rust apex-oled to replay (see hid/record.py). Each case runs against a made-up /sys/class/hidraw, a stand-in
 apex-oledd on a socket, and a clock that moves only when the tool waits. Run it after changing apex-oled; CI checks
 the file is current."""
+import io
 import json
 import os
 import random
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -88,11 +90,22 @@ class Daemon(threading.Thread):
 
 
 PICTURES = os.path.join(HERE, "tests", "pictures")  # made once from noise and gradients, in every layout Pillow opens
+# Fonts for the text cases: DejaVu and per-script Noto faces cut down to the characters below (their licences are in
+# their name tables), and what fontconfig says about them, so text comes out the same on any machine.
+FONTS = os.path.join(HERE, "tests", "fonts")
+with open(os.path.join(FONTS, "fontconfig.json")) as _f:
+    FONTCONFIG = {tuple(a.replace("$FONTS", FONTS) for a in argv): out.replace("$FONTS", FONTS) for argv, out in json.load(_f)}
+RAQM_VERSION = "0.10.1"
+real_run = subprocess.run
+if not apex.RAQM:
+    raise SystemExit("record_fixtures.py needs Pillow with raqm (libraqm, and FriBiDi to load it)")
 
 
-def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=0.0, interrupt_after=None, denied=False):
+def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=0.0, interrupt_after=None, denied=False,
+         stdin="", shell=()):
     """One command line. `daemon` maps commands to the stand-in daemon's replies; None means no daemon runs. `files`
-    and `pictures` (from tests/pictures) are put in $DIR first."""
+    and `pictures` (from tests/pictures) are put in $DIR first. `stdin` is what it reads, and `shell` what each shell
+    command it runs prints, in turn. Ctrl-C comes in the middle of sleep number `interrupt_after`."""
     root = tempfile.mkdtemp(prefix="apex-oled-sys-")
     folder = tempfile.mkdtemp(prefix="apex-oled-files-")
     build(root, SYSTEMS[on])
@@ -124,11 +137,26 @@ def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=
         now[0] += seconds
         sleeps[0] += 1
         if sleeps[0] == interrupt_after:
-            handlers[2](2, None)  # Ctrl-C, mid-sleep
+            if 2 in handlers:
+                handlers[2](2, None)  # Ctrl-C, mid-sleep, to the handler the tool set
+            raise KeyboardInterrupt
 
     def sys_open(path, *rest, **kwargs):
         return open(str(path).replace(SYS, root), *rest, **kwargs)
 
+    commands = []
+
+    def run(argv, *rest, **kwargs):
+        if kwargs.get("shell"):
+            commands.append(argv)
+            out = shell[len(commands) - 1]
+        elif argv[0] in ("fc-query", "fc-match"):
+            out = FONTCONFIG.get(tuple(argv), "")
+        else:
+            return real_run(argv, *rest, **kwargs)
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    apex._Faces._registry.clear()
     fake_glob = types.SimpleNamespace(glob=lambda p: [x.replace(root, SYS) for x in real_glob(p.replace(SYS, root))])
     argv = [a.replace("$DIR", folder) for a in argv]
 
@@ -148,6 +176,9 @@ def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=
         mock.patch("signal.signal", lambda sig, handler: handlers.__setitem__(sig, handler)),
         mock.patch.object(sys, "argv", ["apex-oled"] + argv), mock.patch.object(apex, "SOCKET_PATH", sock_path),
         mock.patch.object(apex, "glob", fake_glob), mock.patch.object(apex, "open", sys_open, create=True),
+        mock.patch("subprocess.run", run), mock.patch.object(apex, "FONT_DIRS", [FONTS]),
+        mock.patch.object(apex.features, "version", lambda feature: RAQM_VERSION),
+        mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(stdin.encode()), encoding="utf-8", newline=None)),
     ]
     try:
         for patch in patches:
@@ -167,7 +198,7 @@ def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=
     result.update(system=[[n, ids, d.hex()] for n, ids, d in SYSTEMS[on]], files={k: v.hex() for k, v in (files or {}).items()},
                   pictures=list(pictures), opened=opened,
                   denied=denied, daemon=stand_in.conversation if stand_in else None, send_cost=send_cost,
-                  interrupt_after=interrupt_after)
+                  interrupt_after=interrupt_after, stdin=stdin, shell=list(shell), commands=commands)
     shutil.rmtree(root)
     shutil.rmtree(folder)
     return result
@@ -219,6 +250,55 @@ CASES += [
     case("image-through-the-daemon-inverted", ["--invert", "--notify", "3", "image", "$DIR/alpha-rgba.png"],
          pictures=["alpha-rgba.png"], daemon=RUNNING),
     case("image-tkl", ["image", "$DIR/gradient-rgb.png"], on="tkl", pictures=["gradient-rgb.png"]),
+]
+
+TEXTS = {
+    "latin": "Hello, world!", "kerning": "AVATAR Wave To", "accents": "café naïve Ünïcödé",
+    "combining": "cafe\u0301 nai\u0308ve", "punctuation": "\u201cQuoted\u201d \u2013 yes\u2026 \u2018single\u2019",
+    "digits": "12:34 \u2014 56% 0.5°", "hebrew": "שלום עולם", "mixed-hebrew": "Hello שלום world",
+    "hebrew-number": "שלום 123 עולם", "arabic": "مرحبا بالعالم", "mixed-arabic": "Song أغنية 2", "cjk": "日本語のテキスト",
+    "mixed-cjk": "Song 歌曲名 Title", "thai": "สวัสดีครับ", "devanagari": "नमस्ते दुनिया", "snowman": "Snow ☃ man",
+    "flags": "\U0001F1EF\U0001F1F5\U0001F1FA\U0001F1F8", "nothing-has-it": "a\U0010FFFDb",
+    "long": "This line is far too long to fit on the panel at all",
+}
+STATUS = {"source": "lyrics", "sources": ["idle", "lyrics"], "afk": {"afk_after": 300, "idle_for": 12.6, "watching": 3}}
+CASES += [case(f"text-{name}", ["text", value]) for name, value in TEXTS.items()]
+CASES += [
+    case("text-two-lines", ["text", "Now playing", "A song title"]),
+    case("text-three-lines", ["text", "one", "two", "three"]),
+    case("text-four-lines", ["text", "one", "two", "three", "four"]),
+    case("text-empty-line", ["text", ""]),
+    case("text-centred", ["--align", "center", "text", "Centred", "שלום עולם"]),
+    case("text-right", ["text", "--align", "right", "Right", "naïve 12"]),
+    case("text-inverted", ["--invert", "text", "Inverted"]),
+    case("text-tkl", ["text", "TKL"], on="tkl"),
+    case("text-through-the-daemon", ["text", "Hello"], daemon=RUNNING),
+    case("text-through-the-daemon-inverted", ["--invert", "--notify", "2.5", "text", "Hi"], daemon=RUNNING),
+    case("text-no-keyboard", ["text", "Hello"], on="none"),
+] + [case(f"text-size-{size}", ["--size", str(size), "text", "Hello Ay", "日本 สวัสดี"]) for size in (8, 10, 16, 20, 30)]
+CASES += [
+    case("pipe-lines", ["pipe"], stdin="first\nsecond\nthird\nfourth\nfifth\n"),
+    case("pipe-frames", ["pipe", "--mode", "frames"], stdin="a\nb\n\n\nc\nd\ne\nf\n\ng"),
+    case("pipe-windows-lines", ["pipe"], stdin="one\r\ntwo\rthree"),
+    case("pipe-two-a-frame", ["--lines-per-frame", "2", "pipe"], stdin="1\n2\n3\n"),
+    case("pipe-through-the-daemon", ["pipe"], stdin="x\ny\n", daemon=RUNNING),
+    case("pipe-nothing", ["pipe"]),
+    case("marquee-once", ["marquee", "Hello marquee", "--once", "--step", "40"]),
+    case("marquee-until-ctrl-c", ["marquee", "Wraps around", "--step", "60"], interrupt_after=4),
+    case("marquee-through-the-daemon", ["marquee", "Slow", "--delay", "0.5", "--step", "50", "--once"], daemon=RUNNING),
+    case("watch", ["watch", "date", "--interval", "1"], shell=["line one\nline two\n", "  three\n\nfour\nfive\n"],
+         interrupt_after=2),
+    case("watch-one-line", ["--lines-per-frame", "1", "watch", "uptime"], shell=["a\nb\n"], interrupt_after=1),
+    case("watch-through-the-daemon", ["watch", "true"], shell=[""], daemon=RUNNING, interrupt_after=1),
+    case("info", ["info"]),
+    case("info-no-keyboard", ["info"], on="none"),
+    case("info-daemon", ["info"], daemon=dict(RUNNING, status=STATUS)),
+    case("info-daemon-blanked", ["info"], daemon=dict(RUNNING, status=dict(STATUS, blanked=True, blank_reason="afk"))),
+    case("info-daemon-pinned", ["info"], daemon=dict(RUNNING, status=dict(STATUS, blanked=True, forced_mode="qwen"))),
+    case("info-daemon-no-panel", ["info"], daemon=dict(RUNNING, status={"device_error": "no Apex Pro Gen 3"})),
+    case("info-daemon-afk-off", ["info"], daemon=dict(RUNNING, status=dict(STATUS, afk={}))),
+    case("info-daemon-afk-blind", ["info"], daemon=dict(RUNNING, status=dict(STATUS, afk={"afk_after": 90}))),
+    case("info-daemon-old", ["info"], daemon=dict(RUNNING, status={"source": "idle"})),
 ]
 
 

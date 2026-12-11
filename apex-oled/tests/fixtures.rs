@@ -1,7 +1,7 @@
 //! Every case recorded from apex-oled (record_fixtures.py) must print the same output, return the same status, open
 //! the same nodes, send the same frames to the panel and the same commands to the daemon.
 
-use apex_oled::cli::{Clock, World, main_with};
+use apex_oled::cli::{Clock, Fonts, World, main_with};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::io::{BufRead, BufReader, Write};
@@ -11,12 +11,16 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use steelmc_hid::freetype::{FontError, Text};
 use steelmc_hid::turbojpeg::{JpegError, decode_jpeg};
 use steelmc_hid::{OpenError, Replay, Transport, fixtures, unhex};
 
 fn text(case: &Value, key: &str) -> String {
     case[key].as_str().unwrap_or_default().to_owned()
 }
+
+/// The raqm version record_fixtures.py says Pillow has.
+const RAQM_VERSION: &str = "0.10.1";
 
 /// The recorded panel, shared by every open, and the clock each frame costs time on.
 struct Panel {
@@ -118,7 +122,8 @@ fn build(root: &Path, nodes: &[Value]) {
     }
 }
 
-fn check(case: &Value, base: &Path) -> Result<(), String> {
+/// The made-up /sys and the case's files, in a fresh folder: (the hidraw class folder, $DIR).
+fn setup(case: &Value, base: &Path) -> (PathBuf, PathBuf) {
     let _ = std::fs::remove_dir_all(base);
     let (root, folder) = (base.join("sys"), base.join("files"));
     std::fs::create_dir_all(&root).expect("sys");
@@ -132,6 +137,31 @@ fn check(case: &Value, base: &Path) -> Result<(), String> {
         let name = name.as_str().expect("name");
         std::fs::copy(pictures.join(name), folder.join(name)).expect("picture");
     }
+    (root, folder)
+}
+
+/// The test fonts, and fontconfig's answers about them.
+fn fonts() -> Fonts<'static> {
+    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fonts");
+    let shown = fonts.to_string_lossy().into_owned();
+    let text = std::fs::read_to_string(fonts.join("fontconfig.json")).expect("answers");
+    let answers: Vec<(Vec<String>, String)> = serde_json::from_str::<Vec<(Vec<String>, String)>>(&text)
+        .expect("json")
+        .into_iter()
+        .map(|(argv, out)| (argv.iter().map(|a| a.replace("$FONTS", &shown)).collect(), out.replace("$FONTS", &shown)))
+        .collect();
+    Fonts {
+        dirs: vec![fonts],
+        fontconfig: Box::new(move |argv: &[&str]| {
+            let found = answers.iter().find(|(want, _)| want.iter().map(String::as_str).eq(argv.iter().copied()));
+            Some(found.map(|(_, out)| out.clone()).unwrap_or_default())
+        }),
+        raqm_version: Box::new(|_| Some(RAQM_VERSION.to_owned())),
+    }
+}
+
+fn check(case: &Value, base: &Path) -> Result<(), String> {
+    let (root, folder) = setup(case, base);
     let shown = folder.to_string_lossy().into_owned();
     let socket = folder.join("apex-oledd.sock");
     let daemon = case["daemon"].as_array().map(|talk| {
@@ -146,6 +176,10 @@ fn check(case: &Value, base: &Path) -> Result<(), String> {
     let cost = case["send_cost"].as_f64().unwrap_or_default();
     let interrupt_after = case["interrupt_after"].as_u64().map(|n| n as usize);
     let (mut out, mut err) = (Vec::new(), Vec::new());
+    let printed: Vec<String> =
+        case["shell"].as_array().expect("shell").iter().map(|p| p.as_str().unwrap().to_owned()).collect();
+    let ran = Rc::new(RefCell::new(Vec::new()));
+    let stdin = text(case, "stdin").into_bytes();
     let status = {
         let (panel_replay, panel_now, seen, slept) = (replay.clone(), now.clone(), opened.clone(), sleeps.clone());
         let mut world = World {
@@ -160,6 +194,16 @@ fn check(case: &Value, base: &Path) -> Result<(), String> {
             }),
             clock: Box::new(FakeClock { now: now.clone(), sleeps: sleeps.clone() }),
             interrupted: Box::new(move || interrupt_after.is_some_and(|n| slept.get() >= n)),
+            catch_signals: Box::new(|| {}),
+            fonts: fonts(),
+            input: Box::new(std::io::Cursor::new(stdin)),
+            shell: {
+                let ran = ran.clone();
+                Box::new(move |command: &str| {
+                    ran.borrow_mut().push(command.to_owned());
+                    printed.get(ran.borrow().len() - 1).cloned().unwrap_or_default()
+                })
+            },
         };
         let argv = std::iter::once("apex-oled".to_owned())
             .chain(case["argv"].as_array().expect("argv").iter().map(|a| a.as_str().unwrap().replace("$DIR", &shown)));
@@ -191,6 +235,11 @@ fn check(case: &Value, base: &Path) -> Result<(), String> {
     if *opened.borrow() != want {
         problems.push(format!("opened {:?}, recorded {want:?}", opened.borrow()));
     }
+    let commands: Vec<String> =
+        case["commands"].as_array().expect("commands").iter().map(|c| c.as_str().unwrap().to_owned()).collect();
+    if *ran.borrow() != commands {
+        problems.push(format!("ran {:?}, recorded {commands:?}", ran.borrow()));
+    }
     if !replay.borrow().remaining().is_empty() {
         problems.push(format!("never sent: {} reports", replay.borrow().remaining().len()));
     }
@@ -204,6 +253,14 @@ fn every_recorded_case_matches_the_python_tool() {
     assert!(cases.len() >= 50, "only {} cases", cases.len());
     let base = std::env::temp_dir().join(format!("apex-oled-fixtures-{}", std::process::id()));
     let no_jpeg = matches!(decode_jpeg(&[]), Err(JpegError::NoLibrary));
+    let no_text = matches!(Text::load(), Err(FontError::NoLibrary(_)));
+    let draws_text = |case: &Value| {
+        let words = ["text", "pipe", "marquee", "watch", "info"];
+        case["argv"].as_array().into_iter().flatten().filter_map(Value::as_str).any(|a| words.contains(&a))
+    };
+    if no_text {
+        eprintln!("FreeType or raqm isn't installed: the text cases are skipped");
+    }
     let jpeg = |case: &Value| {
         let names = case["pictures"].as_array().into_iter().flatten().filter_map(Value::as_str);
         names.map(Path::new).any(|n| n.extension().is_some_and(|e| e == "jpg"))
@@ -213,7 +270,7 @@ fn every_recorded_case_matches_the_python_tool() {
     }
     let failures: Vec<String> = cases
         .iter()
-        .filter(|case| !(no_jpeg && jpeg(case)))
+        .filter(|case| !((no_jpeg && jpeg(case)) || (no_text && draws_text(case))))
         .filter_map(|case| {
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(case, &base)));
             let why = match outcome {
