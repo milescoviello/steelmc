@@ -1379,21 +1379,16 @@ class KeyboardCommand(unittest.TestCase):
         os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
         return gui.KeyboardDevice(path)
 
-    def test_bundled_command_through_gui_symlink_without_user_bin_in_path(self):
+    def test_finds_the_command_in_user_bin_without_it_on_path(self):
+        """An app started from a menu may not have ~/.local/bin on PATH, which is where install.sh puts the command."""
         fake = self.script('printf "%s|" "$@"\n')
-        root = os.path.dirname(fake.exe)
-        os.mkdir(os.path.join(root, "gui"))
-        os.mkdir(os.path.join(root, "apex-analog"))
-        source = os.path.join(root, "gui", "gui.py")
-        with open(source, "w"):
-            pass
-        bundled = os.path.join(root, "apex-analog", "apex_analog.py")
-        os.rename(fake.exe, bundled)
-        launcher = os.path.join(root, "steelmc")
-        os.symlink(source, launcher)
-        with patch.object(gui, "__file__", launcher), patch.dict(os.environ, {"PATH": "/usr/bin"}):
+        home = os.path.dirname(fake.exe)
+        os.makedirs(os.path.join(home, ".local", "bin"))
+        installed = os.path.join(home, ".local", "bin", "apex-analog")
+        os.rename(fake.exe, installed)
+        with patch.dict(os.environ, {"PATH": "/usr/bin", "HOME": home}):
             device = gui.KeyboardDevice()
-            self.assertEqual(os.path.realpath(device.exe), bundled)
+            self.assertEqual(device.exe, installed)
             self.assertEqual(device.run("info", "--json"), "info|--json|")
             stream = gui.DepthStream(device.stream_command())
             self.addCleanup(stream.stop)
@@ -1402,6 +1397,21 @@ class KeyboardCommand(unittest.TestCase):
             self.assertTrue(stream.process.waitForStarted(1000))
             self.assertTrue(stream.process.waitForFinished(1000))
             self.assertEqual(device.stream_command(), [device.exe, "stream", "--hz", "60"])
+
+    def test_finds_the_command_built_in_this_checkout_through_a_symlink(self):
+        fake = self.script('printf "%s|" "$@"\n')
+        root = os.path.dirname(fake.exe)
+        os.makedirs(os.path.join(root, "gui"))
+        os.makedirs(os.path.join(root, "target", "release"))
+        source = os.path.join(root, "gui", "gui.py")
+        with open(source, "w"):
+            pass
+        built = os.path.join(root, "target", "release", "apex-analog")
+        os.rename(fake.exe, built)
+        launcher = os.path.join(root, "steelmc")
+        os.symlink(source, launcher)
+        with patch.object(gui, "__file__", launcher), patch.dict(os.environ, {"PATH": "/usr/bin", "HOME": root}):
+            self.assertEqual(os.path.realpath(gui.KeyboardDevice().exe), built)
 
     def test_packaged_command_falls_back_to_path(self):
         fake = self.script('printf "%s|" "$@"\n')
@@ -1414,7 +1424,7 @@ class KeyboardCommand(unittest.TestCase):
             self.assertEqual(device.run("info"), "info|")
 
     def test_missing_default_command(self):
-        with patch.object(gui, "__file__", "/nonexistent/gui.py"), patch.dict(os.environ, {"PATH": ""}):
+        with patch.object(gui, "__file__", "/nonexistent/gui.py"), patch.dict(os.environ, {"PATH": "", "HOME": "/nonexistent"}):
             with self.assertRaisesRegex(gui.KeyboardError, "isn't installed"):
                 gui.KeyboardDevice().run("info")
 

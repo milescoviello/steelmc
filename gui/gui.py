@@ -480,10 +480,17 @@ class KeyboardDevice:
     """Drives the apex-analog command. The tool does its own checks and read-backs."""
 
     def __init__(self, exe=None):
-        if exe is None:
-            bundled = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "apex-analog", "apex_analog.py")
-            exe = shutil.which(bundled) or shutil.which("apex-analog") or "apex-analog"
-        self.exe = exe
+        self.exe = exe or self.find()
+
+    @staticmethod
+    def find():
+        """The apex-analog command: on PATH, where install.sh puts it (an app started from a menu may not have
+        ~/.local/bin on PATH), or built in this checkout."""
+        built = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "target", "release", "apex-analog")
+        for exe in ("apex-analog", os.path.expanduser("~/.local/bin/apex-analog"), built):
+            if shutil.which(exe):
+                return shutil.which(exe)
+        return "apex-analog"
 
     def run(self, *args, timeout=25):
         if not shutil.which(self.exe):

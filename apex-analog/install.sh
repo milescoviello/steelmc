@@ -1,14 +1,16 @@
 #!/bin/sh
-# Put apex-analog on your PATH and make sure it can reach the keyboard. Safe to run again.
+# Build apex-analog, put it on your PATH and make sure it can reach the keyboard. Safe to run again.
 set -eu
 
 repo=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 bin="$HOME/.local/bin"
 
+built=$(sh "$repo/../build-rust.sh" apex-analog)
 mkdir -p "$bin"
-chmod +x "$repo/apex_analog.py"
-ln -sfn "$repo/apex_analog.py" "$bin/apex-analog"
-echo "Linked $bin/apex-analog"
+rm -f "$bin/apex-analog"  # an older install linked apex_analog.py here
+install -m 0755 "$built" "$bin/apex-analog"
+echo "Installed $bin/apex-analog"
+echo "A daemon already running keeps its old code until: apex-analog stop"
 case ":$PATH:" in
     *":$bin:"*) ;;
     *) echo "Add $bin to your PATH to run apex-analog by name." ;;

@@ -307,14 +307,14 @@ pub struct Swallow {
 }
 
 impl Swallow {
+    /// On the keyboard's own input devices that type letters.
     pub fn open(blocked: &BTreeSet<u16>, pause_code: Option<u16>) -> Result<Swallow, String> {
-        Ok(Swallow {
-            files: open_key_devices()?,
-            blocked: blocked.clone(),
-            pause_code,
-            stop: Arc::new(AtomicBool::new(false)),
-            thread: None,
-        })
+        Ok(Swallow::on(open_key_devices()?, blocked, pause_code))
+    }
+
+    /// On these input devices, open to read without blocking.
+    pub fn on(files: Vec<File>, blocked: &BTreeSet<u16>, pause_code: Option<u16>) -> Swallow {
+        Swallow { files, blocked: blocked.clone(), pause_code, stop: Arc::new(AtomicBool::new(false)), thread: None }
     }
 }
 
