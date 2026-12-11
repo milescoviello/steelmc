@@ -11,7 +11,7 @@ cd steelmc/apex-analog
 apex-analog
 ```
 
-Press a key slowly and watch its bar. Ctrl-C quits. There is nothing to configure and nothing else to install: it's one Python file with no dependencies.
+Press a key slowly and watch its bar. Ctrl-C quits. There is nothing to configure: `./install.sh` builds one program with cargo and puts it in `~/.local/bin`.
 
 ## Other keyboards
 
@@ -21,7 +21,7 @@ Changing settings on them is **experimental**: nobody has tried it on a real one
 
 ## Requirements
 
-Linux, Python 3.8 or newer, and nothing else to install: the only dependency is the standard library. It needs an Apex Pro Gen 3 (`1038:1640`) on firmware 4.16.8, and refuses to run on any other firmware. `./install.sh` sets up access with a udev rule, so it doesn't need root.
+Linux, and Rust's cargo, 1.85 or newer, to build it (the distro's package, or rustup). The program needs nothing else to run; `midi` loads libasound (alsa-lib) when it starts. It needs an Apex Pro Gen 3 (`1038:1640`) on firmware 4.16.8, and refuses to run on any other firmware. `./install.sh` sets up access with a udev rule, so it doesn't need root.
 
 ## Use the keys as a controller
 
@@ -320,7 +320,7 @@ It compares how deep, how fast and how long each key is pressed, and the gaps be
 
 ## Wire it into another program
 
-**Python.** Copy `apex_analog.py` next to the script, or `pip install "git+https://github.com/milescoviello/steelmc#subdirectory=apex-analog"`.
+**Python.** `apex_analog.py`, the Python version this tool was ported from, works as a module: copy it next to the script, or `pip install "git+https://github.com/milescoviello/steelmc#subdirectory=apex-analog"`.
 
 ```python
 import apex_analog
@@ -402,11 +402,12 @@ Python programs go through the daemon automatically if it's running, and talk to
 
 ## What's been tested
 
-Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland, Python 3.14.
+Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland.
 
-- The test suite (`python3 -m unittest`) needs no keyboard.
-- apex-analog is moving to Rust (#14). The Rust keyboard layer replays every call recorded from this one, and the Rust commands every recorded command line (`record_fixtures.py` into `tests/keyboard.json` and `tests/cli.json`, run with `cargo test -p apex-analog`): the same reports, output, status and files. The `apex-analog` command stays in Python until the whole tool has moved.
-- Checked on real hardware: sensor reads, the virtual controller as seen by Linux, holding back keys, and UDP, OSC, WebSocket and HTTP clients.
+- The test suites (`cargo test -p apex-analog`, and `python3 -m unittest` for the Python version) need no keyboard.
+- apex-analog is written in Rust, ported from `apex_analog.py`, which stays as the reference until the Python tools go (#19). Every keyboard call and command line recorded from the Python (`record_fixtures.py` into `tests/keyboard.json` and `tests/cli.json`) gives the same reports, output, status and files in Rust, and the same virtual device, MIDI and command events.
+- The Rust version on real hardware: every read gave the same output as the Python, `stream`, `health` and `profile` the same results, and the virtual controller and the MIDI port appeared to Linux. Holding back keys was checked on keyboards made through uinput.
+- With the Python version, checked on real hardware: sensor reads, the virtual controller as seen by Linux, holding back keys, and UDP, OSC, WebSocket and HTTP clients.
 - A real drive: BeamNG.drive 0.40.4 through Proton saw it as `XBox Controller 1` with no setup, and it drove well on W, S, A and D. That's one person and one short session.
 - The typing print passed on real key presses, `health` ran on the real keyboard, and an actuation change on W was read back and felt on a real press.
 - **Tested only with simulated key depths so far:** MIDI playing feel, pressure typing, the typing profile's numbers, and two players or pedals inside a game. MIDI did reach a real ALSA client, the overlay did run in a real browser, and the extra controllers and pedals did appear to Linux as joysticks.

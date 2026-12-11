@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- apex-analog is now one Rust program, built with cargo (Rust 1.85 or newer) by `./install.sh` and `make`. Every command works as before, with the same output. `apex_analog.py` stays as a Python module
 - `lights --effect heatmap` now updates as you type, instead of showing the totals from when it started
 - `shortcut`: hold the SteelSeries key and press another key to fire a keystroke, macro or command
 - `map` and `gamepad` check every rule before making any virtual device, so a bad rule no longer leaves a controller behind
