@@ -12,13 +12,14 @@ clap.workspace = true
 gif = "0.13"
 image = { version = "0.25", default-features = false, features = ["bmp", "webp"] }
 png = "0.17"
+rustix = { version = "1", features = ["event", "fs"] }
 signal-hook = "0.3"
 steelmc-common.workspace = true
 steelmc-hid.workspace = true
 toml = { version = "0.8", features = ["preserve_order"] }
 
 [dev-dependencies]
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 steelmc-hid = { workspace = true, features = ["fixtures"] }
 
 [lints]

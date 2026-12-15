@@ -5,4 +5,7 @@ pub mod config;
 pub mod draw;
 pub mod idle;
 pub mod layout;
+pub mod run;
 pub mod sensors;
+pub mod service;
+pub mod state;

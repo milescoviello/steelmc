@@ -6,7 +6,7 @@ mod json;
 mod number;
 mod repr;
 
-pub use base64::base64;
+pub use base64::{base64, base64_decode};
 pub use json::Json;
 pub use number::{float_repr, py_g, py_round};
 pub use repr::{py_bytes_repr, py_repr};

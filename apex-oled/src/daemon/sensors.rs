@@ -61,6 +61,7 @@ pub struct Session {
     pub idle: bool,
 }
 
+/// The cheap reads, made every frame.
 pub struct Sensors<'h> {
     host: &'h dyn Host,
     cpu_temp_path: Option<String>,
@@ -68,12 +69,22 @@ pub struct Sensors<'h> {
     last_energy: Option<(f64, i64)>,
     last_cpu: Option<(i64, i64)>,
     last_swap: Option<(f64, i64, i64)>,
+    /// The slow reads, which a thread of their own refreshes.
+    pub slow: &'h std::sync::Mutex<Slow>,
+}
+
+/// The slow reads: nvidia-smi costs a fifth of a second, and loginctl and gamemoded ride along with it, so they run on
+/// a thread of their own and the frames use the last answers.
+#[derive(Debug, Default)]
+pub struct Slow {
     gpu: Option<Gpu>,
     gpu_polled: Option<f64>,
     session: Option<Session>,
     gamemode: bool,
 }
 
+/// How often the slow reads are made.
+pub const SLOW_INTERVAL: f64 = 5.0;
 /// How seldom nvidia-smi is asked while the card looks idle: it's a GPU client itself, and asking it every few
 /// seconds would keep an idle card from ever powering down.
 const GPU_IDLE_INTERVAL: f64 = 60.0;
@@ -81,19 +92,9 @@ const RAPL: &str = "/sys/class/powercap/intel-rapl:0/energy_uj";
 
 impl<'h> Sensors<'h> {
     /// Finds the sensors, and takes a first reading of the counters so the first frame has a baseline.
-    pub fn new(host: &'h dyn Host) -> Sensors<'h> {
-        let mut s = Sensors {
-            host,
-            cpu_temp_path: None,
-            rapl: None,
-            last_energy: None,
-            last_cpu: None,
-            last_swap: None,
-            gpu: None,
-            gpu_polled: None,
-            session: None,
-            gamemode: false,
-        };
+    pub fn new(host: &'h dyn Host, slow: &'h std::sync::Mutex<Slow>) -> Sensors<'h> {
+        let mut s =
+            Sensors { host, cpu_temp_path: None, rapl: None, last_energy: None, last_cpu: None, last_swap: None, slow };
         s.resolve();
         if let Some(uj) = s.rapl.as_deref().and_then(|rapl| read_int(host, rapl)) {
             s.last_energy = Some((host.now(), uj));
@@ -214,9 +215,23 @@ impl<'h> Sensors<'h> {
         Some((rate(pages_in - prev.1), rate(pages_out - prev.2)))
     }
 
+    pub fn gpu(&self) -> Option<Gpu> {
+        self.slow.lock().expect("the slow reads").gpu
+    }
+
+    pub fn session(&self) -> Option<Session> {
+        self.slow.lock().expect("the slow reads").session
+    }
+
+    pub fn home_disk(&self) -> Option<(u64, u64)> {
+        self.host.home_disk()
+    }
+}
+
+impl Slow {
     /// Whether the NVIDIA card is powered up; reading this doesn't wake it.
-    pub fn gpu_awake(&self) -> bool {
-        let h = self.host;
+    pub fn gpu_awake(host: &dyn Host) -> bool {
+        let h = host;
         for device in glob(h, "/sys/bus/pci/devices", "", "") {
             let class = read(h, &format!("{device}/class")).unwrap_or_default();
             let display = class.get(..6).is_some_and(|c| c == "0x0300" || c == "0x0302");
@@ -228,25 +243,24 @@ impl<'h> Sensors<'h> {
     }
 
     /// Asks nvidia-smi, only while the card is awake, and while it looks idle only once a minute.
-    pub fn poll_gpu(&mut self) {
-        if !self.gpu_awake() {
+    pub fn poll_gpu(&mut self, host: &dyn Host) {
+        if !Slow::gpu_awake(host) {
             (self.gpu, self.gpu_polled) = (None, None);
             return;
         }
-        let now = self.host.monotonic();
+        let now = host.monotonic();
         let busy = self.gpu.is_some_and(|g| g.util > 0) || self.gamemode;
         if self.gpu_polled.is_some_and(|polled| !busy && now - polled < GPU_IDLE_INTERVAL) {
             return;
         }
         self.gpu_polled = Some(now);
         let query = "--query-gpu=temperature.gpu,power.draw,utilization.gpu,memory.used,memory.total";
-        self.gpu =
-            self.host.run(&["nvidia-smi", query, "--format=csv,noheader,nounits"]).and_then(|out| parse_gpu(&out));
+        self.gpu = host.run(&["nvidia-smi", query, "--format=csv,noheader,nounits"]).and_then(|out| parse_gpu(&out));
     }
 
     /// LockedHint and IdleHint for the graphical session.
-    pub fn poll_session(&mut self) {
-        let h = self.host;
+    pub fn poll_session(&mut self, host: &dyn Host) {
+        let h = host;
         let uid = h.uid().to_string();
         let mut id = h
             .run(&["loginctl", "show-user", &uid, "-p", "Display", "--value"])
@@ -283,8 +297,15 @@ impl<'h> Sensors<'h> {
         });
     }
 
-    pub fn poll_gamemode(&mut self) {
-        self.gamemode = self.host.run(&["gamemoded", "-s"]).is_some_and(|out| out.contains("is active"));
+    pub fn poll_gamemode(&mut self, host: &dyn Host) {
+        self.gamemode = host.run(&["gamemoded", "-s"]).is_some_and(|out| out.contains("is active"));
+    }
+
+    /// All three, as the thread makes them every few seconds.
+    pub fn poll(&mut self, host: &dyn Host) {
+        self.poll_gpu(host);
+        self.poll_session(host);
+        self.poll_gamemode(host);
     }
 
     pub fn gpu(&self) -> Option<Gpu> {
@@ -297,10 +318,6 @@ impl<'h> Sensors<'h> {
 
     pub fn gamemode(&self) -> bool {
         self.gamemode
-    }
-
-    pub fn home_disk(&self) -> Option<(u64, u64)> {
-        self.host.home_disk()
     }
 }
 
