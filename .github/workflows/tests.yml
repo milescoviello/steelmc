@@ -56,6 +56,7 @@ jobs:
           python3 aerox/record_fixtures.py
           python3 devices/record_fixtures.py
           python3 apex-oled/record_fixtures.py
+          python3 apex-oled/record_daemon_fixtures.py
           python3 apex-oled/make_unicode_tables.py
           git diff --exit-code -- '*/tests/*.json' apex-oled/src/unicode.rs
 

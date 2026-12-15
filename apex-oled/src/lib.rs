@@ -3,6 +3,7 @@
 
 pub mod cli;
 pub mod client;
+pub mod daemon;
 pub mod panel;
 pub mod picture;
 pub mod text;

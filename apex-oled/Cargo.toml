@@ -15,6 +15,7 @@ png = "0.17"
 signal-hook = "0.3"
 steelmc-common.workspace = true
 steelmc-hid.workspace = true
+toml = { version = "0.8", features = ["preserve_order"] }
 
 [dev-dependencies]
 serde_json.workspace = true
