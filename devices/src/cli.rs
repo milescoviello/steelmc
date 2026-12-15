@@ -191,10 +191,15 @@ fn settings(out: &mut dyn Write, json: bool, pid: &str, Covered { family, produc
         let _ = writeln!(out, "{}", value.dumps());
         return;
     }
-    let mut lines = vec![format!(
-        "{} (1038:{pid}). Changing settings is experimental: it hasn't been tried on a real one here.",
-        field(product, "name").py_str()
-    )];
+    let name = field(product, "name").py_str();
+    let mut lines = vec![match product.get("tested_in").filter(|t| t.truthy()) {
+        Some(issue) => {
+            format!("{name} (1038:{pid}). Every setting here was tried on a real one, and worked ({}).", issue.py_str())
+        }
+        None => {
+            format!("{name} (1038:{pid}). Changing settings is experimental: it hasn't been tried on a real one here.")
+        }
+    }];
     lines.push(match product.get("firmware_checked").filter(|f| f.truthy()) {
         Some(version) => format!(
             "Every command here is in its firmware {}'s command table, read from SteelSeries GG's copy.",
@@ -312,9 +317,15 @@ fn gear_command<T: Transport>(
             } else {
                 ""
             };
+            let tried = covered.product.get("tested_in").is_some_and(Json::truthy);
+            let report = if tried {
+                "If it didn't take, please report it."
+            } else {
+                "This is experimental: if it didn't take, please report it."
+            };
             let _ = writeln!(
                 out,
-                "Sent {setting} = {} to the {}. This is experimental: if it didn't take, please report it.{keep}",
+                "Sent {setting} = {} to the {}. {report}{keep}",
                 value.as_deref().unwrap_or("(done)"),
                 gear.name
             );

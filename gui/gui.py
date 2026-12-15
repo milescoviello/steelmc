@@ -3171,7 +3171,7 @@ class DevicesPage(QWidget):
 
     def support_note(self, d, pid):
         if pid in self.covered:
-            return "Settings here, experimental"
+            return "Settings here, tried on a real one" if self.covered[pid][1].get("tested_in") else "Settings here, experimental"
         if d["support"] in ("full", "experimental", "read-only") and d["kind"] in OWN_TABS:
             return f"On the {OWN_TABS[d['kind']]} tab"
         if d["support"] == "part of a supported device":
@@ -3220,9 +3220,11 @@ class DevicesPage(QWidget):
             return
         family, product = self.covered[pid]
         checked = product.get("firmware_checked")
-        warning = muted("Changing settings here is experimental: nobody has tried them on a real one yet. "
-                        + (f"Every command is in this model's firmware {checked}." if checked else
-                           "Its commands haven't been matched against its own firmware yet."))
+        tried = (f"Every setting here was tried on a real one, and worked ({product['tested_in']}). "
+                 if product.get("tested_in") else
+                 "Changing settings here is experimental: nobody has tried them on a real one yet. ")
+        warning = muted(tried + (f"Every command is in this model's firmware {checked}." if checked else
+                                 "Its commands haven't been matched against its own firmware yet."))
         warning.setWordWrap(True)
         layout.addWidget(warning)
         self.readout = muted("")

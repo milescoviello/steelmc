@@ -64,6 +64,7 @@ impl Found {
 /// Every SteelSeries USB device plugged in, with what the catalog knows about it.
 pub fn scan(usb: &Path, catalog: &Json, definitions: &Definitions) -> Vec<Found> {
     let covered: Vec<&str> = definitions.covered().map(|(pid, _)| pid).collect();
+    let tried = |pid: &str| definitions.find(pid).is_some_and(|c| c.product.get("tested_in").is_some_and(Json::truthy));
     let mut found = Vec::new();
     for path in children(usb, "") {
         let port = base_name(&path);
@@ -76,7 +77,7 @@ pub fn scan(usb: &Path, catalog: &Json, definitions: &Definitions) -> Vec<Found>
         let mut support = known.and_then(|k| k.get("support")).cloned().unwrap_or(Json::Obj(Vec::new()));
         if !support.truthy() && covered.contains(&pid.as_str()) {
             support = Json::obj([
-                ("level", Json::from("experimental")),
+                ("level", Json::from(if tried(&pid) { "tested" } else { "experimental" })),
                 ("tools", Json::List(vec!["steelmc-devices".into()])),
             ]);
         }
@@ -213,6 +214,7 @@ fn level_words(support: &Json) -> String {
         None if *support == Json::Null => "not supported yet".to_owned(),
         Some("full") => "supported".to_owned(),
         Some("experimental") => "supported, changes experimental".to_owned(),
+        Some("tested") => "supported, tried on a real one".to_owned(),
         Some("read-only") => "read-only for now".to_owned(),
         Some("part of a supported device") => "part of a supported device".to_owned(),
         Some("paired") => "the headset half of a set: its settings go through the transmitter".to_owned(),

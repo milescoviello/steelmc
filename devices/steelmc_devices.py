@@ -29,7 +29,7 @@ USB = "/sys/bus/usb/devices"
 CATALOG = os.path.join(os.path.dirname(os.path.realpath(__file__)), "catalog.json")
 # Products a dedicated tool here handles. The general definitions never take over from them.
 DEDICATED = {"1640", "1610", "1614", "1858", "185a", "1874", "1876", "12c2", "12c4"}
-LEVELS = {"full": "supported", "experimental": "supported, changes experimental", "read-only": "read-only for now", "part of a supported device": "part of a supported device", "paired": "the headset half of a set: its settings go through the transmitter", None: "not supported yet"}
+LEVELS = {"full": "supported", "experimental": "supported, changes experimental", "tested": "supported, tried on a real one", "read-only": "read-only for now", "part of a supported device": "part of a supported device", "paired": "the headset half of a set: its settings go through the transmitter", None: "not supported yet"}
 
 
 def load_catalog(path=CATALOG):
@@ -113,7 +113,8 @@ def scan(usb=USB, catalog=None, covered=None):
         known = catalog.get(pid)
         support = (known or {}).get("support", {})
         if not support and pid in covered:
-            support = {"level": "experimental", "tools": ["steelmc-devices"]}
+            level = "tested" if covered[pid][1].get("tested_in") else "experimental"
+            support = {"level": level, "tools": ["steelmc-devices"]}
         partner = (known or {}).get("paired_with")
         if not support and partner and (partner in covered or partner in DEDICATED):
             support = {"level": "paired", "tools": [f"1038:{partner}"]}
@@ -257,7 +258,11 @@ def gear_command(args):
         if args.json:
             print(json.dumps({"product": product, "family": family["name"], "settings": family["settings"]}))
         else:
-            print(f"{product['name']} (1038:{pid}). Changing settings is experimental: it hasn't been tried on a real one here.")
+            if product.get("tested_in"):
+                print(f"{product['name']} (1038:{pid}). Every setting here was tried on a real one, and worked "
+                      f"({product['tested_in']}).")
+            else:
+                print(f"{product['name']} (1038:{pid}). Changing settings is experimental: it hasn't been tried on a real one here.")
             if product.get("firmware_checked"):
                 print(f"Every command here is in its firmware {product['firmware_checked']}'s command table, read from SteelSeries GG's copy.")
             else:
@@ -300,7 +305,9 @@ def gear_command(args):
         if args.command == "set":
             sent = g.set(args.setting, args.value)
             print(f"Sent {args.setting} = {args.value if args.value is not None else '(done)'} to the {g.name}. "
-                  "This is experimental: if it didn't take, please report it." + ("" if not g.family.get("save") else
+                  + ("If it didn't take, please report it." if product.get("tested_in") else
+                     "This is experimental: if it didn't take, please report it.")
+                  + ("" if not g.family.get("save") else
                   " It lasts until the device loses power. steelmc-devices save keeps it."))
             if args.json:
                 print(json.dumps({"sent": bytes(sent).hex()}))
