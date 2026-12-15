@@ -26,7 +26,7 @@ steelmc-devices show 1824                # battery and firmware where it reports
 steelmc-devices save 1824                # keep it after the mouse loses power, on mice that can
 ```
 
-Only the commands a definition lists are ever sent, and every value is checked first. Most of these mice can't report their settings back, so the last values set here are kept in `~/.config/steelmc/devices.json`. **Changing settings on these is experimental**: the definitions come from how these mice are known to work, but nobody has tried them on a real one here. Please report what worked: `steelmc-devices report ID`, or Report how it went on the app's Other devices tab, opens an issue with the details filled in.
+Only the commands a definition lists are ever sent, and every value is checked first. A model someone has tried on a real one, and reported every setting worked on, says so instead of experimental: `settings`, the list and the app name its report, like the Apex Pro TKL Wireless through its dongle (#52). Most of these mice can't report their settings back, so the last values set here are kept in `~/.config/steelmc/devices.json`. **Changing settings on these is experimental**: the definitions come from how these mice are known to work, but nobody has tried them on a real one here. Please report what worked: `steelmc-devices report ID`, or Report how it went on the app's Other devices tab, opens an issue with the details filled in.
 
 ## Settings for many more headsets
 

@@ -1014,7 +1014,7 @@ class FakeGearDevices:
     def __init__(self):
         self.calls = []
         families = gui.gear.load_families()
-        self.covered = {pid: families[pid] for pid in ("1824", "2202")}
+        self.covered = {pid: families[pid] for pid in ("1824", "2202", "1630")}
         self.found = [
             {"id": "1038:1824", "product": "SteelSeries Rival 3", "name": "Rival 3", "kind": "mouse", "part": "device", "support": "experimental"},
             {"id": "1038:1640", "product": "Apex Pro Gen 3", "name": "Apex Pro (2024)", "kind": "keyboard", "part": "device", "support": "full"},
@@ -1070,6 +1070,15 @@ class DevicesPageTest(unittest.TestCase):
         self.page.show_device(self.devices.found[0])
         self.button("Report how it went").click()
         self.assertIn("steelmc-devices report", self.page.status.text())
+
+    def test_a_model_tried_on_a_real_one_says_so(self):
+        found = {"id": "1038:1630", "product": "SteelSeries Apex Pro TKL Wireless", "name": "Apex Pro TKL Wireless",
+                 "kind": "keyboard", "part": "dongle", "support": "tested"}
+        self.assertEqual(self.page.support_note(found, "1630"), "Settings here, tried on a real one")
+        self.page.show_device(found)
+        texts = [w.text() for w in self.page.findChildren(gui.QLabel)]
+        self.assertTrue(any("tried on a real one, and worked (#52)" in t for t in texts), texts)
+        self.assertFalse(any("experimental" in t for t in texts if "#52" in t))
 
     def test_lists_what_is_plugged_in(self):
         self.assertEqual(self.page.support_note(self.devices.found[0], "1824"), "Settings here, experimental")

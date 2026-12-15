@@ -546,6 +546,12 @@
    "name": "Arctis Pro Wireless Headset",
    "part": "device"
   },
+  "1294": {
+   "kind": "headset",
+   "line": "arctis",
+   "name": "Arctis Pro Wireless",
+   "part": "device"
+  },
   "12a8": {
    "kind": "headset",
    "line": "arctis",

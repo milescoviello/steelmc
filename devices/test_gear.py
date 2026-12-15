@@ -398,6 +398,11 @@ class Cli(unittest.TestCase):
         self.assertIn("polling_rate", out)
         self.assertIn("experimental", out)
 
+    def test_a_model_tried_on_a_real_one_says_so(self):
+        out = self.run_cli("settings", "1630")[1]
+        self.assertIn("Every setting here was tried on a real one, and worked (#52).", out)
+        self.assertNotIn("experimental", out)
+
     def test_dedicated_and_unknown(self):
         self.assertIn("use aerox", self.run_cli("settings", "1858")[2])
         self.assertIn("isn't covered", self.run_cli("settings", "9999")[2])

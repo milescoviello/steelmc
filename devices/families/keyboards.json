@@ -5873,7 +5873,8 @@
      "interface": 3,
      "usage_page": 65472,
      "usage": 1,
-     "firmware_checked": "3.24.1"
+     "firmware_checked": "3.24.1",
+     "tested_in": "#52"
     }
    },
    "settings": {

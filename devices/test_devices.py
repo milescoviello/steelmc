@@ -48,6 +48,16 @@ class Catalog(unittest.TestCase):
             self.assertIn(entry["kind"], {"keyboard", "mouse", "headset", "mousepad", "controller", "speakers", "microphone", "lighting", "accessory", "other"}, pid)
             self.assertIn(entry["part"], {"device", "bootloader", "dongle", "base station", "headset", "bluetooth", "audio"}, pid)
 
+    def test_a_model_tried_on_a_real_one_is_listed_as_tested(self):
+        self.assertIn("1294", sd.load_catalog())  # reported in #53
+        with tempfile.TemporaryDirectory() as root:
+            fake = FakeSys(root)
+            fake.device("3-1", "1038", "1630", "0381", "SteelSeries Apex Pro TKL Wireless")
+            fake.device("3-2", "1038", "1632", "0100", "SteelSeries Apex Pro TKL Wireless")
+            tried, untried = sorted(sd.scan(os.path.join(root, "usb")), key=lambda d: d["id"])
+        self.assertEqual((tried["support"], untried["support"]), ("tested", "experimental"))  # only the dongle was tried
+        self.assertIn("Supported, tried on a real one: steelmc-devices", sd.describe(tried))
+
     def test_what_works_today(self):
         catalog = sd.load_catalog()
         full = {pid for pid, e in catalog.items() if e.get("support", {}).get("level") == "full"}
