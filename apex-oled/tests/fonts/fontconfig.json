@@ -12,12 +12,23 @@
  ],
  [
   [
+   "fc-query",
+   "--index",
+   "0",
+   "--format",
+   "%{file}\t%{index}\t%{scalable}\t%{color}\t%{charset}\n",
+   "$FONTS/DejaVuSansCondensed.ttf"
+  ],
+  "$FONTS/DejaVuSansCondensed.ttf\t0\tTrue\tFalse\t20-7e a0-ff 301 2013-2014 2018-2019 201c-201d 2026\n"
+ ],
+ [
+  [
    "fc-match",
    "--format",
    "%{file}\t%{index}\t%{scalable}\t%{color}\t%{charset}\n",
    "Noto Sans CJK JP"
   ],
-  "$FONTS/NotoSansCJKjp-Bold.otf\t0\tTrue\tFalse\t306e 30ad 30b9 30c6 30c8 540d 65e5 66f2 672c 6b4c 8a9e\n"
+  "$FONTS/NotoSansCJKjp-Bold.otf\t0\tTrue\tFalse\t3001-3002 300c-300d 3042 3046 304b-304c 305f-3060 3063 3068 306e-306f 308a 3092-3093 30a1 30ad 30b9 30c3 30c6 30c8 30fc 4e00 4eec 524d 540d 541b 547c 6211 65e5 66f2 672c 6b4c 7684 7a7a 8a9e 8d70 8d77 8def 8fc7 9752 ff01 ff08-ff09 ff1f\n"
  ],
  [
   [
@@ -36,6 +47,6 @@
    "%{file}\t%{index}\t%{scalable}\t%{color}\t%{charset}\n",
    "sans-serif"
   ],
-  "$FONTS/fixed.pcf\t0\tFalse\tFalse\t20-7e 5d0-5ea\n$FONTS/CatchAll.ttf\t0\tTrue\tFalse\t2603\n$FONTS/DejaVuSansCondensed-Bold.ttf\t0\tTrue\tFalse\t20-7e a0-ff 301 2013-2014 2018-2019 201c-201d 2026\n$FONTS/NotoSansThai-Bold.ttf\t0\tTrue\tFalse\te04 e07 e14 e1a e1e e23 e25 e27 e2a e31 e35 e40\n$FONTS/NotoSansHebrew-Bold.ttf\t0\tTrue\tFalse\t20 5d5 5dc-5dd 5e1-5e2 5e4 5e8-5e9\n$FONTS/NotoSansArabic-Bold.ttf\t0\tTrue\tFalse\t20 623 627-629 62d 631 639-63a 644-646 64a\n$FONTS/NotoSansDevanagari-Bold.ttf\t0\tTrue\tFalse\t20 917 924 926 928 92e-92f 938 93e-941 947 94d\n"
+  "$FONTS/fixed.pcf\t0\tFalse\tFalse\t20-7e 5d0-5ea\n$FONTS/CatchAll.ttf\t0\tTrue\tFalse\t2603\n$FONTS/DejaVuSansCondensed-Bold.ttf\t0\tTrue\tFalse\t20-7e a0-ff 301 2013-2014 2018-2019 201c-201d 2026\n$FONTS/NotoSansThai-Bold.ttf\t0\tTrue\tFalse\te01 e04 e07 e09 e14 e17-e1a e1e e21 e23 e25 e27 e2a e2d e31-e32 e35 e38 e40 e42-e43 e48\n$FONTS/NotoSansHebrew-Bold.ttf\t0\tTrue\tFalse\t20 5d5 5dc-5dd 5e1-5e2 5e4 5e8-5e9\n$FONTS/NotoSansArabic-Bold.ttf\t0\tTrue\tFalse\t20 623 627-629 62d 631 639-63a 644-646 64a\n$FONTS/NotoSansDevanagari-Bold.ttf\t0\tTrue\tFalse\t20 917 924 926 928 92e-92f 938 93e-941 947 94d\n"
  ]
 ]

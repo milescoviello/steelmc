@@ -31,6 +31,9 @@ TABLES = [
     ("RIGHT_TO_LEFT", "Bidirectional class R or AL.", lambda c: unicodedata.bidirectional(c) in ("R", "AL")),
     ("LEFT_TO_RIGHT", "Bidirectional class L, EN or AN (numbers read left to right).",
      lambda c: unicodedata.bidirectional(c) in ("L", "EN", "AN")),
+    ("WIDE", "East Asian width W or F: full-width text, written without spaces.",
+     lambda c: unicodedata.east_asian_width(c) in ("W", "F")),
+    ("SPACE", "What Python's str.isspace() and str.split() take for whitespace.", lambda c: c.isspace()),
 ]
 
 if __name__ == "__main__":

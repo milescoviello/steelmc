@@ -5,7 +5,7 @@
 //! each run out and FreeType rasterizes it, as in Pillow; the arithmetic that places the glyphs is Pillow's.
 
 use crate::panel::{HEIGHT, WIDTH};
-use crate::unicode::{LEFT_TO_RIGHT, MARKS, RIGHT_TO_LEFT};
+use crate::unicode::{LEFT_TO_RIGHT, MARKS, RIGHT_TO_LEFT, SPACE};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -21,15 +21,26 @@ pub const FC_FORMAT: &str = "%{file}\t%{index}\t%{scalable}\t%{color}\t%{charset
 pub type FontConfig<'a> = dyn Fn(&[&str]) -> Option<String> + 'a;
 
 /// Whether a sorted table of ranges holds a character.
-fn holds(table: &[(u32, u32)], c: char) -> bool {
+pub fn holds(table: &[(u32, u32)], c: char) -> bool {
     let c = u32::from(c);
     let i = table.partition_point(|(first, _)| *first <= c);
     i > 0 && c <= table[i - 1].1
 }
 
-/// Whitespace as Python's `str.strip()` sees it.
+/// Whitespace as Python's `str.strip()` and `str.split()` see it.
 pub fn is_space(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
+    holds(&SPACE, c)
+}
+
+/// Python's `float()` of a string: whitespace around it, underscores between digits, inf and nan allowed.
+pub fn py_float(text: &str) -> Option<f64> {
+    let t = text.trim_matches(is_space);
+    let chars: Vec<char> = t.chars().collect();
+    let digit = |i: Option<usize>| i.and_then(|i| chars.get(i)).is_some_and(char::is_ascii_digit);
+    if chars.iter().enumerate().any(|(i, &c)| c == '_' && !(digit(i.checked_sub(1)) && digit(Some(i + 1)))) {
+        return None;
+    }
+    t.replace('_', "").parse().ok()
 }
 
 // ---- faces -----------------------------------------------------------------------------------------------------
@@ -295,6 +306,17 @@ impl Canvas {
         Canvas { width, height, pixels: vec![false; width * height] }
     }
 
+    /// Sets one pixel, when it's on the canvas.
+    pub fn set(&mut self, x: i64, y: i64, lit: bool) {
+        if (0..self.width as i64).contains(&x) && (0..self.height as i64).contains(&y) {
+            self.pixels[y as usize * self.width + x as usize] = lit;
+        }
+    }
+
+    pub fn get(&self, x: usize, y: usize) -> bool {
+        self.pixels[y * self.width + x]
+    }
+
     fn light(&mut self, x: i64, y: i64) {
         if (0..self.width as i64).contains(&x) && (0..self.height as i64).contains(&y) {
             self.pixels[y as usize * self.width + x as usize] = true;
@@ -328,14 +350,14 @@ struct Sized<'t> {
 /// moves a layout.
 pub struct FontChain<'t, 'f> {
     text: &'t Text,
-    pub faces: Faces<'f>,
+    pub faces: std::rc::Rc<Faces<'f>>,
     size: u32,
     open: RefCell<HashMap<(PathBuf, i64), std::rc::Rc<Sized<'t>>>>,
     ascent: i64,
 }
 
 impl<'t, 'f> FontChain<'t, 'f> {
-    pub fn new(text: &'t Text, faces: Faces<'f>, size: u32) -> Result<FontChain<'t, 'f>, FontError> {
+    pub fn new(text: &'t Text, faces: std::rc::Rc<Faces<'f>>, size: u32) -> Result<FontChain<'t, 'f>, FontError> {
         let primary = faces.primary.clone();
         let chain = FontChain { text, faces, size, open: RefCell::new(HashMap::new()), ascent: 0 };
         let ascent = pixel(chain.sized(&primary)?.face.line_metrics().0);

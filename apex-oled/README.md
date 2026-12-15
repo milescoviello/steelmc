@@ -316,6 +316,12 @@ so both come out the same. Their cases are skipped where `libturbojpeg`, or
 fontconfig says about them. `make_unicode_tables.py` writes the Unicode
 properties the layout reads, from Python's `unicodedata`.
 
+`apex-oledd` follows in parts. `cargo test -p apex-oled --test daemon` checks
+its building blocks against what `record_daemon_fixtures.py` recorded from the
+Python daemon: wrapping and fitting text, rows, bars, the burn-in shift, cover
+thresholds, the config, and the sensors and idle view, run against a made-up
+`/proc` and `/sys` with stand-ins for nvidia-smi, loginctl and gamemoded.
+
 ## Prior art
 
 - [not-jan/apex-tux](https://github.com/not-jan/apex-tux) — Rust, covers

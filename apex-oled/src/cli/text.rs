@@ -35,7 +35,7 @@ fn chain<'t, 'f>(text: &'t Text, fonts: &'f Fonts<'_>, size: i64) -> Result<Font
         .ok()
         .filter(|s| *s > 0)
         .ok_or_else(|| Fail(format!("apex-oled: {size} isn't a font size")))?;
-    let faces = Faces::new(&path, &FALLBACK_FAMILIES, &*fonts.fontconfig);
+    let faces = std::rc::Rc::new(Faces::new(&path, &FALLBACK_FAMILIES, &*fonts.fontconfig));
     FontChain::new(text, faces, size).map_err(|e| Fail(format!("apex-oled: {e}")))
 }
 
