@@ -316,11 +316,15 @@ so both come out the same. Their cases are skipped where `libturbojpeg`, or
 fontconfig says about them. `make_unicode_tables.py` writes the Unicode
 properties the layout reads, from Python's `unicodedata`.
 
-`apex-oledd` follows in parts. `cargo test -p apex-oled --test daemon` checks
-its building blocks against what `record_daemon_fixtures.py` recorded from the
+`apex-oledd` follows in parts; the Rust one so far has the socket,
+notifications, the idle view, blanking and releasing the panel, but not yet the
+other views, the hotkeys or absence detection. `cargo test -p apex-oled --test
+daemon` checks it against what `record_daemon_fixtures.py` recorded from the
 Python daemon: wrapping and fitting text, rows, bars, the burn-in shift, cover
-thresholds, the config, and the sensors and idle view, run against a made-up
-`/proc` and `/sys` with stand-ins for nvidia-smi, loginctl and gamemoded.
+thresholds, the config, the sensors and idle view (against a made-up `/proc`
+and `/sys` with stand-ins for nvidia-smi, loginctl and gamemoded), and the
+daemon's own loop on a scripted timeline: socket commands, a locked session and
+an unplugged keyboard at set times, and every frame it sends, when.
 
 ## Prior art
 

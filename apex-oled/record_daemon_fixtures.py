@@ -3,6 +3,9 @@
 match (see record_fixtures.py for the command line's). Text uses the fonts in tests/fonts and fontconfig's recorded
 answers about them, so recordings are the same on any machine. Run it after changing apex-oledd; CI checks the file
 is current."""
+import base64
+import contextlib
+import io
 import json
 import os
 import random
@@ -216,24 +219,38 @@ IDLE_CONFIGS = [None, {"idle": {"bars": ["swap", "disk"]}}, {"idle": {"bars": ["
                 {"idle": {"bars": ["foo", "vram", "swap"]}, "fonts": {"ui_size": 12}}]
 
 
+def made_up_system(root):
+    """Patches that send apex-oledd's reads of /proc and /sys into `root`, and give the home folder a fixed size."""
+    def inside(path):
+        path = str(path)
+        return root + path if path.startswith(("/proc/", "/sys/")) else path
+    real_access, real_glob = os.access, oledd.glob.glob
+    return [
+        mock.patch.object(oledd, "open", lambda p, *a, **k: open(inside(p), *a, **k), create=True),
+        mock.patch.object(oledd, "glob", types.SimpleNamespace(
+            glob=lambda p: [x[len(root):] if x.startswith(root) else x for x in real_glob(inside(p))])),
+        mock.patch("os.access", lambda p, mode: real_access(inside(p), mode)),
+        mock.patch("os.statvfs", lambda p: types.SimpleNamespace(f_bavail=250, f_blocks=1000)),
+        mock.patch("os.getuid", lambda: 1000),
+    ]
+
+
+def place(root, changes):
+    for path, text in changes.items():
+        full = root + path
+        if text is None:
+            if os.path.exists(full):
+                os.remove(full)
+            continue
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w") as f:
+            f.write(text)
+
+
 def sensors_case(fonts, idle):
     """The steps above against a made-up /proc and /sys, with the cfg's idle settings for each frame."""
     root = tempfile.mkdtemp(prefix="apex-oledd-sys-")
-    files, commands, clock = {}, {}, {"time": 0.0, "monotonic": 0.0}
-
-    def place(changes):
-        for path, text in changes.items():
-            full = root + path
-            if text is None:
-                if os.path.exists(full):
-                    os.remove(full)
-                continue
-            os.makedirs(os.path.dirname(full), exist_ok=True)
-            with open(full, "w") as f:
-                f.write(text)
-
-    def inside(path):
-        return root + path if str(path).startswith("/") else path
+    commands, clock = {}, {"time": 0.0, "monotonic": 0.0}
 
     def run(argv, *rest, **kwargs):
         out = commands.get(tuple(argv), "")
@@ -245,25 +262,18 @@ def sensors_case(fonts, idle):
     for section, values in (idle or {}).items():
         cfg[section].update(values)
     results, sensors = [], None
-    real_access, real_glob = os.access, oledd.glob.glob
-    patches = [
-        mock.patch.object(oledd, "open", lambda p, *a, **k: open(inside(p), *a, **k), create=True),
-        mock.patch.object(oledd, "glob", types.SimpleNamespace(
-            glob=lambda p: [x[len(root):] for x in real_glob(inside(p))])),
-        mock.patch("os.access", lambda p, mode: real_access(inside(p), mode)),
-        mock.patch("subprocess.run", run), mock.patch("os.getuid", lambda: 1000),
+    patches = made_up_system(root) + [
+        mock.patch("subprocess.run", run),
         mock.patch("time.time", lambda: clock["time"]), mock.patch("time.monotonic", lambda: clock["monotonic"]),
-        mock.patch("os.statvfs", lambda p: types.SimpleNamespace(f_bavail=250, f_blocks=1000)),
         mock.patch.object(threading.Thread, "start", lambda self: None),
     ]
     for patch in patches:
         patch.start()
     try:
-        place(BASE)
-        files.update(BASE)
+        place(root, BASE)
         steps = []
         for changes, outputs, now, mono, call in STEPS:
-            place(changes)
+            place(root, changes)
             commands.update(outputs)
             clock.update(time=now, monotonic=mono)
             if call == "new":
@@ -290,6 +300,192 @@ def sensors_case(fonts, idle):
     return {"call": "sensors", "args": {"base": BASE, "steps": steps, "idle": idle}, "result": results}
 
 
+class Timeline:
+    """The loop's clock, moved only by its waits, firing the scripted events as it passes them."""
+
+    def __init__(self, start, events):
+        self.now, self.events = start, sorted(events, key=lambda e: e[0])
+        self.stop, self.wake = FakeEvent(self, "stop"), FakeEvent(self, "wake")
+        self.apply = None
+
+    def advance(self, until, watch):
+        while self.events and self.events[0][0] <= until:
+            when, *event = self.events.pop(0)
+            self.now = max(self.now, when)
+            self.apply(event)
+            if watch.flag:
+                return
+        self.now = max(self.now, until)
+
+
+class FakeEvent:
+    def __init__(self, timeline, name):
+        self.timeline, self.name, self.flag = timeline, name, False
+
+    def set(self):
+        self.flag = True
+
+    def clear(self):
+        self.flag = False
+
+    def is_set(self):
+        return self.flag
+
+    def wait(self, timeout=None):
+        if not self.flag:
+            self.timeline.advance(self.timeline.now + timeout, self)
+        return self.flag
+
+
+PANEL = bytes([0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x09, 0xF2, 0x96, 0x82, 0x02, 0xB1, 0x02, 0xC0])
+# hotkeys and absence detection off (they read real input devices), and the views not in Rust yet
+LOOP_CONFIG = {"display": {"afk_minutes": 0}, "hotkeys": {"enabled": False}, "game": {"enabled": False},
+               "qwen": {"enabled": False}, "video": {"enabled": False}}
+
+
+def toml(sections):
+    def value(v):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        return json.dumps(v)
+    return "".join(f"[{name}]\n" + "".join(f"{k} = {value(v)}\n" for k, v in values.items())
+                   for name, values in sections.items())
+SESSION = ("loginctl", "show-session", "2", "-p", "LockedHint", "-p", "IdleHint")
+
+
+def loop_case(name, events, end, extra=None, only=None):
+    """apex-oledd's own loop, from start to a stop at `end`, with `events` (time, kind, ...) along the way: a socket
+    command, the keyboard unplugged or back, or the session locked or not."""
+    folder = tempfile.mkdtemp(prefix="apex-oledd-loop-")
+    hidraw = os.path.join(folder, "hidraw")
+    os.makedirs(os.path.join(hidraw, "hidraw2", "device"))
+    with open(os.path.join(hidraw, "hidraw2", "device", "uevent"), "w") as f:
+        f.write("HID_ID=0003:00001038:00001640\n")
+    with open(os.path.join(hidraw, "hidraw2", "device", "report_descriptor"), "wb") as f:
+        f.write(PANEL)
+    sections = {k: dict(v) for k, v in LOOP_CONFIG.items()}
+    for section, values in (extra or {}).items():
+        sections.setdefault(section, {}).update(values)
+    config = toml(sections)
+    with open(os.path.join(folder, "config.toml"), "w") as f:
+        f.write(config)
+    timeline = Timeline(1000.0, events + [(end, "stop")])
+    sent, replies, plugged, commands, fd = [], [], [True], {}, os.open("/dev/null", os.O_RDONLY)
+    holder = {}
+
+    def apply(event):
+        kind = event[0]
+        if kind == "stop":
+            timeline.stop.set()
+            timeline.wake.set()
+        elif kind == "cmd":
+            try:  # as Server.run answers a connection
+                reply = holder["server"].handle(event[1])
+            except (OSError, ValueError) as e:
+                reply = {"ok": False, "error": str(e)}
+            replies.append([timeline.now, json.loads(json.dumps(reply))])
+        elif kind == "plug":
+            plugged[0] = event[1]
+        elif kind == "session":
+            commands[USER] = "2\n"
+            commands[SESSION] = f"LockedHint={event[1]}\nIdleHint={event[2]}\n"
+            holder["ctx"].s._poll_session()
+    timeline.apply = apply
+
+    class Context(oledd.Context):
+        def __init__(self, cfg):
+            super().__init__(cfg)
+            self.stop, self.wake = timeline.stop, timeline.wake
+            holder["ctx"] = self
+
+    class Server(oledd.Server):
+        def __init__(self, ctx):
+            threading.Thread.__init__(self, daemon=True)
+            self.ctx = ctx
+            holder["server"] = self
+
+        def start(self):
+            pass
+
+    def sys_path(path):
+        return str(path).replace("/sys/class/hidraw", hidraw) if plugged[0] else str(path).replace("/sys/class/hidraw", "/nonexistent")
+
+    def ioctl(target, request, arg=0, *rest):
+        if not plugged[0]:
+            raise OSError(19, "No such device")
+        sent.append([timeline.now, bytes(arg)[2:642].hex()])
+        return len(arg)
+
+    def run(argv, *rest, **kwargs):
+        if argv[0] in ("fc-query", "fc-match"):
+            return fontconfig(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout=commands.get(tuple(argv), ""), stderr="")
+
+    real_glob = apex.glob.glob
+    args = types.SimpleNamespace(config=os.path.join(folder, "config.toml"), device=None, only=only, preview=None,
+                                 verbose=True)
+    patches = [
+        mock.patch.object(oledd, "Context", Context), mock.patch.object(oledd, "Server", Server),
+        mock.patch.object(oledd, "FONT_DIRS", [FONTS]), mock.patch("subprocess.run", run),
+        mock.patch.object(oledd.LyricsSource.__init__, "__defaults__", ("/nonexistent/state.json",)),
+        mock.patch.object(oledd.VideoSource.__init__, "__defaults__", ("/nonexistent/state.json",)),
+        mock.patch.object(threading.Thread, "start", lambda self: None),
+        mock.patch("signal.signal", lambda *a: None), mock.patch("time.time", lambda: timeline.now),
+        mock.patch("os.open", lambda path, flags, *r: fd if str(path).startswith("/dev/hidraw") else os.open(path, flags, *r)),
+        mock.patch("os.close", lambda f: None if f == fd else os.close(f)), mock.patch("fcntl.ioctl", ioctl),
+        mock.patch.object(apex, "glob", types.SimpleNamespace(
+            glob=lambda p: [x.replace(hidraw, "/sys/class/hidraw") for x in real_glob(sys_path(p))])),
+        mock.patch.object(apex, "open", lambda p, *a, **k: open(sys_path(p), *a, **k), create=True),
+    ]
+    root = os.path.join(folder, "root")
+    place(root, BASE)
+    patches += made_up_system(root)
+    out = io.StringIO()
+    try:
+        for patch in patches:
+            patch.start()
+        with contextlib.redirect_stdout(out):
+            oledd.run(args)
+    finally:
+        for patch in reversed(patches):
+            patch.stop()
+        shutil.rmtree(folder)
+    return {"call": "loop", "args": {"name": name, "base": BASE, "events": events, "end": end, "config": config,
+                                     "only": only},
+            "result": {"log": out.getvalue(), "sent": sent, "replies": replies}}
+
+
+FB = apex.pack(noise(11)).hex()
+LOOPS = [
+    ("idle-only", [], 1004.5),
+    ("notify-lines", [(1001.2, "cmd", {"cmd": "notify", "lines": ["Hello", "world"], "secs": 2})], 1005.0),
+    ("notify-frame-and-clear", [(1000.5, "cmd", {"cmd": "notify", "fb": base64.b64encode(bytes.fromhex(FB)).decode()}),
+                                (1002.0, "cmd", {"cmd": "clear"})], 1004.0),
+    ("notify-inverted-centred", [(1000.3, "cmd", {"cmd": "notify", "lines": ["Inverted"], "align": "center",
+                                                  "invert": True, "secs": "1.5"})], 1003.0),
+    ("notify-bad", [(1000.3, "cmd", {"cmd": "notify", "secs": "soon"}),
+                    (1000.4, "cmd", {"cmd": "notify", "fb": "AAAA"}), (1000.5, "cmd", {"cmd": "bogus"}),
+                    (1000.6, "cmd", {})], 1001.0),
+    ("release-and-resume", [(1001.0, "cmd", {"cmd": "release", "secs": 2}), (1002.0, "cmd", {"cmd": "frame"}),
+                            (1004.1, "cmd", {"cmd": "status"}), (1005.0, "cmd", {"cmd": "release"}),
+                            (1006.0, "cmd", {"cmd": "resume"})], 1008.0),
+    ("actions", [(1000.5, "cmd", {"cmd": "action", "action": "mode:idle"}),
+                 (1002.0, "cmd", {"cmd": "status"}), (1003.0, "cmd", {"cmd": "action", "action": "blank"}),
+                 (1005.0, "cmd", {"cmd": "frame"}), (1006.0, "cmd", {"cmd": "action", "action": "blank"}),
+                 (1008.0, "cmd", {"cmd": "action", "action": "mode:"}), (1009.0, "cmd", {"cmd": "action", "action": "x"}),
+                 (1009.5, "cmd", {"cmd": "action"})], 1011.0),
+    ("locked", [(1001.5, "session", "yes", "no"), (1003.0, "cmd", {"cmd": "notify", "lines": ["Locked?"]}),
+                (1004.0, "cmd", {"cmd": "status"}), (1005.5, "session", "no", "no")], 1008.0),
+    ("idle-hint", [(1001.5, "session", "no", "yes"), (1003.2, "cmd", {"cmd": "notify", "lines": ["Through idle"],
+                                                                     "secs": 1})], 1006.0,
+     {"display": {"blank_on_idle": True}}),
+    ("unplugged", [(1001.5, "plug", False), (1010.0, "cmd", {"cmd": "status"}), (1040.0, "plug", True)], 1075.0),
+    ("no-shift", [(1000.5, "cmd", {"cmd": "notify", "lines": ["Still"]})], 1003.0, {"display": {"burnin_shift": 0}}),
+    ("notify-only", [(1002.0, "cmd", {"cmd": "notify", "lines": ["Only"], "secs": 1})], 1005.0, None, "notify"),
+    ("bigger-ui", [], 1002.0, {"fonts": {"ui_size": 11}, "idle": {"bars": ["swap", "ram"]}}),
+]
+
+
 if __name__ == "__main__":
     with mock.patch.object(oledd, "FONT_DIRS", [FONTS]), mock.patch("subprocess.run", fontconfig):
         found = cases()
@@ -297,6 +493,7 @@ if __name__ == "__main__":
         for size in (10, 12):
             fonts.get(size)  # opened while fontconfig is the stand-in
     found += [sensors_case(fonts, idle) for idle in IDLE_CONFIGS]
+    found += [loop_case(*loop) for loop in LOOPS]
     with open(os.path.join(HERE, "tests", "daemon.json"), "w") as f:
         json.dump(found, f, indent=1, ensure_ascii=False)
         f.write("\n")

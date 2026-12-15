@@ -7,7 +7,7 @@ use apex_oled::daemon::layout::{
     Align, Fonts, break_units, draw_centered, draw_right, fit, layout_text, line_height, render_lines, row_steps,
     text_width, wrap,
 };
-use apex_oled::daemon::sensors::{Host, Sensors};
+use apex_oled::daemon::sensors::{Host, Sensors, Slow};
 use apex_oled::panel::{HEIGHT, WIDTH, pack};
 use apex_oled::text::{Canvas, FontChain, FontConfig};
 use serde_json::{Value, json};
@@ -197,6 +197,7 @@ fn run(call: &str, a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError>
             json!(tile_score(&tile))
         }
         "sensors" => sensors(a, fonts)?,
+        "loop" => run_loop(a, fonts)?,
         "load_config" => {
             let folder = std::env::temp_dir().join(format!("apex-oledd-config-{}", std::process::id()));
             std::fs::create_dir_all(&folder).unwrap();
@@ -284,6 +285,7 @@ fn sensors(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
         }
     }
     let mut results = Vec::new();
+    let slow = std::sync::Mutex::new(Slow::default());
     let mut sensors: Option<Sensors<'_>> = None;
     for step in args["steps"].as_array().unwrap() {
         place(&host, &step["files"]);
@@ -295,7 +297,7 @@ fn sensors(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
         host.monotonic.set(step["monotonic"].as_f64().unwrap());
         let call = step["call"].as_str().unwrap();
         if call == "new" {
-            sensors = Some(Sensors::new(&host));
+            sensors = Some(Sensors::new(&host, &slow));
             results.push(Value::Null);
             continue;
         }
@@ -307,20 +309,20 @@ fn sensors(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
             "mem" => pair(s.mem()),
             "swap" => pair(s.swap()),
             "swap_rate" => pair(s.swap_rate()),
-            "gpu_awake" => json!(s.gpu_awake()),
+            "gpu_awake" => json!(Slow::gpu_awake(&host)),
             "poll_gpu" => {
-                s.poll_gpu();
+                slow.lock().unwrap().poll_gpu(&host);
                 s.gpu().map_or_else(|| json!({}), |g| {
                     json!({"temp": g.temp, "watts": g.watts, "util": g.util, "vram_used": g.vram_used, "vram_total": g.vram_total})
                 })
             }
             "poll_session" => {
-                s.poll_session();
+                slow.lock().unwrap().poll_session(&host);
                 s.session().map_or_else(|| json!({}), |x| json!({"locked": x.locked, "idle": x.idle}))
             }
             "poll_gamemode" => {
-                s.poll_gamemode();
-                json!(s.gamemode())
+                slow.lock().unwrap().poll_gamemode(&host);
+                json!(slow.lock().unwrap().gamemode())
             }
             "render_idle" => frame(&idle::render(s, &config, fonts)?),
             other => panic!("no such step {other}"),
@@ -350,4 +352,134 @@ fn every_recorded_call_matches_the_python_daemon() {
         })
         .collect();
     assert!(failures.is_empty(), "{} of {} calls differ:\n\n{}", failures.len(), cases.len(), failures.join("\n"));
+}
+
+/// The recorded panel: every report it took, when, or "no such device" while it's unplugged.
+struct LoopPanel {
+    sent: Rc<RefCell<Vec<Value>>>,
+    now: Rc<Cell<f64>>,
+    plugged: Rc<Cell<bool>>,
+}
+
+impl steelmc_hid::Transport for LoopPanel {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<()> {
+        unreachable!("the panel takes feature reports")
+    }
+    fn read(&mut self, _: usize, _: std::time::Duration) -> std::io::Result<Option<Vec<u8>>> {
+        unreachable!("the panel is never read")
+    }
+    fn set_feature(&mut self, report: &[u8]) -> std::io::Result<()> {
+        if !self.plugged.get() {
+            return Err(std::io::Error::from_raw_os_error(19));
+        }
+        self.sent.borrow_mut().push(json!([self.now.get(), hex(&report[2..642])]));
+        Ok(())
+    }
+    fn get_feature(&mut self, _: u8, _: usize) -> std::io::Result<Vec<u8>> {
+        unreachable!("the panel is never read")
+    }
+}
+
+/// logind's answer about the session, and the slow reads taken again.
+fn set_session(host: &TestHost, slow: &std::sync::Mutex<Slow>, locked: &Value, idle: &Value) {
+    let argv = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+    let hints = format!("LockedHint={}\nIdleHint={}\n", locked.as_str().unwrap(), idle.as_str().unwrap());
+    host.commands.borrow_mut().extend([
+        (argv(&["loginctl", "show-user", "1000", "-p", "Display", "--value"]), Some("2\n".to_owned())),
+        (argv(&["loginctl", "show-session", "2", "-p", "LockedHint", "-p", "IdleHint"]), Some(hints)),
+    ]);
+    slow.lock().unwrap().poll_session(host);
+}
+
+/// apex-oledd's loop over the recorded timeline: socket commands, unplugging and session changes at their times,
+/// the clock moved only by the loop's waits.
+fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
+    use apex_oled::daemon::run::{Absence, Daemon, Panel, Wait, actives, sources};
+    use apex_oled::daemon::state::{State, Tools, handle};
+    let folder = std::env::temp_dir().join(format!("apex-oledd-loop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let hidraw = folder.join("hidraw");
+    std::fs::create_dir_all(hidraw.join("hidraw2/device")).unwrap();
+    std::fs::write(hidraw.join("hidraw2/device/uevent"), "HID_ID=0003:00001038:00001640\n").unwrap();
+    std::fs::write(
+        hidraw.join("hidraw2/device/report_descriptor"),
+        [0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x09, 0xF2, 0x96, 0x82, 0x02, 0xB1, 0x02, 0xC0],
+    )
+    .unwrap();
+    std::fs::write(folder.join("config.toml"), args["config"].as_str().unwrap()).unwrap();
+    let config = config::load(&folder.join("config.toml"));
+    let host = TestHost::default();
+    place(&host, &args["base"]);
+    host.now.set(1000.0);
+    let slow = std::sync::Mutex::new(Slow::default());
+    let mut sensors = Sensors::new(&host, &slow);
+    let kinds = sources(&config, args["only"].as_str()).expect("sources");
+    let mut state = State { sources: kinds.iter().map(|k| k.name().to_owned()).collect(), ..State::default() };
+    let (sent, clock, plugged) =
+        (Rc::new(RefCell::new(Vec::new())), Rc::new(Cell::new(1000.0)), Rc::new(Cell::new(true)));
+    let mut open = {
+        let (sent, clock, plugged) = (sent.clone(), clock.clone(), plugged.clone());
+        move |_: &Path| Ok(LoopPanel { sent: sent.clone(), now: clock.clone(), plugged: plugged.clone() })
+    };
+    let mut events: std::collections::VecDeque<Value> = args["events"].as_array().unwrap().iter().cloned().collect();
+    events.push_back(json!([args["end"], "stop"]));
+    let (mut lines, mut replies, mut stopped) = (Vec::new(), Vec::new(), false);
+    let mut panel = Panel::default();
+    let tools = Tools { fonts, config: &config };
+    loop {
+        if stopped {
+            break;
+        }
+        let now = clock.get();
+        host.now.set(now);
+        let session = slow.lock().unwrap().session().unwrap_or_default();
+        let absence = Absence { locked: session.locked, idle: session.idle, away: false };
+        let root = if plugged.get() { hidraw.clone() } else { folder.join("unplugged") };
+        let mut daemon =
+            Daemon { state: &mut state, config: &config, fonts, sensors: &mut sensors, sources: &kinds, absence };
+        let wait = daemon.step(&mut panel, now, &mut open, None, &root, &mut lines);
+        let (until, woken) = match wait {
+            Wait::Ticks(t) => (now + t, false),
+            Wait::Woken(t) => (now + t, true),
+        };
+        // the wait, firing the events it passes, and ending early on a stop (or, blanked, a wake)
+        let already = if woken { state.wake } else { stopped };
+        if !already {
+            while events.front().is_some_and(|e| e[0].as_f64().unwrap() <= until) {
+                let event = events.pop_front().unwrap();
+                clock.set(clock.get().max(event[0].as_f64().unwrap()));
+                host.now.set(clock.get());
+                match event[1].as_str().unwrap() {
+                    "stop" => (stopped, state.wake) = (true, true),
+                    "cmd" => {
+                        let names = |s: &mut State, at: f64| actives(&kinds, s, at);
+                        let message = steelmc_common::Json::parse(&event[2].to_string()).unwrap();
+                        let (reply, line) = handle(&mut state, &message, &tools, clock.get(), None, &mut { names })?;
+                        lines.extend(line);
+                        replies.push(json!([clock.get(), serde_json::from_str::<Value>(&reply.dumps()).unwrap()]));
+                    }
+                    "plug" => plugged.set(event[2].as_bool().unwrap()),
+                    "session" => set_session(&host, &slow, &event[2], &event[3]),
+                    other => panic!("no such event {other}"),
+                }
+                if (woken && state.wake) || (!woken && stopped) {
+                    break;
+                }
+            }
+            if !(woken && state.wake || !woken && stopped) {
+                clock.set(clock.get().max(until));
+            }
+        }
+        if woken {
+            state.wake = false;
+        }
+    }
+    Daemon::finish(&mut panel);
+    let _ = std::fs::remove_dir_all(&folder);
+    let log: String = lines.iter().fold(String::new(), |mut log, line| {
+        log.push_str(line);
+        log.push('\n');
+        log
+    });
+    Ok(json!({"log": log, "sent": *sent.borrow(), "replies": replies}))
 }

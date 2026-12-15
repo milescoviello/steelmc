@@ -6,5 +6,6 @@ pub mod client;
 pub mod daemon;
 pub mod panel;
 pub mod picture;
+pub mod process;
 pub mod text;
 pub mod unicode;

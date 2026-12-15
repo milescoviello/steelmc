@@ -45,6 +45,7 @@ dependencies = [
  "gif",
  "image",
  "png",
+ "rustix",
  "serde_json",
  "signal-hook",
  "steelmc-common",
