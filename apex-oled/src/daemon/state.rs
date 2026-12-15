@@ -12,6 +12,8 @@ use steelmc_hid::freetype::FontError;
 pub enum Frame {
     Canvas(Canvas),
     Picture(Picture),
+    /// Packed already (a video's frames are, on disk); shown as it is, since full-motion video needs no burn-in shift.
+    Packed(Box<[u8; FB_LEN]>),
 }
 
 /// Frames pushed over the socket, each held for a while.
@@ -211,6 +213,10 @@ fn notify_frame(message: &Json, tools: &Tools<'_, '_, '_>) -> Result<Frame, Stri
                 Picture { width: c.width, height: c.height, pixels }
             }
             Frame::Picture(p) => p,
+            Frame::Packed(fb) => {
+                let pixels = Pixels::One(unpack(&fb).iter().map(|p| u8::from(*p) * 255).collect());
+                Picture { width: crate::panel::WIDTH, height: crate::panel::HEIGHT, pixels }
+            }
         };
         let inverted = picture.inverted();
         let bits = inverted.to_bitmap().iter().map(|p| u8::from(*p) * 255).collect();
@@ -306,6 +312,7 @@ pub fn handle(
 pub fn packed(frame: &Frame, shift: impl Fn(&Canvas) -> Canvas, radius: f64) -> [u8; FB_LEN] {
     match frame {
         Frame::Canvas(c) => pack(&shift(c).pixels),
+        Frame::Packed(fb) => **fb,
         Frame::Picture(p) if radius <= 0.0 => p.frame(),
         // pasted onto the panel's 1-bit frame: made 1-bit at its own size first, then shifted and cut to the panel
         Frame::Picture(p) => {

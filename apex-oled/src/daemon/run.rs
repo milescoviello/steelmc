@@ -4,6 +4,7 @@
 use super::draw::compose;
 use super::idle;
 use super::layout::Fonts;
+use super::nowplaying::{Lyrics, Video};
 use super::sensors::Sensors;
 use super::state::{Frame, State, packed};
 use crate::panel::{Display, FB_LEN, NoPanel};
@@ -16,6 +17,10 @@ use steelmc_hid::{OpenError, Transport};
 pub enum Kind {
     /// Frames pushed over the socket; above everything.
     Notify,
+    /// A video in step with the track playing.
+    Video,
+    /// The current synced lyric, or the now-playing card.
+    Lyrics,
     /// Capacity bars and CPU and GPU rows; always there.
     Idle,
 }
@@ -24,6 +29,8 @@ impl Kind {
     pub fn name(self) -> &'static str {
         match self {
             Kind::Notify => "notify",
+            Kind::Video => "video",
+            Kind::Lyrics => "lyrics",
             Kind::Idle => "idle",
         }
     }
@@ -31,6 +38,8 @@ impl Kind {
     pub fn fps(self) -> f64 {
         match self {
             Kind::Notify => 10.0,
+            Kind::Video => 30.0,
+            Kind::Lyrics => 15.0,
             Kind::Idle => 1.0,
         }
     }
@@ -39,7 +48,7 @@ impl Kind {
 /// Every source there is, highest priority first (the config can reorder them).
 pub fn sources(config: &Json, only: Option<&str>) -> Result<Vec<Kind>, String> {
     let priority = |k: Kind| config.get("sources").and_then(|s| s.get(k.name())).and_then(Json::as_f64).unwrap_or(0.0);
-    let mut kinds = vec![Kind::Notify, Kind::Idle];
+    let mut kinds = vec![Kind::Notify, Kind::Video, Kind::Lyrics, Kind::Idle];
     kinds.sort_by(|a, b| priority(*b).total_cmp(&priority(*a)));
     if let Some(only) = only {
         let wanted: Vec<&str> = only.split(',').collect();
@@ -121,16 +130,33 @@ fn os_error(e: &std::io::Error) -> String {
     }
 }
 
-/// The source names active now, as `status` lists them.
-pub fn actives(sources: &[Kind], state: &mut State, now: f64) -> Vec<String> {
-    sources
-        .iter()
-        .filter(|k| match k {
+/// The views that keep something between frames.
+#[derive(Debug)]
+pub struct Views {
+    pub lyrics: Lyrics,
+    pub video: Video,
+}
+
+impl Views {
+    /// The views, reading the nowplaying daemon's state from `nowplaying`.
+    pub fn new(nowplaying: &Path) -> Views {
+        Views { lyrics: Lyrics::new(nowplaying.to_owned()), video: Video::new(nowplaying.to_owned()) }
+    }
+
+    /// Whether the source has something to show now.
+    pub fn active(&mut self, kind: Kind, state: &mut State, config: &Json, now: f64) -> bool {
+        match kind {
             Kind::Notify => state.notify.active(now),
+            Kind::Video => self.video.active(now, config),
+            Kind::Lyrics => self.lyrics.active(now, config),
             Kind::Idle => true,
-        })
-        .map(|k| k.name().to_owned())
-        .collect()
+        }
+    }
+}
+
+/// The source names active now, as `status` lists them.
+pub fn actives(sources: &[Kind], state: &mut State, views: &mut Views, config: &Json, now: f64) -> Vec<String> {
+    sources.iter().filter(|k| views.active(**k, state, config, now)).map(|k| k.name().to_owned()).collect()
 }
 
 /// What a step needs from the daemon: its state and config, and what the sources draw with.
@@ -140,28 +166,34 @@ pub struct Daemon<'a, 'h, 't, 'f> {
     pub fonts: &'a Fonts<'t, 'f>,
     pub sensors: &'a mut Sensors<'h>,
     pub sources: &'a [Kind],
+    pub views: &'a mut Views,
     pub absence: Absence,
 }
 
 impl Daemon<'_, '_, '_, '_> {
     fn active(&mut self, kind: Kind, now: f64) -> bool {
-        match kind {
-            Kind::Notify => self.state.notify.active(now),
-            Kind::Idle => true,
-        }
+        self.views.active(kind, self.state, self.config, now)
     }
 
-    fn render(&mut self, kind: Kind) -> Result<Option<Frame>, String> {
+    fn render(&mut self, kind: Kind, now: f64) -> Result<Option<Frame>, String> {
         match kind {
             Kind::Notify => Ok(self.state.notify.frame()),
-            Kind::Idle => idle::render(self.sensors, self.config, self.fonts)
-                .map(|c| Some(Frame::Canvas(c)))
-                .map_err(|e| e.to_string()),
+            Kind::Video => Ok(self.views.video.render(now, self.config).map(|fb| Frame::Packed(Box::new(fb)))),
+            Kind::Lyrics => self.views.lyrics.render(now, self.config, self.fonts).map(|c| c.map(Frame::Canvas)),
+            Kind::Idle => idle::render(self.sensors, self.config, self.fonts).map(|c| Some(Frame::Canvas(c))),
         }
+        .map_err(|e| e.to_string())
+    }
+
+    /// The first active source and what it draws, as `--preview` shows it; the last source when none is active.
+    pub fn first_frame(&mut self, now: f64) -> Result<(Kind, Option<Frame>), String> {
+        let sources = self.sources;
+        let kind = sources.iter().copied().find(|k| self.active(*k, now)).unwrap_or(*sources.last().expect("a source"));
+        Ok((kind, self.render(kind, now)?))
     }
 
     /// The burn-in shift's radius and period.
-    fn shift(&self) -> (f64, f64) {
+    pub fn shift(&self) -> (f64, f64) {
         let display = |key: &str, default: f64| {
             self.config.get("display").and_then(|d| d.get(key)).and_then(Json::as_f64).unwrap_or(default)
         };
@@ -268,10 +300,10 @@ impl Daemon<'_, '_, '_, '_> {
             log.push(format!("source -> {}", source.name()));
         }
         self.state.current_source = Some(source.name().to_owned());
-        let mut frame = self.render(source)?;
+        let mut frame = self.render(source, now)?;
         match auto {
             // a pinned source with nothing to draw mustn't leave the panel frozen on a stale frame
-            Some(auto) if frame.is_none() && source != auto => (source, frame) = (auto, self.render(auto)?),
+            Some(auto) if frame.is_none() && source != auto => (source, frame) = (auto, self.render(auto, now)?),
             _ => {}
         }
         if let Some(frame) = frame {

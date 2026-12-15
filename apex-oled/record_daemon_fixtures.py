@@ -28,6 +28,7 @@ apex = oledd.apex
 from PIL import Image  # noqa: E402
 
 FONTS = os.path.join(HERE, "tests", "fonts")
+PICTURES = os.path.join(HERE, "tests", "pictures")
 with open(os.path.join(FONTS, "fontconfig.json")) as _f:
     FONTCONFIG = {tuple(a.replace("$FONTS", FONTS) for a in argv): out.replace("$FONTS", FONTS)
                   for argv, out in json.load(_f)}
@@ -134,6 +135,9 @@ def cases():
     for name in ("blank", "lit"):
         tile = Image.new("1", (10, 10), 1 if name == "lit" else 0)
         add("tile_score", {"tile": tile.tobytes().hex(), "width": 10, "height": 10}, oledd.tile_score(tile))
+    out += art_cases()
+    out += lyrics_cases(cfg, fonts)
+    out += video_cases(cfg)
     for name, text in CONFIGS.items():
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "config.toml")
@@ -141,6 +145,182 @@ def cases():
                 with open(path, "w") as f:
                     f.write(text)
             add("load_config", {"name": name, "toml": text}, oledd.load_config(path))
+    return out
+
+
+def grey(seed, size, low=0, high=255):
+    rng = random.Random(seed)
+    return Image.frombytes("L", size, bytes(rng.randint(low, high) for _ in range(size[0] * size[1])))
+
+
+def art_cases():
+    """Pillow's steps for cover art, then whole tiles from every test picture."""
+    from PIL import ImageFilter, ImageOps
+    out = []
+    greys = [grey(1, (34, 34)), grey(2, (1, 1)), grey(3, (2, 5)), grey(4, (7, 3)), grey(5, (60, 20), 90, 140),
+             grey(6, (34, 34), 200, 210), Image.new("L", (5, 5), 77), grey(7, (16, 16), 0, 3)]
+    for g in greys:
+        args = {"grey": g.tobytes().hex(), "width": g.width, "height": g.height}
+        out.append({"call": "unsharp_mask", "args": args,
+                    "result": g.filter(ImageFilter.UnsharpMask(radius=1, percent=150, threshold=0)).tobytes().hex()})
+        out.append({"call": "autocontrast", "args": args, "result": ImageOps.autocontrast(g).tobytes().hex()})
+        out.append({"call": "equalize", "args": args, "result": ImageOps.equalize(g).tobytes().hex()})
+    source = oledd.LyricsSource.__new__(oledd.LyricsSource)
+    for picture in sorted(os.listdir(PICTURES)):
+        for side, mode in [(34, m) for m in ("auto", "otsu", "threshold", "dither", "equalize")] + [(16, "auto"),
+                                                                                                    (1, "auto")]:
+            source._art = {}
+            tile = source._thumb(os.path.join(PICTURES, picture), (side, side), mode)
+            out.append({"call": "thumbnail", "args": {"picture": picture, "side": side, "mode": mode},
+                        "result": None if tile is None else tile.tobytes().hex()})
+    return out
+
+
+SONG = [[0.5, ""], [10.0, "First line here"], [14.0, "君の名前を呼んだ"],
+        [18.0, "A much longer lyric line that needs to wrap over a few rows to fit"], [22.0, ""],
+        [40.0, "After the break"],
+        [44.0, "Supercalifragilisticexpialidocious and then some more words to overflow everything entirely past "
+               "three rows of text, and a few more after that to be sure"], [60.0, "שלום עולם"]]
+PLAYING = {"title": "Song Title", "artist": "Artist", "playing": True, "anchor_wall": 1000.0, "anchor_pos": 11.0,
+           "written_at": 999.0, "duration": 200.0, "lyrics": SONG, "lyrics_synced": True,
+           "cover_file": "$PICTURES/wide-rgb.png"}
+LYRICS_STATES = [
+    ("intro", {"anchor_pos": 5.0}, None),
+    ("first-line", {}, None),
+    ("japanese", {"anchor_pos": 15.0}, None),
+    ("wraps", {"anchor_pos": 19.5}, None),
+    ("blank-line", {"anchor_pos": 23.0}, None),
+    ("break", {"anchor_pos": 31.0}, None),
+    ("after-break", {"anchor_pos": 41.0}, None),
+    ("overflows", {"anchor_pos": 45.0}, None),
+    ("hebrew", {"anchor_pos": 61.0}, None),
+    ("outro", {"anchor_pos": 75.0}, None),
+    ("past-the-end", {"anchor_pos": 300.0}, None),
+    ("moving-anchor", {"anchor_wall": 990.0, "anchor_pos": 1.0}, None),
+    ("before-start", {"anchor_pos": -4.0, "anchor_wall": 1000.0}, None),
+    ("paused", {"playing": False, "anchor_pos": 15.0}, None),
+    ("not-synced", {"lyrics_synced": False}, None),
+    ("no-lyrics", {"lyrics": []}, None),
+    ("no-artist", {"artist": "", "anchor_pos": 5.0}, None),
+    ("long-title", {"title": "A Title Long Enough That It Has To Wrap Onto Two Rows Or More", "anchor_pos": 5.0}, None),
+    ("japanese-title", {"title": "夜に駆ける (Racing into the Night)", "artist": "YOASOBI", "anchor_pos": 5.0}, None),
+    ("hebrew-title", {"title": "שיר ישן", "anchor_pos": 5.0}, None),
+    ("long-pair", {"artist": "An Artist With A Long Name", "title": "And A Long Title Too"}, None),
+    ("title-only", {"artist": "", "anchor_pos": 11.0}, None),
+    ("no-title", {"title": "", "anchor_pos": 11.0}, None),
+    ("no-art", {"anchor_pos": 5.0}, {"lyrics": {"album_art": False}}),
+    ("small-art", {"anchor_pos": 5.0}, {"lyrics": {"art_size": 20, "art_mode": "otsu"}}),
+    ("dithered-art", {"anchor_pos": 5.0, "cover_file": "$PICTURES/gradient-rgb.png"},
+     {"lyrics": {"art_mode": "dither"}}),
+    ("missing-cover", {"anchor_pos": 5.0, "cover_file": "/nonexistent/cover.jpg"}, None),
+    ("not-a-picture", {"anchor_pos": 5.0, "cover_file": "$FONTS/fontconfig.json"}, None),
+    ("no-duration", {"duration": 0}, None),
+    ("short-gap", {"anchor_pos": 31.0}, {"lyrics": {"gap_seconds": 30}}),
+    ("smaller-fonts", {"anchor_pos": 19.5}, {"fonts": {"lyric_size": 10, "small_size": 8}}),
+    ("stale", {"written_at": 900.0}, None),
+    ("empty", None, None),
+]
+
+
+def state_text(state):
+    return json.dumps(state, ensure_ascii=False).replace("$PICTURES", PICTURES).replace("$FONTS", FONTS)
+
+
+def lyrics_cases(cfg, fonts):
+    out = []
+    for name, changes, overrides in LYRICS_STATES:
+        state = {} if changes is None else {**PLAYING, **changes}
+        conf = {k: dict(v) for k, v in cfg.items()}
+        for section, values in (overrides or {}).items():
+            conf[section].update(values)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "state.json")
+            with open(path, "w") as f:
+                f.write(state_text(state))
+            source = oledd.LyricsSource(types.SimpleNamespace(cfg=conf, fonts=fonts), path)
+            active = source.active(1000.0)
+            img = source.render(1000.0)
+        out.append({"call": "lyrics", "args": {"name": name, "state": state, "config": overrides},
+                    "result": {"active": active, "frame": None if img is None else frame(img)}})
+    for pos, threshold in ((0.0, 8.0), (5.0, 8.0), (11.0, 8.0), (21.9, 3.0), (30.0, 8.0), (30.0, 9.0), (39.0, 8.0),
+                           (100.0, 8.0)):
+        out.append({"call": "in_gap", "args": {"lyrics": SONG, "pos": pos, "threshold": threshold},
+                    "result": oledd.LyricsSource.in_gap(SONG, pos, threshold)})
+    # playing, paused (held, then handed back), resumed, stopped, gone, broken, back: (now, state or None, mtime)
+    steps = [(1000.0, PLAYING, 1), (1000.1, {**PLAYING, "title": ""}, 2), (1000.5, {**PLAYING, "playing": False}, 3),
+             (1003.0, {**PLAYING, "playing": False}, 4), (1006.0, {**PLAYING, "playing": False}, 5),
+             (1007.0, PLAYING, 6), (1008.0, {**PLAYING, "playing": False}, 7), (1008.1, None, 8),
+             (1009.0, None, 9), (1010.0, "{broken", 10), (1011.0, PLAYING, 11), (1011.1, PLAYING, 11),
+             (1012.0, {**PLAYING, "written_at": 980.0}, 12), (1013.0, {**PLAYING, "title": "Other"}, 12)]
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "state.json")
+        conf = {k: dict(v) for k, v in cfg.items()}
+        conf["lyrics"]["pause_hold"] = 4.0
+        source = oledd.LyricsSource(types.SimpleNamespace(cfg=conf, fonts=fonts), path)
+        results = []
+        for now, state, mtime in steps:
+            if state is None:
+                if os.path.exists(path):
+                    os.remove(path)
+            else:
+                with open(path, "w") as f:
+                    f.write(state if isinstance(state, str) else state_text(state))
+                os.utime(path, (1e9 + mtime, 1e9 + mtime))
+            results.append(source.active(now))
+    out.append({"call": "lyrics_active", "args": {"steps": [[n, s, 1e9 + m] for n, s, m in steps], "pause_hold": 4.0},
+                "result": results})
+    return out
+
+
+def frames_file(path, count, seed):
+    frames = [apex.pack(noise(seed + i)) for i in range(count)]
+    with open(path, "wb") as f:
+        f.write(b"".join(frames))
+    return frames
+
+
+VIDEO_STATES = [
+    ("start", {"anchor_pos": 0.0}, 1000.0, None),
+    ("later", {"anchor_pos": 0.1}, 1000.2, None),
+    ("last-frame", {"anchor_pos": 0.3}, 1000.0, None),
+    ("past-the-end", {"anchor_pos": 0.4}, 1000.0, None),
+    ("before-start", {"anchor_pos": -0.5}, 1000.0, None),
+    ("just-before", {"anchor_pos": -0.01}, 1000.0, None),
+    ("offset", {"anchor_pos": 0.0}, 1000.0, {"offset": 0.2}),
+    ("slower", {"anchor_pos": 0.5}, 1000.0, {"fps": 12}),
+    ("paused", {"playing": False, "anchor_pos": 0.1}, 1003.0, None),
+    ("other-track", {"title": "Something else"}, 1000.0, None),
+    ("second-needle", {"title": "the b-side (live)"}, 1000.0, None),
+    ("missing-file", {"title": "Gone Song"}, 1000.0, None),
+    ("empty-file", {"title": "Empty Song"}, 1000.0, None),
+    ("disabled", {}, 1000.0, {"enabled": False}),
+    ("stale", {"written_at": 970.0}, 1000.0, None),
+]
+
+
+def video_cases(cfg):
+    out = []
+    with tempfile.TemporaryDirectory() as folder:
+        # a.fb holds frames 0-9 of the recording, b.fb 10-12
+        frames = frames_file(os.path.join(folder, "a.fb"), 10, 40) + frames_file(os.path.join(folder, "b.fb"), 3, 60)
+        open(os.path.join(folder, "empty.fb"), "wb").close()
+        tracks = {"Song A": "$DIR/a.fb", "B-SIDE": "$DIR/missing.fb", "b-side": "$DIR/b.fb",
+                  "Gone": "$DIR/missing.fb", "Empty": "$DIR/empty.fb"}
+        for name, changes, now, video in VIDEO_STATES:
+            state = {"title": "My Song A (remastered)", "playing": True, "anchor_wall": 1000.0, "written_at": 999.0,
+                     **changes}
+            conf = {k: dict(v) for k, v in cfg.items()}
+            conf["video"]["tracks"] = {k: v.replace("$DIR", folder) for k, v in tracks.items()}
+            conf["video"].update(video or {})
+            path = os.path.join(folder, "state.json")
+            with open(path, "w") as f:
+                json.dump(state, f)
+            source = oledd.VideoSource(types.SimpleNamespace(cfg=conf), path)
+            active = source.active(now)
+            fb = source.render(now) if active else None
+            out.append({"call": "video", "args": {"name": name, "state": state, "now": now, "video": video,
+                                                  "tracks": tracks},
+                        "result": {"active": active, "frame": None if fb is None else frames.index(fb)}})
     return out
 
 
@@ -340,13 +520,15 @@ class FakeEvent:
 PANEL = bytes([0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x09, 0xF2, 0x96, 0x82, 0x02, 0xB1, 0x02, 0xC0])
 # hotkeys and absence detection off (they read real input devices), and the views not in Rust yet
 LOOP_CONFIG = {"display": {"afk_minutes": 0}, "hotkeys": {"enabled": False}, "game": {"enabled": False},
-               "qwen": {"enabled": False}, "video": {"enabled": False}}
+               "qwen": {"enabled": False}}
 
 
 def toml(sections):
     def value(v):
         if isinstance(v, bool):
             return "true" if v else "false"
+        if isinstance(v, dict):
+            return "{" + ", ".join(f"{json.dumps(k)} = {value(x)}" for k, x in v.items()) + "}"
         return json.dumps(v)
     return "".join(f"[{name}]\n" + "".join(f"{k} = {value(v)}\n" for k, v in values.items())
                    for name, values in sections.items())
@@ -355,7 +537,8 @@ SESSION = ("loginctl", "show-session", "2", "-p", "LockedHint", "-p", "IdleHint"
 
 def loop_case(name, events, end, extra=None, only=None):
     """apex-oledd's own loop, from start to a stop at `end`, with `events` (time, kind, ...) along the way: a socket
-    command, the keyboard unplugged or back, or the session locked or not."""
+    command, the keyboard unplugged or back, the session locked or not, or the music player's state written. $DIR in
+    the config is the loop's folder, which holds a.fb, 10 frames of video."""
     folder = tempfile.mkdtemp(prefix="apex-oledd-loop-")
     hidraw = os.path.join(folder, "hidraw")
     os.makedirs(os.path.join(hidraw, "hidraw2", "device"))
@@ -368,7 +551,9 @@ def loop_case(name, events, end, extra=None, only=None):
         sections.setdefault(section, {}).update(values)
     config = toml(sections)
     with open(os.path.join(folder, "config.toml"), "w") as f:
-        f.write(config)
+        f.write(config.replace("$DIR", folder))
+    frames_file(os.path.join(folder, "a.fb"), 10, 40)
+    nowplaying = os.path.join(folder, "state.json")
     timeline = Timeline(1000.0, events + [(end, "stop")])
     sent, replies, plugged, commands, fd = [], [], [True], {}, os.open("/dev/null", os.O_RDONLY)
     holder = {}
@@ -390,6 +575,10 @@ def loop_case(name, events, end, extra=None, only=None):
             commands[USER] = "2\n"
             commands[SESSION] = f"LockedHint={event[1]}\nIdleHint={event[2]}\n"
             holder["ctx"].s._poll_session()
+        elif kind == "nowplaying":
+            with open(nowplaying, "w") as f:
+                f.write(state_text(event[1]))
+            os.utime(nowplaying, (timeline.now, timeline.now))
     timeline.apply = apply
 
     class Context(oledd.Context):
@@ -427,8 +616,8 @@ def loop_case(name, events, end, extra=None, only=None):
     patches = [
         mock.patch.object(oledd, "Context", Context), mock.patch.object(oledd, "Server", Server),
         mock.patch.object(oledd, "FONT_DIRS", [FONTS]), mock.patch("subprocess.run", run),
-        mock.patch.object(oledd.LyricsSource.__init__, "__defaults__", ("/nonexistent/state.json",)),
-        mock.patch.object(oledd.VideoSource.__init__, "__defaults__", ("/nonexistent/state.json",)),
+        mock.patch.object(oledd.LyricsSource.__init__, "__defaults__", (nowplaying,)),
+        mock.patch.object(oledd.VideoSource.__init__, "__defaults__", (nowplaying,)),
         mock.patch.object(threading.Thread, "start", lambda self: None),
         mock.patch("signal.signal", lambda *a: None), mock.patch("time.time", lambda: timeline.now),
         mock.patch("os.open", lambda path, flags, *r: fd if str(path).startswith("/dev/hidraw") else os.open(path, flags, *r)),
@@ -483,6 +672,18 @@ LOOPS = [
     ("no-shift", [(1000.5, "cmd", {"cmd": "notify", "lines": ["Still"]})], 1003.0, {"display": {"burnin_shift": 0}}),
     ("notify-only", [(1002.0, "cmd", {"cmd": "notify", "lines": ["Only"], "secs": 1})], 1005.0, None, "notify"),
     ("bigger-ui", [], 1002.0, {"fonts": {"ui_size": 11}, "idle": {"bars": ["swap", "ram"]}}),
+    ("lyrics-song", [(1000.5, "nowplaying", {**PLAYING, "anchor_wall": 1000.5, "anchor_pos": 9.0, "written_at": 1000.5}),
+                     (1003.0, "cmd", {"cmd": "status"}),
+                     (1004.0, "nowplaying", {**PLAYING, "playing": False, "anchor_pos": 12.5, "written_at": 1004.0}),
+                     (1005.0, "cmd", {"cmd": "status"})], 1007.0, {"lyrics": {"pause_hold": 2.0}}),
+    ("pinned-lyrics-without-music", [(1000.5, "cmd", {"cmd": "action", "action": "mode:lyrics"}),
+                                     (1002.0, "cmd", {"cmd": "status"})], 1003.5),
+    ("video-track", [(1000.2, "nowplaying", {"title": "Song A", "artist": "", "playing": True, "anchor_wall": 1001.0,
+                                             "anchor_pos": 0.0, "written_at": 1000.2}),
+                     (1001.0, "cmd", {"cmd": "status"}),
+                     (1001.5, "nowplaying", {"title": "Song A", "artist": "", "playing": False, "anchor_pos": 1.3,
+                                             "written_at": 1001.5})], 1002.5,
+     {"video": {"tracks": {"Song A": "$DIR/a.fb"}}}),
 ]
 
 

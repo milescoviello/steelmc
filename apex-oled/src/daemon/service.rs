@@ -4,7 +4,7 @@
 use super::config;
 use super::draw::compose;
 use super::layout::Fonts;
-use super::run::{Absence, Daemon, Kind, Panel, Wait, actives, sources};
+use super::run::{Absence, Daemon, Kind, Panel, Views, Wait, actives, sources};
 use super::sensors::{Host, SLOW_INTERVAL, Sensors, Slow};
 use super::state::{Frame, State, Tools, handle, packed};
 use crate::client::socket_path;
@@ -213,8 +213,18 @@ pub fn main_with(command_line: impl IntoIterator<Item = std::ffi::OsString>) -> 
         }
     };
     let mut state = State { sources: kinds.iter().map(|k| k.name().to_owned()).collect(), ..State::default() };
+    let mut views = Views::new(&home().join(".cache/nowplaying/state.json"));
     if let Some(path) = &args.preview {
-        return preview(path, &mut state, &config, &fonts, &mut sensors, &kinds, &host, &slow);
+        let mut daemon = Daemon {
+            state: &mut state,
+            config: &config,
+            fonts: &fonts,
+            sensors: &mut sensors,
+            sources: &kinds,
+            views: &mut views,
+            absence: Absence::default(),
+        };
+        return preview(path, &mut daemon, &host, &slow);
     }
     let Ok(server) = Server::bind(&socket_path()) else {
         // exit 3 tells apex-oledd-supervise to stop rather than restart in a loop
@@ -236,39 +246,26 @@ pub fn main_with(command_line: impl IntoIterator<Item = std::ffi::OsString>) -> 
             }
         });
         let looped = Looped { server: &server, stop: &stop, verbose: args.verbose, device: args.device.as_deref() };
-        looped.run(&mut state, &config, &fonts, &mut sensors, &kinds, &host, &slow);
+        looped.run(&mut state, &mut views, &config, &fonts, &mut sensors, &kinds, &host, &slow);
         stop.store(true, Ordering::Relaxed);
     });
     0
 }
 
 /// Renders the first active source's frame to a PNG and says which source it was.
-#[allow(clippy::too_many_arguments)]
-fn preview(
-    path: &Path,
-    state: &mut State,
-    config: &Json,
-    fonts: &Fonts<'_, '_>,
-    sensors: &mut Sensors<'_>,
-    kinds: &[Kind],
-    host: &dyn Host,
-    slow: &Mutex<Slow>,
-) -> i32 {
+fn preview(path: &Path, daemon: &mut Daemon<'_, '_, '_, '_>, host: &dyn Host, slow: &Mutex<Slow>) -> i32 {
     slow.lock().expect("the slow reads").poll(host);
     std::thread::sleep(Duration::from_millis(1200)); // let the counters settle so the frame is real
     let now = host.now();
-    let names = actives(kinds, state, now);
-    let kind =
-        kinds.iter().copied().find(|k| names.iter().any(|n| n == k.name())).unwrap_or(*kinds.last().expect("a source"));
-    let frame = match kind {
-        Kind::Notify => state.notify.frame(),
-        Kind::Idle => super::idle::render(sensors, config, fonts).ok().map(Frame::Canvas),
-    }
-    .unwrap_or_else(|| Frame::Canvas(Canvas::new(WIDTH, HEIGHT)));
-    let display = |key: &str, default: f64| {
-        config.get("display").and_then(|d| d.get(key)).and_then(Json::as_f64).unwrap_or(default)
+    let (kind, frame) = match daemon.first_frame(now) {
+        Ok(found) => found,
+        Err(e) => {
+            eprintln!("apex-oledd: {e}");
+            return 1;
+        }
     };
-    let (radius, period) = (display("burnin_shift", 2.0), display("burnin_period", 611.0));
+    let frame = frame.unwrap_or_else(|| Frame::Canvas(Canvas::new(WIDTH, HEIGHT)));
+    let (radius, period) = daemon.shift();
     let fb = packed(&frame, |c| compose(c, now, radius, period), radius);
     let canvas = Canvas { width: WIDTH, height: HEIGHT, pixels: unpack(&fb) };
     if let Err(e) = write_preview(path, &canvas) {
@@ -292,6 +289,7 @@ impl Looped<'_> {
     fn run(
         &self,
         state: &mut State,
+        views: &mut Views,
         config: &Json,
         fonts: &Fonts<'_, '_>,
         sensors: &mut Sensors<'_>,
@@ -307,14 +305,14 @@ impl Looped<'_> {
             let now = host.now();
             let session = slow.lock().expect("the slow reads").session().unwrap_or_default();
             let absence = Absence { locked: session.locked, idle: session.idle, away: false };
-            let mut daemon = Daemon { state, config, fonts, sensors, sources: kinds, absence };
+            let mut daemon = Daemon { state, config, fonts, sensors, sources: kinds, views, absence };
             let wait = daemon.step(&mut panel, now, &mut open, self.device, &hidraw, &mut lines);
             log(self.verbose, &mut lines);
             let (secs, woken) = match wait {
                 Wait::Ticks(t) => (t, false),
                 Wait::Woken(t) => (t, true),
             };
-            self.wait(secs, woken, state, &Tools { fonts, config }, kinds, host);
+            self.wait(secs, woken, state, views, &Tools { fonts, config }, kinds, host);
             if woken {
                 state.wake = false;
             }
@@ -324,11 +322,13 @@ impl Looped<'_> {
 
     /// Waits, answering the socket meanwhile, until the time is up, the daemon is stopping, or (woken) a command
     /// wants the panel lit.
+    #[allow(clippy::too_many_arguments)]
     fn wait(
         &self,
         secs: f64,
         woken: bool,
         state: &mut State,
+        views: &mut Views,
         tools: &Tools<'_, '_, '_>,
         kinds: &[Kind],
         host: &dyn Host,
@@ -344,7 +344,7 @@ impl Looped<'_> {
             let now = host.now();
             let reply = match message {
                 Ok(message) => {
-                    let mut names = |s: &mut State, at: f64| actives(kinds, s, at);
+                    let mut names = |s: &mut State, at: f64| actives(kinds, s, views, tools.config, at);
                     match handle(state, &message, tools, now, None, &mut names) {
                         Ok((reply, line)) => {
                             lines.extend(line);
