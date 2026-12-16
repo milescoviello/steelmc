@@ -72,8 +72,11 @@ After changing anything in `families/` or `catalog.json`:
 
 ```
 cargo run -q -p steelmc-devices -- udev-rules > devices/udev/70-steelmc-devices.rules
+cargo run -q -p steelmc-devices --example devices_table   # the table in DEVICES.md
 cargo test -p steelmc-devices
 ```
+
+A model moves from experimental to tested only on an owner's report that shows each setting applied and read back. Its product then gets `tested_in` (the report's issue), `tested_on` (the date) and `tested_firmware` (the firmware the report shows).
 
 No device is needed: the tests replay every case recorded from the earlier Python version (`tests/fixtures.json`) on a made-up `/sys`, with simulated devices. A change that alters a recorded case on purpose changes that case in the same commit.
 
