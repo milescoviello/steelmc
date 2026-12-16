@@ -174,7 +174,7 @@ mod tests {
     use super::{depth_frame, map_frame};
     use steelmc_common::base64;
 
-    /// Frames drawn by apex_analog.py, base64.
+    /// Frames drawn by the Python version, base64.
     const PYTHON: &[(&str, &str)] = &[
         (
             "depth",

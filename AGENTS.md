@@ -10,9 +10,9 @@ steelmc configures SteelSeries gear on Linux with no vendor software: one app pl
 ## Check before every push
 
 `./check.sh` (every tool's hardware-independent tests, with `DeprecationWarning` as an error, then `cargo fmt`,
-`cargo clippy` with warnings as errors and `cargo test`) must pass. CI runs the same tests on Python 3.14 and 3.15
-(apex-analog also on 3.8 and 3.11), plus the GUI, an install into a scratch root, and a build on the oldest supported
-Rust (`rust-version` in `Cargo.toml`).
+`cargo clippy` with warnings as errors and `cargo test`) must pass. CI runs the same tests on Python 3.14 and 3.15,
+plus the GUI, an install into a scratch root, and a build on the oldest supported Rust (`rust-version` in
+`Cargo.toml`).
 
 ## Rules
 
@@ -32,7 +32,9 @@ Rust (`rust-version` in `Cargo.toml`).
 - Every fixed bug gets a regression test.
 - The tools are moving from Python to Rust (#20). A Rust tool replaces its Python one only when it sends the same
   reports and prints the same output for every recorded case (`<tool>/tests/*.json`, recorded from the Python by
-  `<tool>/record_fixtures.py` with `hid/record.py`). `unsafe` lives only in `hid/`, each block with a `SAFETY:` comment.
+  `<tool>/record_fixtures.py` with `hid/record.py`). Then the Python goes, and its recordings stay as the reference: a
+  change in behaviour changes the Rust and the recorded case together. `unsafe` lives only in `hid/`, each block with a
+  `SAFETY:` comment.
 
 ## GitHub workflow
 

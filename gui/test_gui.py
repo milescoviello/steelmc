@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """GUI tests. Nothing goes on screen, and no device is touched: fakes stand in for both."""
 import base64
-import importlib.util
 import json
 import os
 import socket
@@ -1365,17 +1364,17 @@ class Helpers(unittest.TestCase):
     def test_key_args_are_comma_safe(self):
         self.assertEqual(gui.KeyboardDevice.key_args(["W", ",", "-", "SPACE"]), "W,COMMA,MINUS,SPACE")
 
-    APEX_ANALOG = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "apex-analog", "apex_analog.py")
+    APP_KEYS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "apex-analog", "tests", "app_keys.json")
 
-    def test_apex_analog_understands_every_key_we_send(self):
-        spec = importlib.util.spec_from_file_location("apex_analog", self.APEX_ANALOG)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        names = [n for row in gui.PLATE for n, _ in row if n and n in module.BY_NAME]
-        self.assertEqual(len(names), 61)
-        self.assertEqual(module.key_names(gui.KeyboardDevice.key_args(names)), names)
-        for name in names:
-            self.assertEqual(module.key_names(gui.KeyboardDevice.key_args([name])), [name])
+    def test_every_key_on_the_plate_is_one_apex_analog_reads_back(self):
+        """app_keys.json lists the keys sent, as spelled here, and the ones apex-analog has no sensor for; apex-analog's
+        own tests check it reads each one sent back as itself."""
+        with open(self.APP_KEYS) as f:
+            keys = json.load(f)
+        plate = [n for row in gui.PLATE for n, _ in row if n]
+        self.assertEqual(sorted(plate), sorted([n for n, _ in keys["sends"]] + keys["skips"]))
+        for name, arg in keys["sends"]:
+            self.assertEqual(gui.KeyboardDevice.key_args([name]), arg)
 
 
 class KeyboardCommand(unittest.TestCase):

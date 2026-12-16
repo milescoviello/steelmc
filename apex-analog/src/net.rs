@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn matches_python() {
-        // osc_message and ws_accept_value from apex_analog.py
+        // osc_message and ws_accept_value from the Python version
         assert_eq!(hex(&osc_message("/apex/W", 1.65)), "2f617065782f57002c6600003fd33333");
         assert_eq!(
             hex(&osc_message("/apex/SPACE/down", 330.0)),
