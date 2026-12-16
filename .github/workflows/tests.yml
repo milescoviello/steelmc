@@ -27,13 +27,19 @@ jobs:
           git diff --exit-code -- apex-oled/src/unicode.rs
 
   rust-arm:
-    # the release packages are built for aarch64 too: the tests run there as well
+    # the release packages are built for aarch64 too: the tests run there as well. In the Ubuntu the rust job runs on,
+    # so apex-oled draws text with the same library versions as there (older ones differ by a pixel or two).
     runs-on: ubuntu-24.04-arm
+    container: ubuntu:26.04
     steps:
       - uses: actions/checkout@v4
-      - name: the libraries apex-oled draws pictures and text with
-        run: sudo apt-get update && sudo apt-get install -y libturbojpeg libfreetype6 libraqm0 libfribidi0
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Rust, and the libraries apex-oled draws pictures and text with
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates build-essential \
+            libturbojpeg0 libfreetype6 libraqm0 libfribidi0
+          curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: cargo test --workspace --all-features --locked
 
   rust-msrv:
