@@ -1,0 +1,311 @@
+{
+ "device": {},
+ "cases": [
+  {
+   "name": "quiet-until-there-is-one",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "shown": false,
+      "text": "",
+      "update": [
+       true,
+       true
+      ],
+      "later": "Not now"
+     }
+    },
+    {
+     "step": [
+      "look"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "found",
+      "9.9.9"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "look"
+     ],
+     "calls": [],
+     "view": {
+      "shown": true,
+      "text": "SteelMC 9.9.9 is out."
+     }
+    }
+   ]
+  },
+  {
+   "name": "not-now-hides-it",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "shown": false,
+      "text": "",
+      "update": [
+       true,
+       true
+      ],
+      "later": "Not now"
+     }
+    },
+    {
+     "step": [
+      "found",
+      "1.2.0"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "look"
+     ],
+     "calls": [],
+     "view": {
+      "shown": true,
+      "text": "SteelMC 1.2.0 is out."
+     }
+    },
+    {
+     "step": [
+      "not_now"
+     ],
+     "calls": [
+      [
+       "dismiss",
+       "1.2.0"
+      ]
+     ],
+     "view": {
+      "shown": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "not-now-before-anything-was-offered",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "shown": false,
+      "text": "",
+      "update": [
+       true,
+       true
+      ],
+      "later": "Not now"
+     }
+    },
+    {
+     "step": [
+      "not_now"
+     ],
+     "calls": [],
+     "view": {}
+    }
+   ]
+  },
+  {
+   "name": "update-works",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "shown": false,
+      "text": "",
+      "update": [
+       true,
+       true
+      ],
+      "later": "Not now"
+     }
+    },
+    {
+     "step": [
+      "found",
+      "1.2.0"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "look"
+     ],
+     "calls": [],
+     "view": {
+      "shown": true,
+      "text": "SteelMC 1.2.0 is out."
+     }
+    },
+    {
+     "step": [
+      "update"
+     ],
+     "calls": [
+      [
+       "start",
+       [
+        "--yes",
+        "--graphical"
+       ]
+      ]
+     ],
+     "view": {
+      "text": "Updating to 1.2.0...",
+      "update": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "step": [
+      "finished",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "text": "Updated to 1.2.0. Reopen SteelMC to use it.",
+      "update": [
+       false,
+       false
+      ],
+      "later": "OK"
+     }
+    },
+    {
+     "step": [
+      "not_now"
+     ],
+     "calls": [
+      [
+       "dismiss",
+       "1.2.0"
+      ]
+     ],
+     "view": {
+      "shown": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "update-fails-and-can-be-tried-again",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "shown": false,
+      "text": "",
+      "update": [
+       true,
+       true
+      ],
+      "later": "Not now"
+     }
+    },
+    {
+     "step": [
+      "found",
+      "1.2.0"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "look"
+     ],
+     "calls": [],
+     "view": {
+      "shown": true,
+      "text": "SteelMC 1.2.0 is out."
+     }
+    },
+    {
+     "step": [
+      "update"
+     ],
+     "calls": [
+      [
+       "start",
+       [
+        "--yes",
+        "--graphical"
+       ]
+      ]
+     ],
+     "view": {
+      "text": "Updating to 1.2.0...",
+      "update": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "step": [
+      "finished",
+      1
+     ],
+     "calls": [],
+     "view": {
+      "text": "The update didn't finish. steelmc-update in a terminal shows why.",
+      "update": [
+       true,
+       true
+      ]
+     }
+    },
+    {
+     "step": [
+      "update"
+     ],
+     "calls": [
+      [
+       "start",
+       [
+        "--yes",
+        "--graphical"
+       ]
+      ]
+     ],
+     "view": {
+      "text": "Updating to 1.2.0...",
+      "update": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "step": [
+      "finished",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "text": "Updated to 1.2.0. Reopen SteelMC to use it.",
+      "update": [
+       false,
+       false
+      ],
+      "later": "OK"
+     }
+    }
+   ]
+  }
+ ]
+}

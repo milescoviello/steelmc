@@ -102,77 +102,149 @@ CASES = {
 PARSED = ["v1.2.3", "1.2.3", " v0.10 ", "1", "v", "", "abc", "1.2.3-rc1", "1..2", "v01.002"]
 
 
-def case(name, layout, options, answers, programs, typed):
-    base = tempfile.mkdtemp(prefix="steelmc-update-")
-    root = os.path.join(base, "usr", "lib", "steelmc") if layout == "make" else os.path.join(base, "steelmc")
-    os.makedirs(os.path.join(root, "devices"))
-    with open(os.path.join(root, "devices", "steelmc_devices.py"), "w") as f:
-        f.write(f'__version__ = "{VERSION}"\n')
-    if layout == "git":
-        os.makedirs(os.path.join(root, ".git"))
-    probe = os.path.join(root, "devices", "steelmc_devices.py")
-    ran, fetched, said, tmp = [], [], [], []
+class Stage:
+    """A stand-in world for one call: an install folder laid out as `layout`, GitHub answering `answers`, and
+    `programs` answering as recorded. Paths in what's kept read as $PROBE, $TMP, $ROOT and $BASE."""
 
-    def shown(text):
-        for path, mark in ((probe, "$PROBE"), *[(t, "$TMP") for t in tmp], (root, "$ROOT"), (base, "$BASE")):
+    def __init__(self, layout, answers, programs, typed=None):
+        self.base = tempfile.mkdtemp(prefix="steelmc-update-")
+        self.root = os.path.join(self.base, "usr", "lib", "steelmc") if layout == "make" else os.path.join(self.base, "steelmc")
+        os.makedirs(os.path.join(self.root, "devices"))
+        with open(os.path.join(self.root, "devices", "steelmc_devices.py"), "w") as f:
+            f.write(f'__version__ = "{VERSION}"\n')
+        if layout == "git":
+            os.makedirs(os.path.join(self.root, ".git"))
+        self.probe = os.path.join(self.root, "devices", "steelmc_devices.py")
+        self.answers, self.programs, self.typed = answers, programs, typed
+        self.ran, self.fetched, self.tmp, self.asked = [], [], [], []
+
+    def shown(self, text):
+        for path, mark in ((self.probe, "$PROBE"), *[(t, "$TMP") for t in self.tmp], (self.root, "$ROOT"), (self.base, "$BASE")):
             text = text.replace(path, mark)
         return text
 
-    def run(argv, *rest, check=False, **kwargs):
+    def run(self, argv, *rest, check=False, **kwargs):
         argv = [str(a) for a in argv]
-        ran.append([shown(a) for a in argv])
+        self.ran.append([self.shown(a) for a in argv])
         # a key matches by its first word and then its other words anywhere after ("git rev-list" for git -C ROOT rev-list)
-        key = next((k for k in programs if k not in ("which", "euid") and argv[0] == k.split()[0]
+        key = next((k for k in self.programs if k not in ("which", "euid") and argv[0] == k.split()[0]
                     and all(w in argv[1:] for w in k.split()[1:])), None)
-        status, out = programs.get(key, (0, "")) if key else (0, "")
+        status, out = self.programs.get(key, (0, "")) if key else (0, "")
         if argv[0] == "tar" and status == 0:
             os.makedirs(os.path.join(argv[argv.index("-C") + 1], "milescoviello-steelmc-abc1234"))
         if check and status:
             raise subprocess.CalledProcessError(status, argv)
         return subprocess.CompletedProcess(argv, status, stdout=out, stderr="")
 
-    def fetch(url, accept="application/vnd.github+json"):
-        fetched.append([url, accept])
-        body = answers.get(url)
+    def fetch(self, url, accept="application/vnd.github+json"):
+        self.fetched.append([url, accept])
+        body = self.answers.get(url)
         if body is None:
             raise su.UpdateError("No release has been published yet." if url == su.API else f"GitHub said 404 for {url}")
         return body
 
-    real_tmp = tempfile.TemporaryDirectory
+    def __enter__(self):
+        stage = self
+        real_tmp = tempfile.TemporaryDirectory
 
-    class Temporary(real_tmp):
-        def __enter__(self):
-            path = super().__enter__()
-            tmp.append(path)
-            return path
+        class Temporary(real_tmp):
+            def __enter__(self):
+                path = super().__enter__()
+                stage.tmp.append(path)
+                return path
 
-    asked = []
+        def ask(prompt):
+            self.asked.append(prompt)
+            return self.typed
 
-    def ask(prompt):
-        asked.append(prompt)
-        return typed
+        which = self.programs.get("which", [])
+        self.patches = [mock.patch.object(su.shutil, "which", lambda c: f"/usr/bin/{c}" if c in which else None),
+                        mock.patch.object(su.os, "geteuid", lambda: self.programs.get("euid", 1000)),
+                        mock.patch.object(su.sys.stdin, "isatty", lambda: self.typed is not None),
+                        mock.patch("builtins.input", ask), mock.patch.object(su.tempfile, "TemporaryDirectory", Temporary)]
+        for patch in self.patches:
+            patch.start()
+        return self
 
-    which = programs.get("which", [])
-    patches = [mock.patch.object(su.shutil, "which", lambda c: f"/usr/bin/{c}" if c in which else None),
-               mock.patch.object(su.os, "geteuid", lambda: programs.get("euid", 1000)),
-               mock.patch.object(su.sys.stdin, "isatty", lambda: typed is not None),
-               mock.patch("builtins.input", ask), mock.patch.object(su.tempfile, "TemporaryDirectory", Temporary)]
-    for patch in patches:
-        patch.start()
-    try:
+    def __exit__(self, *_):
+        for patch in reversed(self.patches):
+            patch.stop()
+        shutil.rmtree(self.base)
+
+    def pages(self):
+        return {u: None if b is None else b.hex() for u, b in self.answers.items()}
+
+
+def case(name, layout, options, answers, programs, typed):
+    said = []
+    with Stage(layout, answers, programs, typed) as stage:
         try:
-            status = su.update(root=root, fetch=fetch, run=run, say=lambda line: said.append(shown(line)), **options)
+            status = su.update(root=stage.root, fetch=stage.fetch, run=stage.run, say=lambda line: said.append(stage.shown(line)),
+                               **options)
         except su.UpdateError as e:
             status = 1
-            said.append(f"steelmc-update: {shown(str(e))}")  # main() says it on stderr
-    finally:
-        for patch in reversed(patches):
-            patch.stop()
-        shutil.rmtree(base)
+            said.append(f"steelmc-update: {stage.shown(str(e))}")  # main() says it on stderr
     return {"call": "update", "args": {"name": name, "layout": layout, "options": options, "installed": VERSION,
-                                       "pages": {u: None if b is None else b.hex() for u, b in answers.items()},
-                                       "programs": programs, "typed": typed},
-            "result": {"status": status, "said": said, "asked": asked, "ran": ran, "fetched": fetched}}
+                                       "pages": stage.pages(), "programs": programs, "typed": typed},
+            "result": {"status": status, "said": said, "asked": stage.asked, "ran": stage.ran, "fetched": stage.fetched}}
+
+
+NOW = 1765000000.5
+DEB_OWNED = {"which": ["dpkg"], "dpkg": (0, "steelmc: /x\n")}
+# name: (layout, pages, programs, state file before (None for none), turned off)
+APP_CASES = {
+    "app-first-look-newer": ("plain", pages(), DEB_OWNED, None, False),
+    "app-first-look-up-to-date": ("plain", pages(release(VERSION)), DEB_OWNED, None, False),
+    "app-looked-recently": ("plain", pages(), DEB_OWNED, json.dumps({"checked": NOW - 100, "latest": "1.1.0"}), False),
+    "app-looked-a-day-ago": ("plain", pages(), DEB_OWNED, json.dumps({"checked": NOW - 86400, "latest": "1.1.0"}), False),
+    "app-dismissed": ("plain", pages(), DEB_OWNED, json.dumps({"checked": NOW - 10, "latest": "1.2.0", "dismissed": "1.2.0"}),
+                      False),
+    "app-dismissed-an-older-one": ("plain", pages(), DEB_OWNED,
+                                   json.dumps({"checked": NOW - 10, "latest": "1.2.0", "dismissed": "1.1.0"}), False),
+    "app-offline": ("plain", {su.API: None}, DEB_OWNED, None, False),
+    "app-offline-keeps-what-it-knew": ("plain", {su.API: None}, DEB_OWNED,
+                                       json.dumps({"checked": NOW - 90000, "latest": "1.2.0"}), False),
+    "app-release-not-json": ("plain", {su.API: b"<html>"}, DEB_OWNED, None, False),
+    "app-git-clone": ("git", pages(), {}, None, False),
+    "app-copy": ("plain", pages(), {}, None, False),
+    "app-aur-git": ("plain", pages(), {"which": ["pacman"], "pacman": (0, "/x is owned by steelmc-git r101-1\n")}, None, False),
+    "app-make-install": ("make", pages(), {}, None, False),
+    "app-turned-off": ("plain", pages(), DEB_OWNED, None, True),
+    "app-state-not-json": ("plain", pages(), DEB_OWNED, "not json", False),
+    "app-state-not-an-object": ("plain", pages(), DEB_OWNED, "[1, 2]", False),
+}
+DISMISS_CASES = {"dismiss-fresh": None, "dismiss-keeps-the-rest": json.dumps({"checked": NOW, "latest": "1.2.0"}),
+                 "dismiss-replaces-an-older-one": json.dumps({"latest": "1.3.0", "dismissed": "1.2.0"}),
+                 "dismiss-over-a-list": "[1, 2]"}
+
+
+def with_state(before, call):
+    """Runs `call` with the state file holding `before` (None for no file); what it returned, and the file after."""
+    folder = tempfile.mkdtemp(prefix="steelmc-state-")
+    path = os.path.join(folder, "steelmc", "update.json")
+    if before is not None:
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as f:
+            f.write(before)
+    with mock.patch.dict(os.environ, {"XDG_STATE_HOME": folder}):
+        result = call()
+    after = open(path).read() if os.path.exists(path) else None
+    shutil.rmtree(folder)
+    return result, after
+
+
+def app_case(name, layout, answers, programs, before, off):
+    with Stage(layout, answers, programs) as stage:
+        with mock.patch.dict(os.environ, {"STEELMC_NO_UPDATE_CHECK": "1"} if off else {}):
+            offer, after = with_state(before, lambda: su.check_for_app(NOW, stage.fetch, stage.root, stage.run))
+    return {"call": "check_for_app", "args": {"name": name, "layout": layout, "pages": stage.pages(), "programs": programs,
+                                              "installed": VERSION, "now": NOW, "state": before, "off": off},
+            "result": {"offer": offer, "state": after, "ran": stage.ran, "fetched": stage.fetched}}
+
+
+def dismiss_case(name, before):
+    _, after = with_state(before, lambda: su.dismiss("1.2.0"))
+    return {"call": "dismiss", "args": {"name": name, "version": "1.2.0", "state": before}, "result": {"state": after}}
 
 
 def main():
@@ -180,6 +252,8 @@ def main():
     found += [{"call": "checksums", "args": {"text": t}, "result": su.checksums(t)} for t in (
         sums(DEB, RPM), f"{'A' * 64} *{DEB}\nnot a line\n{'b' * 64}  two words here\n\n", "")]
     found += [case(name, *spec) for name, spec in CASES.items()]
+    found += [app_case(name, *spec) for name, spec in APP_CASES.items()]
+    found += [dismiss_case(name, before) for name, before in DISMISS_CASES.items()]
     with open(os.path.join(HERE, "tests", "update.json"), "w") as f:
         json.dump(found, f, indent=1)
         f.write("\n")

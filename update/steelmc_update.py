@@ -207,11 +207,13 @@ def _state_path():
 
 
 def load_state():
+    """What the app's check keeps, or nothing when the file is missing, unreadable or not a JSON object."""
     try:
         with open(_state_path()) as f:
-            return json.load(f)
+            state = json.load(f)
     except (OSError, ValueError):
         return {}
+    return state if isinstance(state, dict) else {}
 
 
 def save_state(state):

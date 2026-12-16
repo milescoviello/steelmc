@@ -11,6 +11,7 @@ pub mod pick;
 pub mod runner;
 pub mod text;
 pub mod theme;
+pub mod update;
 pub mod widgets;
 
 use eframe::egui::{self, Align2, CentralPanel, Context, Frame, Rect, Sense, pos2, vec2};
@@ -19,6 +20,7 @@ use mouse::{MouseDevice, MousePage};
 use other::{DevicesPage, GearDevices};
 use runner::Runner;
 use theme::{ACCENT, CHASSIS, EDGE, MUTED, TEXT, bold_font};
+use update::UpdateBar;
 use widgets::paint::{fill, text_width};
 
 const TAB_HEIGHT: f32 = 38.0;
@@ -30,6 +32,8 @@ pub struct Devices {
     pub gear: Box<dyn GearDevices>,
     /// What was last set on a product through the Other devices page.
     pub remembered: Box<dyn Fn(&str) -> steelmc_common::Json>,
+    /// Where the update notice learns of new releases.
+    pub updates: Box<dyn update::Updates>,
 }
 
 impl Devices {
@@ -39,6 +43,7 @@ impl Devices {
             headset: Box::new(headset::device::Arctis9),
             gear: Box::new(other::device::Steelmc::new()),
             remembered: Box::new(other::device::last_set),
+            updates: Box::new(update::Releases),
         }
     }
 }
@@ -68,6 +73,7 @@ pub struct App {
     pub mouse: MousePage,
     pub headset: HeadsetPage,
     pub other: DevicesPage,
+    pub update_bar: UpdateBar,
     pub tab: Tab,
 }
 
@@ -86,11 +92,15 @@ impl App {
         mouse.refresh();
         headset.refresh();
         other.refresh();
-        App { mouse, headset, other, tab: Tab::Mouse }
+        let launch: update::Launch = Box::new(update::launch_steelmc_update);
+        let mut update_bar = UpdateBar::new(Runner::thread(devices.updates, wake()), Box::new(update::dismiss), launch);
+        update_bar.look();
+        App { mouse, headset, other, update_bar, tab: Tab::Mouse }
     }
 
-    fn tabs(&mut self, ui: &mut egui::Ui) {
-        let bar = Rect::from_min_size(ui.max_rect().min, vec2(ui.max_rect().width(), TAB_HEIGHT));
+    /// The tab bar, `top` points down (under the update notice, when it's showing).
+    fn tabs(&mut self, ui: &mut egui::Ui, top: f32) {
+        let bar = Rect::from_min_size(ui.max_rect().min + vec2(0.0, top), vec2(ui.max_rect().width(), TAB_HEIGHT));
         fill(ui.painter(), bar, EDGE);
         let mut x = bar.left();
         for (tab, name) in TABS {
@@ -118,10 +128,13 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         CentralPanel::default().frame(Frame::new().fill(CHASSIS)).show(ctx, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            self.tabs(ui);
+            let top = self.update_bar.show(ui);
+            self.tabs(ui, top);
             ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-            let page =
-                Rect::from_min_max(pos2(ui.max_rect().left(), ui.max_rect().top() + TAB_HEIGHT), ui.max_rect().max);
+            let page = Rect::from_min_max(
+                pos2(ui.max_rect().left(), ui.max_rect().top() + top + TAB_HEIGHT),
+                ui.max_rect().max,
+            );
             layout::at(ui, page, |ui| match self.tab {
                 Tab::Mouse => self.mouse.show(ui),
                 Tab::Headset => self.headset.show(ui),
@@ -129,6 +142,9 @@ impl eframe::App for App {
             });
         });
         self.other.pump();
+        if self.update_bar.tick() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
         let next = [self.mouse.tick(self.tab == Tab::Mouse), self.headset.tick(self.tab == Tab::Headset)];
         if let Some(at) = next.into_iter().flatten().min() {
             ctx.request_repaint_after(at.saturating_duration_since(std::time::Instant::now()));

@@ -23,6 +23,7 @@ serde_json.workspace = true
 steelmc-devices = { path = "../devices" }
 steelmc-common.workspace = true
 steelmc-hid.workspace = true
+steelmc-update = { path = "../update" }
 
 [dev-dependencies]
 # the screenshots example writes PNG files

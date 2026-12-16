@@ -3,7 +3,9 @@
 //! release's SHA256SUMS and installs it with the package manager. From `make install` it fetches the release's source,
 //! builds it with make and runs make install again. It only ever talks to GitHub.
 
+pub mod app;
 mod kind;
+pub mod real;
 mod release;
 
 pub use kind::{Kind, install_kind};
