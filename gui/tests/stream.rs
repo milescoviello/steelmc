@@ -4,6 +4,8 @@
 use serde_json::{Map, Value, json};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use steelmc_app::keyboard::screen::{WIDTH, image};
 use steelmc_app::keyboard::stream::DepthStream;
@@ -21,7 +23,7 @@ fn script(name: &str, body: &str) -> PathBuf {
 /// The stand-in, run by the shell: a script just written can't be run itself while another test's thread forks
 /// ("text file busy").
 fn stream(path: &Path, retry: Duration) -> DepthStream {
-    DepthStream::new(vec!["/bin/sh".to_owned(), path.to_string_lossy().into_owned()], retry)
+    DepthStream::new(vec!["/bin/sh".to_owned(), path.to_string_lossy().into_owned()], retry, Arc::new(|| {}))
 }
 
 /// Polls for a few seconds, keeping every change, until `done` says so.
@@ -97,12 +99,48 @@ fn stopped_means_stopped() {
 
 #[test]
 fn not_installed_is_quiet() {
-    let mut s = DepthStream::new(vec!["/nonexistent/apex-analog".to_owned()], Duration::from_millis(10));
+    let mut s =
+        DepthStream::new(vec!["/nonexistent/apex-analog".to_owned()], Duration::from_millis(10), Arc::new(|| {}));
     s.start();
     assert!(!s.running());
     std::thread::sleep(Duration::from_millis(30));
     assert_eq!(s.poll(), None);
     assert!(!s.running());
+}
+
+/// It used to try again on every frame it was asked to start, and the window drew every frame to ask.
+#[test]
+fn not_installed_waits_before_trying_again() {
+    let mut s = DepthStream::new(vec!["/nonexistent/apex-analog".to_owned()], Duration::from_secs(3), Arc::new(|| {}));
+    s.start();
+    let next = s.retry_at().expect("a time to try again");
+    assert!(next > Instant::now() + Duration::from_secs(2));
+}
+
+/// The stream sends a frame every 1/60 s; the window wakes only for one that differs from the last, and at the end.
+#[test]
+fn only_a_changed_frame_wakes_the_window() {
+    let frames = "echo '{}'\necho '{}'\necho '{}'\necho '{\"W\": 1.5}'\necho '{\"W\": 1.5}'\nsleep 1\n";
+    let path = script("wakes", frames);
+    let wakes = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&wakes);
+    let wake = Arc::new(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+    });
+    let command = vec!["/bin/sh".to_owned(), path.to_string_lossy().into_owned()];
+    let mut s = DepthStream::new(command, Duration::from_secs(3), wake);
+    let woken = |n: usize| {
+        let end = Instant::now() + Duration::from_secs(3);
+        while wakes.load(Ordering::SeqCst) < n && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        wakes.load(Ordering::SeqCst)
+    };
+    s.start();
+    // the frames come at once, and the end a second later
+    assert_eq!(woken(2), 2, "one for {{}}, one for W");
+    assert_eq!(woken(3), 3, "and one when it ended");
+    s.stop();
 }
 
 #[test]

@@ -32,8 +32,9 @@ use plate::DEPTHS;
 use screen::Screen;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
-use stream::DepthStream;
+use stream::{DepthStream, Wake};
 use words::{BIND_LAYERS, EFFECTS, FEATURES, OTHER_CONTROLS, SCREEN_MODES, SHORTCUT_KINDS};
 
 const SCREEN_POLL: Duration = Duration::from_millis(400);
@@ -73,6 +74,7 @@ pub struct KeyboardPage {
     pub naming: Option<String>,
     stream: Option<DepthStream>,
     stream_command: Option<Vec<String>>,
+    wake: Wake,
     screen_busy: bool,
     next_screen: Option<Instant>,
     pub screen_fb: Option<String>,
@@ -149,7 +151,14 @@ fn choice_of(items: &[(&str, &str)]) -> Choice<String> {
 }
 
 impl KeyboardPage {
-    pub fn new(runner: Job, screen_runner: ScreenJob, confirm: Confirm, stream_command: Option<Vec<String>>) -> Self {
+    /// `wake` is called when the live depths change, from the thread that reads them.
+    pub fn new(
+        runner: Job,
+        screen_runner: ScreenJob,
+        confirm: Confirm,
+        stream_command: Option<Vec<String>>,
+        wake: Wake,
+    ) -> Self {
         let mut deep_depth = Choice::new(std::iter::once(("the bottom (off)".to_owned(), 0.0)));
         deep_depth.items.extend(DEPTHS.iter().map(|mm| (format!("{mm:.1} mm"), *mm)));
         let mut other = Choice::new(std::iter::once(("Or pick another control".to_owned(), None)));
@@ -163,6 +172,7 @@ impl KeyboardPage {
             naming: None,
             stream: None,
             stream_command,
+            wake,
             screen_busy: false,
             next_screen: None,
             screen_fb: None,
@@ -269,8 +279,7 @@ impl KeyboardPage {
         self.watch(visible);
         self.pump();
         let retry = self.stream.as_ref().and_then(DepthStream::retry_at);
-        let stream = self.stream.as_ref().map(|_| Instant::now() + Duration::from_millis(16)).filter(|_| visible);
-        [self.next_screen, retry, stream].into_iter().flatten().min()
+        [self.next_screen, retry].into_iter().flatten().min()
     }
 
     fn watch(&mut self, visible: bool) {
@@ -282,7 +291,8 @@ impl KeyboardPage {
             return;
         }
         if let Some(command) = self.stream_command.clone() {
-            let stream = self.stream.get_or_insert_with(|| DepthStream::new(command, stream::RETRY));
+            let wake = Arc::clone(&self.wake);
+            let stream = self.stream.get_or_insert_with(|| DepthStream::new(command, stream::RETRY, wake));
             stream.start();
             if let Some(depths) = stream.poll() {
                 self.show_depths(&depths);
