@@ -11,7 +11,18 @@
 #   *  crash -> restart after a delay
 
 set -u
-DAEMON="$(dirname "$(readlink -f "$0")")/apex-oledd"
+# beside this script as it was called (~/.local/bin), beside the file it links to, or on PATH (a package's /usr/bin)
+DAEMON=""
+for candidate in "$(dirname "$0")/apex-oledd" "$(dirname "$(readlink -f "$0")")/apex-oledd" "$(command -v apex-oledd)"; do
+    if [ -n "$candidate" ] && [ -x "$candidate" ] && [ ! -d "$candidate" ]; then
+        DAEMON=$candidate
+        break
+    fi
+done
+if [ -z "$DAEMON" ]; then
+    echo "apex-oledd-supervise: apex-oledd isn't installed" >&2
+    exit 1
+fi
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
 LOG="$STATE_DIR/apex-oledd.log"
 mkdir -p "$STATE_DIR"

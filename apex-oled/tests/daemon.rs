@@ -1,4 +1,4 @@
-//! Every call recorded from apex-oledd's building blocks (record_daemon_fixtures.py) must return the same here.
+//! Every call recorded from the Python apex-oledd's building blocks (before it was removed) must return the same here.
 
 use apex_oled::daemon::art::{self, Grey};
 use apex_oled::daemon::config;
@@ -274,7 +274,7 @@ fn config_with(changes: &Value) -> steelmc_common::Json {
     config
 }
 
-/// `count` frames of noise from `seed` on, packed, as record_daemon_fixtures.py writes a video.
+/// `count` frames of noise from `seed` on, packed, as the recording wrote a video.
 fn frames(count: u64, seed: u64) -> Vec<[u8; apex_oled::panel::FB_LEN]> {
     (seed..seed + count).map(|s| pack(&noise(s).pixels)).collect()
 }
@@ -306,7 +306,7 @@ fn canvas(data: &[u8], width: usize, height: usize) -> Canvas {
     c
 }
 
-/// The noise pictures record_daemon_fixtures.py draws on, from Python's random with the same seed.
+/// The noise pictures the recording drew on, from Python's random with the same seed.
 fn noise(seed: u64) -> Canvas {
     let data = python_random_bytes(seed, WIDTH / 8 * HEIGHT);
     canvas(&data, WIDTH, HEIGHT)

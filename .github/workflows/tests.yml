@@ -19,10 +19,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - name: Pillow to record apex-oled, and the libraries apex-oled draws pictures and text with
-        run: |
-          pip install pillow
-          sudo apt-get update && sudo apt-get install -y libturbojpeg0 libfreetype6 libraqm0 libfribidi0
+      - name: the libraries apex-oled draws pictures and text with
+        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 libfreetype6 libraqm0 libfribidi0
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
@@ -32,8 +30,6 @@ jobs:
           python3 arctis/record_fixtures.py
           python3 aerox/record_fixtures.py
           python3 devices/record_fixtures.py
-          python3 apex-oled/record_fixtures.py
-          python3 apex-oled/record_daemon_fixtures.py
           python3 apex-oled/make_unicode_tables.py
           git diff --exit-code -- '*/tests/*.json' apex-oled/src/unicode.rs
 
@@ -112,23 +108,6 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: PYTHONWARNINGS=$TEST_WARNINGS python test_update.py
 
-  apex-oled:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14", "3.15"]
-    defaults:
-      run:
-        working-directory: apex-oled
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: pip install pillow
-      - run: PYTHONWARNINGS=$TEST_WARNINGS python apex-oled-test
-
   gui:
     runs-on: ubuntu-latest
     strategy:
@@ -183,7 +162,7 @@ jobs:
             sudo apt-get update
           fi
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fontconfig
-      - run: pip install PySide6 pillow
+      - run: pip install PySide6
       - name: make install into a folder
         run: make && make DESTDIR="$PWD/root" PREFIX=/usr install
       - name: every command runs from there
@@ -196,7 +175,7 @@ jobs:
           for c in steelmc-update; do
             PYTHONWARNINGS=$TEST_WARNINGS python "root$(readlink "root/usr/bin/$c")" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
           done
-          for c in arctis apex-analog aerox steelmc-devices; do
+          for c in arctis apex-analog aerox steelmc-devices apex-oled apex-oledd; do
             "root/usr/bin/$c" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
           done
           ls root/usr/lib/udev/rules.d/ root/usr/lib/modules-load.d/steelmc.conf root/usr/share/applications/net.local.steelmc.desktop
