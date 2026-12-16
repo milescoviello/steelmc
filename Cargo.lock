@@ -2815,10 +2815,12 @@ name = "steelmc-app"
 version = "0.1.0"
 dependencies = [
  "aerox",
+ "arctis",
  "eframe",
  "png 0.17.16",
  "serde_json",
  "steelmc-common",
+ "steelmc-devices",
  "steelmc-hid",
 ]
 

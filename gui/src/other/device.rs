@@ -1,0 +1,77 @@
+//! The real devices, through the steelmc-devices crate: found in /sys, and opened for each call.
+
+use super::{GearDevices, Scan};
+use steelmc_common::Json;
+use steelmc_devices::definitions::{Covered, Definitions, catalog};
+use steelmc_devices::gear::{Gear, remembered};
+use steelmc_devices::scan::{Found, report, report_url, scan};
+use steelmc_devices::{Error, System};
+use steelmc_hid::Hidraw;
+
+pub struct Steelmc {
+    system: System,
+    definitions: Definitions,
+    /// The last scan's devices, for their reports.
+    found: Vec<Found>,
+}
+
+impl Steelmc {
+    pub fn new() -> Steelmc {
+        Steelmc { system: System::here(), definitions: Definitions::load(), found: Vec::new() }
+    }
+
+    fn open(&self, pid: &str) -> Result<(Gear<'_, Hidraw>, Covered<'_>), Error> {
+        let covered = self
+            .definitions
+            .find(pid)
+            .ok_or_else(|| Error::Message(format!("No definition here covers the product {pid}.")))?;
+        Ok((Gear::open(pid, covered, &self.system, Hidraw::open, std::thread::sleep)?, covered))
+    }
+}
+
+impl Default for Steelmc {
+    fn default() -> Steelmc {
+        Steelmc::new()
+    }
+}
+
+/// What was last set on a product here.
+pub fn last_set(pid: &str) -> Json {
+    remembered(&System::here().remembered, pid)
+}
+
+impl GearDevices for Steelmc {
+    fn scan(&mut self) -> Result<Scan, Error> {
+        let all = scan(&self.system.usb, &catalog(), &self.definitions);
+        self.found = all.into_iter().filter(|f| f.info.get("part") != Some(&Json::from("bootloader"))).collect();
+        let covered = self.definitions.covered().map(|(pid, c)| (pid.to_owned(), c.family.clone(), c.product.clone()));
+        Ok((self.found.iter().map(|f| f.info.clone()).collect(), covered.collect()))
+    }
+
+    fn status(&mut self, pid: &str) -> Result<Json, Error> {
+        let (mut gear, covered) = self.open(pid)?;
+        Ok(Json::obj([
+            ("status", gear.status(covered.product)?),
+            ("battery", gear.battery()?),
+            ("firmware", gear.firmware()?),
+        ]))
+    }
+
+    fn set(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error> {
+        self.open(pid)?.0.set(name, value).map(|_| ())
+    }
+
+    fn save(&mut self, pid: &str) -> Result<(), Error> {
+        self.open(pid)?.0.save()
+    }
+
+    fn report_url(&mut self, found: &Json) -> Result<String, Error> {
+        let device = self
+            .found
+            .iter()
+            .find(|f| f.info == *found)
+            .ok_or_else(|| Error::Message("That device is gone: press Look again.".to_owned()))?;
+        let text = report(device, &remembered(&self.system.remembered, &device.pid()), &self.system);
+        Ok(report_url(device, &text))
+    }
+}

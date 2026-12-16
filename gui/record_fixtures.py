@@ -4,6 +4,7 @@ each step makes, and what the page shows after it (only what changed since the s
 gui.py; CI checks the files are current. Nothing goes on screen, and fakes stand in for every device."""
 import json
 import os
+import re
 import sys
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -12,7 +13,9 @@ sys.path.insert(0, HERE)
 
 import gui  # noqa: E402  (first: it puts the device modules on the path)
 import aerox  # noqa: E402
-from test_gui import FakeMouse, Inline  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton, QSpinBox, QWidget  # noqa: E402
+from test_gui import FakeGearDevices, FakeHeadset, FakeMouse, Inline  # noqa: E402
 
 
 def plain(value):
@@ -163,6 +166,254 @@ MOUSE_CASES = [
 ]
 
 
+# ---- the headset page ----
+
+
+def headset_view(page):
+    return {
+        "connection": page.connection.text(), "firmware": page.firmware.text(), "retry": not page.retry.isHidden(),
+        "content": page.content.isEnabled(), "save": page.save_button.isEnabled(), "status": status(page.status),
+        "link": page.link.text(), "battery": page.battery.text(), "chatmix": page.chatmix.text(),
+        "mic_state": page.mic_state.text(), "sidetone": combo(page.sidetone), "mic": [page.mic.value(), page.mic_label.text()],
+        "surround": page.surround.isChecked(), "sleep": combo(page.sleep), "preset": combo(page.preset),
+        "bands": [slider.value() for slider in page.bands], "band_labels": [label.text() for label in page.band_values],
+    }
+
+
+def band_values(page):
+    """The value shown above each band: the page doesn't keep them, so find them, in the order they were made."""
+    labels = [w for w in page.findChildren(QLabel) if re.fullmatch(r"[+-][0-9]+\.[0-9]", w.text())]
+    assert len(labels) == len(page.bands)
+    return labels
+
+
+def activate(box, value):
+    pick_data(box, value)
+    box.activated.emit(box.currentIndex())
+
+
+def release(slider, value):
+    slider.setValue(value)
+    slider.sliderReleased.emit()
+
+
+def headset_fail(device, message):
+    device.fail = gui.arctis.ArctisError(message) if message else None
+
+
+HEADSET_STEPS = {
+    "refresh": lambda p, d: p.refresh(),
+    "retry": lambda p, d: p.retry.click(),
+    "poll": lambda p, d: p.poll(),
+    "fail": lambda p, d, message: headset_fail(d, message),
+    "data": lambda p, d, changes: d.data.update(changes),
+    "confirm": lambda p, d, answer: setattr(p, "confirm", (lambda *_: answer)),
+    "sidetone": lambda p, d, level: activate(p.sidetone, level),
+    "mic": lambda p, d, value: release(p.mic, value),
+    "surround": lambda p, d: p.surround.click(),
+    "sleep": lambda p, d, minutes: activate(p.sleep, minutes),
+    "preset": lambda p, d, number: activate(p.preset, number),
+    "band": lambda p, d, i, value: p.bands[i].setValue(value),
+    "use_bands": lambda p, d: p.use_bands.click(),
+    "save": lambda p, d: p.save_button.click(),
+}
+
+
+def headset_page():
+    device = FakeHeadset()
+    page = gui.HeadsetPage(device, Inline(), lambda *_: True)
+    page.band_values = band_values(page)
+    return page, device
+
+
+def headset_calls(device):
+    calls, device.calls[:] = list(device.calls), []
+    return plain([list(call) for call in calls])
+
+
+ON = {"ready": True, "connected": True, "rf_status": 1, "battery_mv": 3950, "battery_status": 1, "mic_muted": False, "mic_db": -5,
+      "sidetone_on": True, "sidetone_db": -18, "chat": 70, "game": 30, "mode": 1}
+HEADSET_CASES = [
+    ("loads", []),
+    ("each-control-sends-its-setting", [["sidetone", "high"], ["mic", -12], ["surround"], ["sleep", 0], ["preset", 3],
+                                        ["band", 0, 25], ["use_bands"]]),
+    ("the-same-pick-again-sends-again", [["sidetone", "low"], ["preset", 1], ["sleep", 30]]),
+    ("save-asks-first", [["confirm", False], ["save"], ["confirm", True], ["save"]]),
+    ("headset-off", [["data", {"status": {**ON, "connected": False}}], ["refresh"]]),
+    ("transmitter-starting", [["data", {"status": {"ready": False}}], ["refresh"], ["data", {"status": ON}], ["poll"]]),
+    ("no-transmitter-then-retry", [["fail", "No Arctis 9 transmitter found. Is it plugged in?"], ["refresh"], ["fail", None],
+                                   ["retry"]]),
+    ("poll-shows-the-status", [["data", {"status": {**ON, "chat": 20, "game": 80, "mic_muted": True, "battery_mv": 3601}}],
+                               ["poll"]]),
+    ("poll-failing-says-nothing", [["fail", "lost the transmitter"], ["poll"]]),
+    ("sleep-outside-the-menu", [["data", {"sleep": 2700}], ["refresh"], ["sleep", 45]]),
+    ("sidetone-outside-the-menu", [["data", {"sidetone": -10}], ["refresh"]]),
+    ("refused-write", [["fail", "The transmitter refused it."], ["sidetone", "medium"]]),
+    ("custom-bands-load", [["data", {"bands": [1.5, -2.0, 0.25, 0.35, 0.0, 0.0, 0.0, 0.0, -9.95, 10.0], "preset": 4}],
+                           ["refresh"]]),
+    ("bands-at-the-limits", [["band", 9, -100], ["band", 1, 100], ["band", 2, 150], ["use_bands"]]),
+    ("mic-limits", [["mic", -30], ["mic", 5]]),
+]
+
+
+# ---- the other devices page ----
+
+
+class Gear(FakeGearDevices):
+    """The tests' devices, plus a few more kinds of support, a status to read, and failures on demand."""
+
+    def __init__(self):
+        super().__init__()
+        self.found += [
+            {"id": "1038:1630", "product": "SteelSeries Apex Pro TKL Wireless", "name": "Apex Pro TKL Wireless",
+             "kind": "keyboard", "part": "dongle", "support": "tested"},
+            {"id": "1038:2202", "product": "Arctis Nova 7", "name": "Arctis Nova 7", "kind": "headset", "part": "base station",
+             "support": "experimental"},
+            {"id": "1038:12e0", "product": "Arctis Nova Pro Wireless", "name": "Arctis Nova Pro", "kind": "headset",
+             "part": "headset", "support": "paired", "tools": ["Arctis Nova Pro base station"]},
+            {"id": "1038:12e1", "product": None, "name": "Arctis Nova Pro", "kind": "headset", "part": "headset",
+             "support": "paired"},
+            {"id": "1038:1858", "product": "SteelSeries Aerox 9 Wireless", "name": "Aerox 9 Wireless", "kind": "mouse",
+             "part": "device", "support": "full"},
+            {"id": "1038:1859", "product": "Arctis 9 dongle", "name": None, "kind": "headset", "part": "dongle",
+             "support": "part of a supported device"},
+        ]
+        self.report = {"status": {}, "battery": {"percent": 70, "charging": True}, "firmware": "1.2"}
+        self.fail = None
+
+    def failing(self):
+        if self.fail:
+            raise gui.gear.GearError(self.fail)
+
+    def status(self, pid):
+        self.failing()
+        return self.report
+
+    def set(self, pid, name, value):
+        self.failing()
+        super().set(pid, name, value)
+
+    def save(self, pid):
+        self.failing()
+        super().save(pid)
+
+    def report_url(self, device):
+        self.failing()
+        return super().report_url(device)
+
+
+def widget_view(w):
+    if isinstance(w, QLabel):
+        return ["title" if w.objectName() == "title" else "label", w.text()]
+    if isinstance(w, QPushButton):
+        return ["button", w.text(), w.objectName() == "primary", w.isEnabled()]
+    if isinstance(w, QComboBox):
+        return ["combo", w.isEditable(), w.currentText(), [w.itemText(i) for i in range(w.count())]]
+    if isinstance(w, QSpinBox):
+        return ["spin", w.value(), w.minimum(), w.maximum(), w.singleStep()]
+    if isinstance(w, QLineEdit):
+        return ["edit", w.text(), w.placeholderText()]
+    return [type(w).__name__]
+
+
+def shown_children(page, frame):
+    return [w for w in frame.findChildren(QWidget, options=Qt.FindDirectChildrenOnly) if w.isVisibleTo(page)]
+
+
+def devices_view(page):
+    return {
+        "list": [widget_view(w) for w in shown_children(page, page.list_panel)],
+        "current": page.current["id"] if page.current else None, "inputs": list(page.inputs),
+        "detail": [widget_view(w) for w in shown_children(page, page.detail)], "status": status(page.status),
+    }
+
+
+def detail_button(page, text):
+    return next(w for w in shown_children(page, page.detail) if isinstance(w, QPushButton) and w.text() == text)
+
+
+def list_button(page, index):
+    return [w for w in shown_children(page, page.list_panel) if isinstance(w, QPushButton)][index]
+
+
+def set_input(page, name, value):
+    widget = page.inputs[name]
+    if isinstance(widget, QSpinBox):
+        widget.setValue(value)
+    elif isinstance(widget, QComboBox):
+        widget.setCurrentText(value)
+    else:
+        widget.setText(value)
+
+
+def apply_row(page, name):
+    """Click the Set (or Do it) button on this setting's row of the grid, as the page numbers its rows."""
+    grid = next(item.layout() for item in (page.detail.layout().itemAt(i) for i in range(page.detail.layout().count()))
+                if item.layout() is not None and hasattr(item.layout(), "itemAtPosition"))
+    family = page.covered[page.current["id"].split(":")[1]][0]
+    row = list(family["settings"]).index(name)
+    grid.itemAtPosition(row, 2).widget().click()
+
+
+DEVICES_STEPS = {
+    "refresh": lambda p, d: p.refresh(),
+    "pick": lambda p, d, index: list_button(p, index).click(),
+    "input": lambda p, d, name, value: set_input(p, name, value),
+    "apply": lambda p, d, label: apply_row(p, label),
+    "click": lambda p, d, text: detail_button(p, text).click(),
+    "status": lambda p, d, report: setattr(d, "report", report),
+    "fail": lambda p, d, message: setattr(d, "fail", message),
+    "unplug": lambda p, d, index: d.found.pop(index),
+    "browser": lambda p, d, works: setattr(p, "open_url", (lambda url: works)),
+    "confirm": lambda p, d, answer: setattr(p, "confirm", (lambda *_: answer)),
+}
+
+
+def devices_page():
+    device = Gear()
+    page = gui.DevicesPage(device, Inline(), lambda *_: True, open_url=lambda url: True)
+    device.data = {"found": device.found, "covered": device.covered, "remembered": {"1824": {"polling_rate": "500"}},
+                   "report": device.report}
+    return page, device
+
+
+def devices_calls(device):
+    calls, device.calls[:] = list(device.calls), []
+    return plain([list(call) for call in calls])
+
+
+DEVICES_CASES = [
+    ("lists-what-is-plugged-in", []),
+    ("rival-settings-from-its-definition", [["pick", 0], ["input", "polling_rate", "1000"], ["apply", "polling_rate"]]),
+    ("every-setting-of-the-rival", [["pick", 0], ["input", "sensitivity", "400,800"], ["apply", "sensitivity"],
+                                    ["input", "sensitivity", ""], ["apply", "sensitivity"]]),
+    ("report-how-it-went", [["pick", 0], ["click", "Report how it went"]]),
+    ("no-browser", [["browser", False], ["pick", 0], ["click", "Report how it went"]]),
+    ("ask-for-an-unsupported-one", [["pick", 2], ["click", "Ask for it"]]),
+    ("one-with-its-own-tab", [["pick", 1]]),
+    ("paired-headsets", [["pick", 5], ["pick", 6]]),
+    ("part-of-another", [["pick", 8]]),
+    ("tried-on-a-real-one", [["pick", 3]]),
+    ("headset-with-presets", [["pick", 4]]),
+    ("read-status-and-save", [["pick", 0], ["click", "Read battery and status"], ["click", "Save to device"]]),
+    ("save-asks-first", [["confirm", False], ["pick", 0], ["click", "Save to device"]]),
+    ("status-in-every-shape", [["pick", 0],
+                               ["status", {"status": {"connected": False, "battery": 40}}], ["click", "Read battery and status"],
+                               ["status", {"status": {"battery": 40, "charging": True, "chat": 30, "game": 70}}],
+                               ["click", "Read battery and status"],
+                               ["status", {"status": {"left_battery": 80, "right_battery": 75}, "firmware": "2.0.1"}],
+                               ["click", "Read battery and status"],
+                               ["status", {"status": {}}], ["click", "Read battery and status"]]),
+    ("failures-are-messages", [["fail", "The Rival 3 isn't plugged in, or its control interface isn't there."], ["pick", 0],
+                               ["click", "Read battery and status"], ["input", "polling_rate", "125"],
+                               ["apply", "polling_rate"], ["click", "Save to device"], ["click", "Report how it went"]]),
+    ("look-again-keeps-the-pick", [["pick", 0], ["refresh"]]),
+    ("unplugged-while-picked", [["pick", 0], ["unplug", 0], ["refresh"]]),
+    ("nothing-plugged-in", [["unplug", 0], ["unplug", 0], ["unplug", 0], ["unplug", 0], ["unplug", 0], ["unplug", 0],
+                            ["unplug", 0], ["unplug", 0], ["unplug", 0], ["refresh"]]),
+]
+
+
 # ---- running the cases ----
 
 
@@ -197,3 +448,5 @@ def save(name, recording):
 if __name__ == "__main__":
     os.makedirs(os.path.join(HERE, "tests"), exist_ok=True)
     save("mouse.json", record(MOUSE_CASES, mouse_page, MOUSE_STEPS, mouse_view, mouse_calls))
+    save("headset.json", record(HEADSET_CASES, headset_page, HEADSET_STEPS, headset_view, headset_calls))
+    save("devices.json", record(DEVICES_CASES, devices_page, DEVICES_STEPS, devices_view, devices_calls))

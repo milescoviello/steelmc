@@ -152,42 +152,47 @@ pub fn slider(ui: &mut Ui, value: &mut i64, range: RangeInclusive<i64>, vertical
 }
 
 fn paint_slider(ui: &Ui, response: &Response, rect: Rect, at: f32, vertical: bool, enabled: bool) {
+    if vertical {
+        paint_upright(ui, rect, at, enabled);
+        return;
+    }
     let p = ui.painter();
-    let lit = if enabled { ACCENT } else { LIGHT };
-    let (groove, filled, handle) = if vertical {
-        let x = rect.center().x.round();
-        let groove = Rect::from_min_max(pos2(x - 3.0, rect.top()), pos2(x + 3.0, rect.bottom()));
-        let y = (rect.bottom() - at).round();
-        (
-            groove,
-            Rect::from_min_max(pos2(groove.left(), y), groove.max),
-            Rect::from_min_max(pos2(rect.left(), y - 6.0), pos2(rect.right(), y + 6.0)),
-        )
-    } else {
-        let y = rect.center().y.round();
-        let groove = Rect::from_min_max(pos2(rect.left(), y - 3.0), pos2(rect.right(), y + 3.0));
-        let x = (rect.left() + at).round();
-        (
-            groove,
-            Rect::from_min_max(groove.min, pos2(x, groove.bottom())),
-            Rect::from_min_max(pos2(x - 6.0, rect.top()), pos2(x + 6.0, rect.bottom())),
-        )
-    };
+    let y = rect.center().y.round();
+    let groove = Rect::from_min_max(pos2(rect.left(), y - 3.0), pos2(rect.right(), y + 3.0));
+    let x = (rect.left() + at).round();
     fill(p, groove, EDGE);
     fill(p, Rect::from_min_max(pos2(groove.left(), groove.bottom() - 1.0), groove.max), LIGHT);
-    fill(p, filled, lit);
+    fill(p, Rect::from_min_max(groove.min, pos2(x, groove.bottom())), if enabled { ACCENT } else { LIGHT });
+    let handle = Rect::from_min_max(pos2(x - 6.0, rect.top()), pos2(x + 6.0, rect.bottom()));
     let focus = enabled && response.has_focus();
     fill(p, handle, if focus { ACCENT } else { EDGE });
-    fill(
-        p,
-        Rect::from_min_max(handle.min, pos2(handle.right(), handle.top() + 1.0)),
-        if focus {
-            ACCENT
-        } else if enabled {
-            LIGHT
-        } else {
-            OFF
-        },
-    );
+    let top = if focus {
+        ACCENT
+    } else if enabled {
+        LIGHT
+    } else {
+        OFF
+    };
+    fill(p, Rect::from_min_max(handle.min, pos2(handle.right(), handle.top() + 1.0)), top);
     fill(p, inset(handle, 1.0, 1.0, 1.0, 2.0), if enabled { CAP_HOVER } else { OFF });
 }
+
+/// An upright slider, in the plain style Qt gives the equalizer: a thin groove, blue below a small grey handle.
+fn paint_upright(ui: &Ui, rect: Rect, at: f32, enabled: bool) {
+    let p = ui.painter();
+    let x = rect.center().x.round();
+    let y = (rect.bottom() - at).round();
+    let groove = Rect::from_min_max(pos2(x - 2.0, rect.top() + 6.0), pos2(x + 2.0, rect.bottom() - 6.0));
+    fill(p, Rect::from_min_max(groove.min, pos2(groove.right(), y)), GROOVE);
+    fill(p, Rect::from_min_max(pos2(groove.left(), y), groove.max), if enabled { LIT_GROOVE } else { LIGHT });
+    let handle = Rect::from_min_max(pos2(x - 6.0, y - 6.0), pos2(x + 6.0, y + 6.0));
+    fill(p, handle, HANDLE_EDGE);
+    fill(p, inset(handle, 1.0, 1.0, 1.0, 1.0), HANDLE_LIGHT);
+    fill(p, inset(handle, 2.0, 2.0, 2.0, 2.0), if enabled { HANDLE } else { OFF });
+}
+
+const GROOVE: eframe::egui::Color32 = eframe::egui::Color32::from_rgb(0x3a, 0x3c, 0x3f);
+const LIT_GROOVE: eframe::egui::Color32 = eframe::egui::Color32::from_rgb(0x45, 0x69, 0xe5);
+const HANDLE: eframe::egui::Color32 = eframe::egui::Color32::from_rgb(0x4a, 0x4d, 0x51);
+const HANDLE_LIGHT: eframe::egui::Color32 = eframe::egui::Color32::from_rgb(0x5a, 0x5d, 0x61);
+const HANDLE_EDGE: eframe::egui::Color32 = eframe::egui::Color32::from_rgb(0x3d, 0x40, 0x43);

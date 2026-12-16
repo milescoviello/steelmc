@@ -1,4 +1,6 @@
 //! Replaying what record_fixtures.py recorded from gui.py: each step's device calls, and what the page shows after it.
+// Each test file uses its own part of this.
+#![allow(dead_code)]
 
 use serde_json::{Map, Value};
 

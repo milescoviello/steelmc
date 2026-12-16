@@ -1,0 +1,152 @@
+//! The other devices page on screen: what's plugged in on the left, the picked one's settings on the right.
+
+use super::input::{Input, Setting};
+use super::{Detail, DevicesPage, name_of};
+use crate::layout::{at, page_rect, rows_with};
+use crate::widgets::button::Button;
+use crate::widgets::choice::{combo, editable};
+use crate::widgets::edit::line_edit;
+use crate::widgets::number::{Spin, spin_int};
+use crate::widgets::panel::{heading, line, muted, note, split, status, well};
+use eframe::egui::{Align, Layout, Rect, Ui, pos2, vec2};
+
+const REPORT_TIP: &str = "Opens a GitHub issue in your browser with what Linux knows about this device filled in. \
+                          Nothing is sent until you press Submit there.";
+
+impl DevicesPage {
+    pub fn show(&mut self, ui: &mut Ui) {
+        if let Some(pid) = crate::ask::dialog(ui.ctx(), &mut self.asking) {
+            self.save_now(pid);
+        }
+        let (top, body, bottom) = rows_with(page_rect(ui), 19.0);
+        at(ui, top, |ui| {
+            ui.horizontal_centered(|ui| {
+                heading(ui, "Other devices");
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if Button::new("Look again").show(ui).clicked() {
+                        self.refresh();
+                    }
+                });
+            });
+        });
+        at(ui, body, |ui| {
+            let columns = split(ui, &[2.0, 5.0], 10.0, body.height());
+            at(ui, columns[0], |ui| well(ui, columns[0].size(), Some("Plugged in"), |ui| self.list(ui)));
+            at(ui, columns[1], |ui| well(ui, columns[1].size(), None, |ui| self.detail(ui)));
+        });
+        at(ui, bottom, |ui| status(ui, &self.status));
+    }
+
+    fn list(&mut self, ui: &mut Ui) {
+        if self.found.is_empty() {
+            muted(ui, "No SteelSeries devices found.");
+        }
+        let width = ui.available_width();
+        for found in self.found.clone() {
+            let name = name_of(&found);
+            let id = found.get("id").map(steelmc_common::Json::py_str).unwrap_or_default();
+            let (_, rect) = ui.allocate_space(vec2(width, 30.0));
+            if Button::new(&name).show_in(ui, rect).on_hover_text(id).clicked() {
+                self.show_device(Some(found.clone()));
+            }
+            note(ui, &self.support_note(&found));
+        }
+    }
+
+    fn detail(&mut self, ui: &mut Ui) {
+        match self.detail.clone() {
+            Detail::Nothing => muted(ui, "Pick a device on the left."),
+            Detail::Elsewhere { title, note: text } => {
+                heading(ui, &title);
+                muted(ui, &text);
+            }
+            Detail::Unsupported { title } => {
+                heading(ui, &title);
+                note(ui, "This one isn't supported yet. Ask for it: the report says what's needed to add it.");
+                if Button::new("Ask for it").show(ui).on_hover_text(REPORT_TIP).clicked() {
+                    self.send_report();
+                }
+            }
+            Detail::Settings { title, warning, can_read, can_save, .. } => {
+                heading(ui, &title);
+                note(ui, &warning);
+                note(ui, &self.readout.clone());
+                if can_read && Button::new("Read battery and status").show(ui).clicked() {
+                    self.read_status();
+                }
+                self.grid(ui);
+                self.report_row(ui, can_save);
+            }
+        }
+    }
+
+    /// Label, field and button for each setting, the fields lined up in one column.
+    fn grid(&mut self, ui: &mut Ui) {
+        let font = crate::theme::body_font();
+        let labels =
+            self.inputs.iter().map(|s| crate::widgets::paint::text_width(ui, &s.label, &font)).fold(0.0, f32::max);
+        let mut apply = None;
+        ui.spacing_mut().item_spacing.y = 6.0;
+        for (i, setting) in self.inputs.iter_mut().enumerate() {
+            line(ui, 32.0, |ui| {
+                crate::widgets::panel::cell(ui, labels + 8.0, |ui| muted(ui, &setting.label));
+                let button = Button::new(if matches!(setting.input, Input::Action) { "Do it" } else { "Set" });
+                let field = ui.available_width() - button.width(ui) - 8.0;
+                field_for(ui, setting, field);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if button.show(ui).clicked() {
+                        apply = Some(i);
+                    }
+                });
+            });
+        }
+        ui.spacing_mut().item_spacing.y = 8.0;
+        if let Some(i) = apply {
+            self.apply(i);
+        }
+    }
+
+    fn report_row(&mut self, ui: &mut Ui, can_save: bool) {
+        let area = ui.max_rect();
+        let row = Rect::from_min_max(pos2(area.left(), area.bottom() - 30.0), area.max);
+        at(ui, row, |ui| {
+            ui.horizontal(|ui| {
+                if Button::new("Report how it went").show(ui).on_hover_text(REPORT_TIP).clicked() {
+                    self.send_report();
+                }
+                if can_save {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if Button::new("Save to device").primary().show(ui).clicked() {
+                            self.save();
+                        }
+                    });
+                }
+            });
+        });
+    }
+}
+
+fn field_for(ui: &mut Ui, setting: &mut Setting, width: f32) {
+    match &mut setting.input {
+        Input::Choice(choice) => {
+            combo(ui, choice, true, Some(width));
+        }
+        Input::Number { value, min, max, step } => {
+            let spec = Spin { min: *min as f64, max: *max as f64, step: *step as f64, decimals: 0, suffix: "" };
+            spin_int(ui, value, &spec, Some(width));
+        }
+        Input::Text { text, placeholder } => {
+            line_edit(ui, text, placeholder, Some(width));
+        }
+        Input::Editable { text, items, placeholder, tip } => {
+            let presets: Vec<&str> = items.iter().map(String::as_str).collect();
+            let response = editable(ui, text, &presets, placeholder, width);
+            if !tip.is_empty() {
+                response.on_hover_text(tip.as_str());
+            }
+        }
+        Input::Action => {
+            ui.add_space(width);
+        }
+    }
+}
