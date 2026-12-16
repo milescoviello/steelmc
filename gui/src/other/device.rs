@@ -4,7 +4,7 @@ use super::{GearDevices, Scan};
 use steelmc_common::Json;
 use steelmc_devices::definitions::{Covered, Definitions, catalog};
 use steelmc_devices::gear::{Gear, remembered};
-use steelmc_devices::scan::{Found, report, report_url, scan};
+use steelmc_devices::scan::{Found, report, report_url, report_url_with, scan};
 use steelmc_devices::{Error, System};
 use steelmc_hid::Hidraw;
 
@@ -61,17 +61,33 @@ impl GearDevices for Steelmc {
         self.open(pid)?.0.set(name, value).map(|_| ())
     }
 
+    fn apply(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error> {
+        self.open(pid)?.0.apply(name, value).map(|_| ())
+    }
+
     fn save(&mut self, pid: &str) -> Result<(), Error> {
         self.open(pid)?.0.save()
     }
 
     fn report_url(&mut self, found: &Json) -> Result<String, Error> {
-        let device = self
-            .found
-            .iter()
-            .find(|f| f.info == *found)
-            .ok_or_else(|| Error::Message("That device is gone: press Look again.".to_owned()))?;
+        let device = self.found(found)?;
         let text = report(device, &remembered(&self.system.remembered, &device.pid()), &self.system);
         Ok(report_url(device, &text))
+    }
+
+    fn check_report_url(&mut self, found: &Json, tried: &str) -> Result<String, Error> {
+        let device = self.found(found)?;
+        let text = report(device, &remembered(&self.system.remembered, &device.pid()), &self.system);
+        Ok(report_url_with(device, Some(tried), &text))
+    }
+}
+
+impl Steelmc {
+    /// The last scan's device with these details.
+    fn found(&self, found: &Json) -> Result<&Found, Error> {
+        self.found
+            .iter()
+            .find(|f| f.info == *found)
+            .ok_or_else(|| Error::Message("That device is gone: press Look again.".to_owned()))
     }
 }

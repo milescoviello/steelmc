@@ -206,10 +206,32 @@ pub fn run<T: Transport>(
     outcomes
 }
 
-const STOPPED: &str = "not tried: the check was stopped";
+/// Why a setting after a stop wasn't tried.
+pub const STOPPED: &str = "not tried: the check was stopped";
+/// Why a setting the owner said no to wasn't tried.
+pub const SKIPPED: &str = "not tried: skipped";
+
+/// The next setting to try: each one before it that can't be tried goes into `outcomes` with why. None at the end.
+pub fn next(plan: &[(String, Result<Trial, String>)], outcomes: &mut Vec<(String, Outcome)>) -> Option<usize> {
+    while let Some((name, trial)) = plan.get(outcomes.len()) {
+        match trial {
+            Ok(_) => return Some(outcomes.len()),
+            Err(why) => outcomes.push((name.clone(), Outcome::NotTried(why.clone()))),
+        }
+    }
+    None
+}
+
+/// Every setting left, once the owner stops: those it would have tried marked stopped, the rest with why.
+pub fn stop(plan: &[(String, Result<Trial, String>)], outcomes: &mut Vec<(String, Outcome)>) {
+    for (name, trial) in &plan[outcomes.len().min(plan.len())..] {
+        let why = trial.as_ref().err().cloned().unwrap_or_else(|| STOPPED.to_owned());
+        outcomes.push((name.clone(), Outcome::NotTried(why)));
+    }
+}
 
 /// What a trial will do, for the owner to say yes or no to.
-fn describe(trial: &Trial, saves: bool) -> String {
+pub fn describe(trial: &Trial, saves: bool) -> String {
     let what = match &trial.value {
         Some(value) => format!("sets it to {value}"),
         None => "runs it".to_owned(),
@@ -233,16 +255,12 @@ fn try_one<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial, owner: &mut dyn 
         return None;
     }
     if answer.starts_with('n') {
-        return Some(Outcome::NotTried("not tried: skipped".to_owned()));
+        return Some(Outcome::NotTried(SKIPPED.to_owned()));
     }
     if let Err(e) = gear.apply(&trial.setting, trial.value.as_deref()) {
         return Some(Outcome::Failed(e.to_string()));
     }
-    let question = match &trial.value {
-        Some(value) => format!("Did it change to {value}? [y/n/?] "),
-        None => "Did that happen? [y/n/?] ".to_owned(),
-    };
-    let seen = match owner.ask(&question).map(|a| a.trim().to_lowercase()) {
+    let seen = match owner.ask(&format!("{} [y/n/?] ", question(trial))).map(|a| a.trim().to_lowercase()) {
         Some(a) if a.starts_with('y') => Some(true),
         Some(a) if a.starts_with('n') => Some(false),
         _ => None,
@@ -250,19 +268,41 @@ fn try_one<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial, owner: &mut dyn 
     Some(Outcome::Sent { seen, back: put_back(gear, trial) })
 }
 
-fn put_back<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial) -> Restored {
-    let sent = match &trial.back {
-        Back::Value(value, _) => gear.apply(&trial.setting, Some(value)),
-        Back::Lighting(action) => gear.apply(action, None),
-        Back::Nothing => return Restored::NotNeeded,
-        Back::Unknown => return Restored::Unknown,
-    };
-    sent.map_or_else(|e| Restored::Failed(e.to_string()), |_| Restored::Done)
+/// What the owner is asked once a trial is sent.
+pub fn question(trial: &Trial) -> String {
+    match &trial.value {
+        Some(value) => format!("Did it change to {value}?"),
+        None => "Did that happen?".to_owned(),
+    }
 }
 
-/// The results as a table for an issue's "What you tried".
-pub fn results_table(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> String {
-    let mut lines = vec!["| Setting | Tried | Took? | Put back |".to_owned(), "|---|---|---|---|".to_owned()];
+/// The setting and value that put a trial back, or how it went without sending anything.
+pub fn back_command(trial: &Trial) -> Result<(String, Option<String>), Restored> {
+    match &trial.back {
+        Back::Value(value, _) => Ok((trial.setting.clone(), Some(value.clone()))),
+        Back::Lighting(action) => Ok((action.clone(), None)),
+        Back::Nothing => Err(Restored::NotNeeded),
+        Back::Unknown => Err(Restored::Unknown),
+    }
+}
+
+fn put_back<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial) -> Restored {
+    match back_command(trial) {
+        Ok((setting, value)) => {
+            gear.apply(&setting, value.as_deref()).map_or_else(|e| Restored::Failed(e.to_string()), |_| Restored::Done)
+        }
+        Err(restored) => restored,
+    }
+}
+
+/// The results for an issue's "What you tried": a heading and the table.
+pub fn tried_text(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> String {
+    format!("Guided check:\n\n{}", results_table(plan, outcomes))
+}
+
+/// Each setting's results: its name, what was tried, whether it took, and what was put back.
+pub fn result_rows(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> Vec<[String; 4]> {
+    let mut rows = Vec::new();
     for ((name, trial), (_, outcome)) in plan.iter().zip(outcomes) {
         let tried =
             trial.as_ref().ok().map_or_else(String::new, |t| t.value.clone().unwrap_or_else(|| "ran it".into()));
@@ -271,8 +311,15 @@ pub fn results_table(plan: &[(String, Result<Trial, String>)], outcomes: &[(Stri
             Outcome::Failed(e) => (format!("failed: {e}"), String::new()),
             Outcome::NotTried(why) => (why.clone(), String::new()),
         };
-        lines.push(format!("| {name} | {tried} | {took} | {back} |"));
+        rows.push([name.clone(), tried, took, back]);
     }
+    rows
+}
+
+/// The results as a table for an issue's "What you tried".
+pub fn results_table(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> String {
+    let mut lines = vec!["| Setting | Tried | Took? | Put back |".to_owned(), "|---|---|---|---|".to_owned()];
+    lines.extend(result_rows(plan, outcomes).iter().map(|[a, b, c, d]| format!("| {a} | {b} | {c} | {d} |")));
     lines.join("\n")
 }
 

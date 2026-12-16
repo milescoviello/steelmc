@@ -6,11 +6,14 @@ mod support;
 use serde_json::{Map, Value, json};
 use std::sync::{Arc, Mutex};
 use steelmc_app::ask::Confirm;
+use steelmc_app::other::guided::Stage;
 use steelmc_app::other::input::{Input, at};
 use steelmc_app::other::{Detail, DevicesPage, GearDevices, Scan, name_of};
 use steelmc_app::runner::Runner;
 use steelmc_common::Json;
 use steelmc_devices::Error;
+use steelmc_devices::check::{self, Back, Outcome, Restored, SKIPPED, Trial};
+use steelmc_devices::definitions::Covered;
 use support::{arg_bool, arg_i64, arg_str};
 
 struct State {
@@ -57,6 +60,19 @@ impl GearDevices for FakeGear {
         self.failing()?;
         self.state().calls.push(json!(["save", pid]));
         Ok(())
+    }
+
+    fn apply(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error> {
+        self.failing()?;
+        self.state().calls.push(json!(["apply", pid, name, value]));
+        Ok(())
+    }
+
+    fn check_report_url(&mut self, found: &Json, tried: &str) -> Result<String, Error> {
+        self.failing()?;
+        let id = at(found, "id").py_str();
+        self.state().calls.push(json!(["check_report", id, tried]));
+        Ok(format!("https://example/issue?device={id}&checked"))
     }
 
     fn report_url(&mut self, found: &Json) -> Result<String, Error> {
@@ -249,4 +265,122 @@ fn every_recorded_devices_case() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/devices.json");
     let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
     support::check_all(&recording.cases, |case| run(at(&ordered, "device"), &recording.start, case));
+}
+
+/// The Other devices page on the recording's devices, with a Rival 3 (1038:1824) shown.
+fn rival_shown() -> (DevicesPage, Arc<Mutex<State>>) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/devices.json");
+    let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let device = at(&ordered, "device").clone();
+    let state = Arc::new(Mutex::new(State {
+        found: at(&device, "found").as_list().unwrap_or_default().to_vec(),
+        covered: at(&device, "covered").clone(),
+        report: at(&device, "report").clone(),
+        calls: Vec::new(),
+        fail: None,
+    }));
+    let remembered = at(&device, "remembered").clone();
+    let mut page = DevicesPage::new(
+        Runner::inline(Box::new(FakeGear(state.clone()))),
+        Confirm::Always(true),
+        Box::new(|_| true),
+        Box::new(move |pid| at(&remembered, pid).clone()),
+    );
+    page.refresh();
+    page.pump();
+    let rival = page.found.iter().find(|f| at(f, "id").py_str() == "1038:1824").cloned();
+    page.show_device(rival);
+    (page, state)
+}
+
+fn calls(state: &Arc<Mutex<State>>) -> Vec<Value> {
+    std::mem::take(&mut state.lock().unwrap().calls)
+}
+
+/// What the check would try on the Rival 3, from the same plan the page makes.
+fn rival_plan(page: &DevicesPage) -> Vec<(String, Result<Trial, String>)> {
+    let (_, family, product) = page.covering("1824").unwrap();
+    check::plan(Covered { family, product }, &Json::obj([("polling_rate", Json::from("500"))]))
+}
+
+fn apply(name: &str, value: Option<&str>) -> Value {
+    json!(["apply", "1824", name, value])
+}
+
+#[test]
+fn a_check_tries_a_setting_asks_and_puts_it_back() {
+    let (mut page, state) = rival_shown();
+    let plan = rival_plan(&page);
+    page.start_check();
+    // the button mappings are left alone, so the first offer is the next setting
+    assert_eq!(page.guided.as_ref().unwrap().stage, Stage::Offer(1));
+    let first = plan[1].1.clone().unwrap();
+    page.try_setting();
+    page.pump();
+    assert_eq!(page.guided.as_ref().unwrap().stage, Stage::Asking(1));
+    assert_eq!(calls(&state), [apply(&first.setting, first.value.as_deref())]);
+    page.answer(Some(true));
+    page.pump();
+    let (setting, value) = check::back_command(&first).unwrap();
+    assert_eq!(calls(&state), [apply(&setting, value.as_deref())]);
+    let guided = page.guided.as_ref().unwrap();
+    assert_eq!(guided.outcomes[1].1, Outcome::Sent { seen: Some(true), back: Restored::Done });
+    assert_eq!(guided.stage, Stage::Offer(2));
+    page.skip_setting();
+    assert_eq!(page.guided.as_ref().unwrap().outcomes[2].1, Outcome::NotTried(SKIPPED.into()));
+    assert!(calls(&state).is_empty(), "a skipped setting sends nothing");
+}
+
+#[test]
+fn leaving_a_check_while_it_waits_for_an_answer_puts_the_setting_back() {
+    let (mut page, state) = rival_shown();
+    let plan = rival_plan(&page);
+    page.start_check();
+    page.skip_setting();
+    page.skip_setting();
+    // the polling rate was last set to 500 here, so that's what goes back
+    let polling = plan[3].1.clone().unwrap();
+    assert_eq!(
+        (polling.setting.as_str(), &polling.back),
+        ("polling_rate", &Back::Value("500".into(), "last set here"))
+    );
+    page.try_setting();
+    page.pump();
+    calls(&state);
+    page.show_device(None);
+    page.pump();
+    assert!(page.guided.is_none());
+    assert_eq!(calls(&state), [apply("polling_rate", Some("500"))]);
+}
+
+#[test]
+fn stopping_marks_the_rest_and_the_report_carries_the_results() {
+    let (mut page, state) = rival_shown();
+    let plan = rival_plan(&page);
+    page.start_check();
+    page.stop_check();
+    let guided = page.guided.as_ref().unwrap();
+    assert_eq!(guided.stage, Stage::Done);
+    let mut want = Vec::new();
+    check::stop(&plan, &mut want);
+    assert_eq!(guided.outcomes, want);
+    let tried = check::tried_text(&plan, &want);
+    page.report_check();
+    page.pump();
+    assert_eq!(calls(&state), [json!(["check_report", "1038:1824", tried])]);
+    assert_eq!(page.status.text, "The report is open in your browser. Nothing is sent until you press Submit there.");
+    page.end_check();
+    assert!(page.guided.is_none());
+}
+
+#[test]
+fn a_setting_the_device_refuses_is_marked_failed_and_the_check_goes_on() {
+    let (mut page, state) = rival_shown();
+    page.start_check();
+    state.lock().unwrap().fail = Some("The Rival 3 didn't answer.".into());
+    page.try_setting();
+    page.pump();
+    let guided = page.guided.as_ref().unwrap();
+    assert_eq!(guided.outcomes[1].1, Outcome::Failed("The Rival 3 didn't answer.".into()));
+    assert_eq!(guided.stage, Stage::Offer(2));
 }

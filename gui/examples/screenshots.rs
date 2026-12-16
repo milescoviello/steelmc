@@ -76,6 +76,14 @@ impl GearDevices for SampleGear {
         Ok(())
     }
 
+    fn apply(&mut self, _pid: &str, _name: &str, _value: Option<&str>) -> Result<(), steelmc_devices::Error> {
+        Ok(())
+    }
+
+    fn check_report_url(&mut self, _found: &Json, _tried: &str) -> Result<String, steelmc_devices::Error> {
+        Ok(String::new())
+    }
+
     fn report_url(&mut self, _found: &Json) -> Result<String, steelmc_devices::Error> {
         Ok(String::new())
     }
@@ -158,7 +166,7 @@ fn recorded_device(name: &str) -> Value {
 /// Each shot: its file name, and what to set up before taking it.
 type Shot = (&'static str, fn(&mut App));
 
-const SHOTS: [Shot; 10] = [
+const SHOTS: [Shot; 12] = [
     ("sample-mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -199,6 +207,8 @@ const SHOTS: [Shot; 10] = [
         let rival = app.other.found.first().cloned();
         app.other.show_device(rival);
     }),
+    ("sample-devices-check.png", |app| app.other.start_check()),
+    ("sample-devices-check-done.png", |app| app.other.stop_check()),
 ];
 
 struct Shooter {

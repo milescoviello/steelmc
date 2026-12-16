@@ -12,6 +12,8 @@ use eframe::egui::{Align, Layout, Rect, Ui, pos2, vec2};
 
 const REPORT_TIP: &str = "Opens a GitHub issue in your browser with what Linux knows about this device filled in. \
                           Nothing is sent until you press Submit there.";
+const CHECK_TIP: &str = "Tries each setting with you watching, one at a time, and puts it back. Nothing is saved to \
+                         the device. At the end, Report how it went sends the results.";
 
 impl DevicesPage {
     pub fn show(&mut self, ui: &mut Ui) {
@@ -67,6 +69,7 @@ impl DevicesPage {
                     self.send_report();
                 }
             }
+            Detail::Settings { title, .. } if self.guided.is_some() => self.check_panel(ui, &title),
             Detail::Settings { title, warning, can_read, can_save, .. } => {
                 heading(ui, &title);
                 note(ui, &warning);
@@ -113,6 +116,9 @@ impl DevicesPage {
             ui.horizontal(|ui| {
                 if Button::new("Report how it went").show(ui).on_hover_text(REPORT_TIP).clicked() {
                     self.send_report();
+                }
+                if Button::new("Check each setting").show(ui).on_hover_text(CHECK_TIP).clicked() {
+                    self.start_check();
                 }
                 if can_save {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
