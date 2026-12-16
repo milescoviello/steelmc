@@ -1,0 +1,8041 @@
+{
+ "device": {
+  "found": [
+   {
+    "id": "1038:1824",
+    "product": "SteelSeries Rival 3",
+    "name": "Rival 3",
+    "kind": "mouse",
+    "part": "device",
+    "support": "experimental"
+   },
+   {
+    "id": "1038:1640",
+    "product": "Apex Pro Gen 3",
+    "name": "Apex Pro (2024)",
+    "kind": "keyboard",
+    "part": "device",
+    "support": "full"
+   },
+   {
+    "id": "1038:9999",
+    "product": null,
+    "name": null,
+    "kind": null,
+    "part": null,
+    "support": null
+   },
+   {
+    "id": "1038:1630",
+    "product": "SteelSeries Apex Pro TKL Wireless",
+    "name": "Apex Pro TKL Wireless",
+    "kind": "keyboard",
+    "part": "dongle",
+    "support": "tested"
+   },
+   {
+    "id": "1038:2202",
+    "product": "Arctis Nova 7",
+    "name": "Arctis Nova 7",
+    "kind": "headset",
+    "part": "base station",
+    "support": "experimental"
+   },
+   {
+    "id": "1038:12e0",
+    "product": "Arctis Nova Pro Wireless",
+    "name": "Arctis Nova Pro",
+    "kind": "headset",
+    "part": "headset",
+    "support": "paired",
+    "tools": [
+     "Arctis Nova Pro base station"
+    ]
+   },
+   {
+    "id": "1038:12e1",
+    "product": null,
+    "name": "Arctis Nova Pro",
+    "kind": "headset",
+    "part": "headset",
+    "support": "paired"
+   },
+   {
+    "id": "1038:1858",
+    "product": "SteelSeries Aerox 9 Wireless",
+    "name": "Aerox 9 Wireless",
+    "kind": "mouse",
+    "part": "device",
+    "support": "full"
+   },
+   {
+    "id": "1038:1859",
+    "product": "Arctis 9 dongle",
+    "name": null,
+    "kind": "headset",
+    "part": "dongle",
+    "support": "part of a supported device"
+   }
+  ],
+  "covered": {
+   "1824": [
+    {
+     "changes": "experimental",
+     "family": "rival3",
+     "firmware": {
+      "command": [
+       16,
+       0
+      ],
+      "length": 2,
+      "report": "output"
+     },
+     "kind": "mouse",
+     "name": "Rival 3",
+     "products": {
+      "1824": {
+       "interface": 3,
+       "name": "Rival 3"
+      },
+      "184c": {
+       "interface": 3,
+       "name": "Rival 3 (firmware v0.37.0.0)"
+      }
+     },
+     "save": {
+      "command": [
+       9,
+       0
+      ],
+      "report": "output"
+     },
+     "settings": {
+      "buttons_mapping": {
+       "buttons": {
+        "Button1": {
+         "default": "button1",
+         "id": 1,
+         "offset": 0
+        },
+        "Button2": {
+         "default": "button2",
+         "id": 2,
+         "offset": 2
+        },
+        "Button3": {
+         "default": "button3",
+         "id": 3,
+         "offset": 4
+        },
+        "Button4": {
+         "default": "button4",
+         "id": 4,
+         "offset": 6
+        },
+        "Button5": {
+         "default": "button5",
+         "id": 5,
+         "offset": 8
+        },
+        "Button6": {
+         "default": "dpi",
+         "id": 6,
+         "offset": 10
+        },
+        "ScrollDown": {
+         "default": "scrolldown",
+         "id": 50,
+         "offset": 14
+        },
+        "ScrollUp": {
+         "default": "scrollup",
+         "id": 49,
+         "offset": 12
+        }
+       },
+       "command": [
+        7,
+        0
+       ],
+       "default": "default",
+       "field_length": 2,
+       "keyboard": 51,
+       "label": "Buttons mapping",
+       "media": 52,
+       "report": "output",
+       "special": {
+        "disable": 0,
+        "dpi": 48,
+        "scrolldown": 50,
+        "scrollup": 49
+       },
+       "type": "buttons"
+      },
+      "light_effect": {
+       "choices": {
+        "breath": 2,
+        "breath-fast": 1,
+        "breath-slow": 3,
+        "disco": 6,
+        "rainbow-breath": 5,
+        "rainbow-shift": 0,
+        "steady": 4
+       },
+       "command": [
+        6,
+        0
+       ],
+       "default": "steady",
+       "label": "Light effect",
+       "report": "output",
+       "type": "choice"
+      },
+      "logo_color": {
+       "command": [
+        5,
+        0,
+        4
+       ],
+       "default": "purple",
+       "label": "Logo LED color",
+       "report": "output",
+       "suffix": [
+        100
+       ],
+       "type": "color"
+      },
+      "polling_rate": {
+       "choices": {
+        "1000": 1,
+        "125": 4,
+        "250": 3,
+        "500": 2
+       },
+       "command": [
+        4,
+        0
+       ],
+       "default": 1000,
+       "label": "Polling rate",
+       "report": "output",
+       "type": "choice"
+      },
+      "sensitivity": {
+       "bytes": 1,
+       "command": [
+        11,
+        0
+       ],
+       "default": "800, 1600",
+       "first_stage": 1,
+       "input": [
+        200,
+        8500,
+        100
+       ],
+       "label": "Sensitivity presets",
+       "max_stages": 5,
+       "report": "output",
+       "table": {
+        "1000": 22,
+        "1100": 25,
+        "1200": 27,
+        "1300": 29,
+        "1400": 32,
+        "1500": 34,
+        "1600": 36,
+        "1700": 39,
+        "1800": 41,
+        "1900": 43,
+        "200": 4,
+        "2000": 46,
+        "2100": 48,
+        "2200": 50,
+        "2300": 52,
+        "2400": 55,
+        "2500": 57,
+        "2600": 59,
+        "2700": 62,
+        "2800": 64,
+        "2900": 66,
+        "300": 6,
+        "3000": 69,
+        "3100": 71,
+        "3200": 73,
+        "3300": 76,
+        "3400": 78,
+        "3500": 80,
+        "3600": 83,
+        "3700": 85,
+        "3800": 87,
+        "3900": 90,
+        "400": 8,
+        "4000": 92,
+        "4100": 94,
+        "4200": 97,
+        "4300": 99,
+        "4400": 101,
+        "4500": 104,
+        "4600": 106,
+        "4700": 108,
+        "4800": 111,
+        "4900": 113,
+        "500": 11,
+        "5000": 115,
+        "5100": 118,
+        "5200": 120,
+        "5300": 122,
+        "5400": 125,
+        "5500": 127,
+        "5600": 129,
+        "5700": 132,
+        "5800": 134,
+        "5900": 136,
+        "600": 13,
+        "6000": 139,
+        "6100": 141,
+        "6200": 143,
+        "6300": 146,
+        "6400": 148,
+        "6500": 150,
+        "6600": 153,
+        "6700": 155,
+        "6800": 157,
+        "6900": 160,
+        "700": 15,
+        "7000": 162,
+        "7100": 164,
+        "7200": 167,
+        "7300": 169,
+        "7400": 171,
+        "7500": 173,
+        "7600": 176,
+        "7700": 178,
+        "7800": 180,
+        "7900": 183,
+        "800": 18,
+        "8000": 185,
+        "8100": 188,
+        "8200": 190,
+        "8300": 192,
+        "8400": 195,
+        "8500": 197,
+        "900": 20
+       },
+       "type": "dpi_stages"
+      },
+      "z1_color": {
+       "command": [
+        5,
+        0,
+        1
+       ],
+       "default": "red",
+       "label": "Strip top LED color",
+       "report": "output",
+       "suffix": [
+        100
+       ],
+       "type": "color"
+      },
+      "z2_color": {
+       "command": [
+        5,
+        0,
+        2
+       ],
+       "default": "lime",
+       "label": "Strip middle LED color",
+       "report": "output",
+       "suffix": [
+        100
+       ],
+       "type": "color"
+      },
+      "z3_color": {
+       "command": [
+        5,
+        0,
+        3
+       ],
+       "default": "blue",
+       "label": "Strip bottom LED color",
+       "report": "output",
+       "suffix": [
+        100
+       ],
+       "type": "color"
+      }
+     }
+    },
+    {
+     "interface": 3,
+     "name": "Rival 3"
+    }
+   ],
+   "2202": [
+    {
+     "changes": "experimental",
+     "family": "arctis_nova_7",
+     "kind": "headset",
+     "name": "Arctis Nova 7",
+     "packet": 64,
+     "products": {
+      "2202": {
+       "battery_map": [
+        0,
+        4
+       ],
+       "interface": 3,
+       "name": "Arctis Nova 7"
+      },
+      "2206": {
+       "battery_map": [
+        0,
+        4
+       ],
+       "interface": 3,
+       "name": "Arctis Nova 7X"
+      },
+      "223a": {
+       "battery_map": [
+        0,
+        4
+       ],
+       "interface": 3,
+       "name": "Arctis Nova 7 Diablo IV Edition"
+      },
+      "2258": {
+       "interface": 3,
+       "name": "Arctis Nova 7X"
+      },
+      "227a": {
+       "battery_map": [
+        0,
+        4
+       ],
+       "interface": 3,
+       "name": "Arctis Nova 7 WOW Edition"
+      },
+      "227e": {
+       "interface": 3,
+       "name": "Arctis Nova 7 Gen 2"
+      },
+      "229e": {
+       "interface": 3,
+       "name": "Arctis Nova 7X"
+      },
+      "22a1": {
+       "interface": 3,
+       "name": "Arctis Nova 7"
+      },
+      "22a4": {
+       "battery_map": [
+        0,
+        4
+       ],
+       "firmware_checked": "2.31",
+       "interface": 3,
+       "name": "Arctis Nova 7X"
+      },
+      "22a5": {
+       "interface": 3,
+       "name": "Arctis Nova 7X"
+      },
+      "22a9": {
+       "interface": 3,
+       "name": "Arctis Nova 7 Diablo IV Edition"
+      },
+      "22ad": {
+       "interface": 3,
+       "name": "Arctis Nova 7X"
+      }
+     },
+     "raw": true,
+     "settings": {
+      "bluetooth_call_volume": {
+       "choices": {
+        "0": [
+         0,
+         179,
+         0
+        ],
+        "1": [
+         0,
+         179,
+         1
+        ],
+        "2": [
+         0,
+         179,
+         2
+        ]
+       },
+       "command": [],
+       "label": "Bluetooth call volume",
+       "type": "choice"
+      },
+      "bluetooth_on_start": {
+       "choices": {
+        "off": [
+         0,
+         178,
+         0
+        ],
+        "on": [
+         0,
+         178,
+         1
+        ]
+       },
+       "command": [],
+       "label": "Bluetooth on when powered on",
+       "then": [
+        [
+         6,
+         9
+        ]
+       ],
+       "type": "choice"
+      },
+      "equalizer": {
+       "bands": 10,
+       "base": 20,
+       "command": [
+        0,
+        51
+       ],
+       "hz": [
+        31,
+        62,
+        125,
+        250,
+        500,
+        1000,
+        2000,
+        4000,
+        8000,
+        16000
+       ],
+       "label": "Equalizer",
+       "max": 10,
+       "min": -10,
+       "per_db": 1,
+       "presets": {
+        "bass": [
+         3.5,
+         5.5,
+         4,
+         1,
+         -1.5,
+         -1.5,
+         -1,
+         -1,
+         -1,
+         -1
+        ],
+        "flat": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0
+        ],
+        "focus": [
+         -5,
+         -3.5,
+         -1,
+         -3.5,
+         -2.5,
+         4,
+         6,
+         -3.5,
+         0,
+         0
+        ],
+        "smiley": [
+         3,
+         3.5,
+         1.5,
+         -1.5,
+         -4,
+         -4,
+         -2.5,
+         1.5,
+         3,
+         4
+        ]
+       },
+       "suffix": [
+        0
+       ],
+       "type": "eq"
+      },
+      "mic_led": {
+       "choices": {
+        "0": [
+         0,
+         174,
+         0
+        ],
+        "1": [
+         0,
+         174,
+         1
+        ],
+        "2": [
+         0,
+         174,
+         2
+        ],
+        "3": [
+         0,
+         174,
+         3
+        ]
+       },
+       "command": [],
+       "label": "Mic mute light brightness",
+       "type": "choice"
+      },
+      "mic_volume": {
+       "choices": {
+        "0": [
+         0,
+         55,
+         0
+        ],
+        "1": [
+         0,
+         55,
+         1
+        ],
+        "2": [
+         0,
+         55,
+         2
+        ],
+        "3": [
+         0,
+         55,
+         3
+        ],
+        "4": [
+         0,
+         55,
+         4
+        ],
+        "5": [
+         0,
+         55,
+         5
+        ],
+        "6": [
+         0,
+         55,
+         6
+        ],
+        "7": [
+         0,
+         55,
+         7
+        ]
+       },
+       "command": [],
+       "label": "Mic volume",
+       "type": "choice"
+      },
+      "sidetone": {
+       "choices": {
+        "high": [
+         0,
+         57,
+         3
+        ],
+        "low": [
+         0,
+         57,
+         1
+        ],
+        "medium": [
+         0,
+         57,
+         2
+        ],
+        "off": [
+         0,
+         57,
+         0
+        ]
+       },
+       "command": [],
+       "label": "Sidetone",
+       "type": "choice"
+      },
+      "sleep": {
+       "bytes": 1,
+       "command": [
+        0,
+        163
+       ],
+       "input": [
+        0,
+        90,
+        1
+       ],
+       "label": "Turn off after this many minutes without sound (0 for never)",
+       "output": [
+        0,
+        90,
+        1
+       ],
+       "type": "number"
+      },
+      "volume_limiter": {
+       "choices": {
+        "off": [
+         0,
+         58,
+         0
+        ],
+        "on": [
+         0,
+         58,
+         1
+        ]
+       },
+       "command": [],
+       "label": "Volume limiter",
+       "type": "choice"
+      }
+     },
+     "status": [
+      {
+       "command": [
+        0,
+        176
+       ],
+       "fields": {
+        "battery": {
+         "byte": 2,
+         "map": [
+          0,
+          100
+         ]
+        },
+        "charging": {
+         "byte": 3,
+         "is": [
+          1,
+          2
+         ]
+        },
+        "chat": {
+         "byte": 5,
+         "map": [
+          0,
+          100
+         ]
+        },
+        "connected": {
+         "byte": 3,
+         "not": [
+          0
+         ]
+        },
+        "game": {
+         "byte": 4,
+         "map": [
+          0,
+          100
+         ]
+        }
+       },
+       "length": 128
+      }
+     ]
+    },
+    {
+     "battery_map": [
+      0,
+      4
+     ],
+     "interface": 3,
+     "name": "Arctis Nova 7"
+    }
+   ],
+   "1630": [
+    {
+     "battery": {
+      "command": [
+       210
+      ],
+      "length": 64,
+      "level": {
+       "byte": 1,
+       "mask": 127,
+       "plus": -1,
+       "times": 5
+      },
+      "charging": {
+       "byte": 1,
+       "mask": 128
+      }
+     },
+     "changes": "experimental",
+     "family": "apex_pro_tkl_wireless_dongle",
+     "kind": "keyboard",
+     "name": "Apex Pro TKL Wireless (through its dongle)",
+     "products": {
+      "1630": {
+       "name": "Apex Pro TKL Wireless (dongle)",
+       "interface": 3,
+       "usage_page": 65472,
+       "usage": 1,
+       "firmware_checked": "3.24.1",
+       "tested_in": "#52"
+      }
+     },
+     "settings": {
+      "actuation": {
+       "type": "per_key",
+       "label": "Actuation point (mm)",
+       "command": [
+        111,
+        0
+       ],
+       "keys": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        100,
+        135,
+        136,
+        137,
+        138,
+        139,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        240
+       ],
+       "after_count": [],
+       "report": "feature",
+       "values": {
+        "0.1": [
+         5,
+         5
+        ],
+        "0.2": [
+         5,
+         4
+        ],
+        "0.3": [
+         6,
+         5
+        ],
+        "0.4": [
+         8,
+         6
+        ],
+        "0.5": [
+         10,
+         8
+        ],
+        "0.6": [
+         12,
+         10
+        ],
+        "0.7": [
+         14,
+         12
+        ],
+        "0.8": [
+         16,
+         14
+        ],
+        "0.9": [
+         18,
+         16
+        ],
+        "1.0": [
+         21,
+         18
+        ],
+        "1.1": [
+         24,
+         21
+        ],
+        "1.2": [
+         27,
+         24
+        ],
+        "1.3": [
+         30,
+         27
+        ],
+        "1.4": [
+         33,
+         29
+        ],
+        "1.5": [
+         36,
+         33
+        ],
+        "1.6": [
+         39,
+         36
+        ],
+        "1.7": [
+         43,
+         40
+        ],
+        "1.8": [
+         47,
+         42
+        ],
+        "1.9": [
+         52,
+         47
+        ],
+        "2.0": [
+         57,
+         52
+        ],
+        "2.1": [
+         62,
+         57
+        ],
+        "2.2": [
+         68,
+         62
+        ],
+        "2.3": [
+         74,
+         68
+        ],
+        "2.4": [
+         81,
+         74
+        ],
+        "2.5": [
+         88,
+         81
+        ],
+        "2.6": [
+         95,
+         87
+        ],
+        "2.7": [
+         104,
+         95
+        ],
+        "2.8": [
+         114,
+         104
+        ],
+        "2.9": [
+         124,
+         114
+        ],
+        "3.0": [
+         134,
+         123
+        ],
+        "3.1": [
+         147,
+         134
+        ],
+        "3.2": [
+         161,
+         147
+        ],
+        "3.3": [
+         175,
+         161
+        ],
+        "3.4": [
+         189,
+         174
+        ],
+        "3.5": [
+         197,
+         189
+        ],
+        "3.6": [
+         206,
+         197
+        ],
+        "3.7": [
+         215,
+         206
+        ],
+        "3.8": [
+         224,
+         215
+        ],
+        "3.9": [
+         224,
+         217
+        ],
+        "4.0": [
+         224,
+         219
+        ]
+       },
+       "default": "1.8",
+       "unit": "mm",
+       "packet_length": 641,
+       "readback_length": 64
+      },
+      "rapid_trigger": {
+       "type": "per_key",
+       "label": "Rapid trigger",
+       "command": [
+        118
+       ],
+       "keys": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        100,
+        135,
+        136,
+        137,
+        138,
+        139,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        240
+       ],
+       "after_count": [],
+       "report": "feature",
+       "values": {
+        "off": [
+         0
+        ],
+        "on": [
+         1
+        ]
+       },
+       "default": "off",
+       "packet_length": 641,
+       "readback_length": 64
+      },
+      "protection": {
+       "type": "per_key",
+       "label": "Protection (ignores light touches)",
+       "command": [
+        84
+       ],
+       "keys": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        100,
+        135,
+        136,
+        137,
+        138,
+        139,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        240
+       ],
+       "after_count": [],
+       "report": "feature",
+       "values": {
+        "off": [
+         0
+        ],
+        "on": [
+         1
+        ]
+       },
+       "default": "off",
+       "packet_length": 641,
+       "readback_length": 64
+      },
+      "rapid_trigger_sensitivity": {
+       "type": "per_key",
+       "label": "Rapid trigger sensitivity (mm)",
+       "command": [
+        119
+       ],
+       "keys": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        100,
+        135,
+        136,
+        137,
+        138,
+        139,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        240
+       ],
+       "after_count": [],
+       "report": "feature",
+       "values": {
+        "0.1": [
+         1
+        ],
+        "0.2": [
+         2
+        ],
+        "0.3": [
+         3
+        ],
+        "0.4": [
+         4
+        ],
+        "0.5": [
+         5
+        ],
+        "0.6": [
+         6
+        ],
+        "0.7": [
+         7
+        ],
+        "0.8": [
+         8
+        ],
+        "0.9": [
+         9
+        ],
+        "1.0": [
+         10
+        ],
+        "1.1": [
+         11
+        ],
+        "1.2": [
+         12
+        ],
+        "1.3": [
+         13
+        ],
+        "1.4": [
+         14
+        ],
+        "1.5": [
+         15
+        ],
+        "1.6": [
+         16
+        ],
+        "1.7": [
+         17
+        ],
+        "1.8": [
+         18
+        ],
+        "1.9": [
+         19
+        ],
+        "2.0": [
+         20
+        ],
+        "2.1": [
+         21
+        ],
+        "2.2": [
+         22
+        ],
+        "2.3": [
+         23
+        ],
+        "2.4": [
+         24
+        ],
+        "2.5": [
+         25
+        ],
+        "2.6": [
+         26
+        ],
+        "2.7": [
+         27
+        ],
+        "2.8": [
+         28
+        ],
+        "2.9": [
+         29
+        ],
+        "3.0": [
+         30
+        ],
+        "3.1": [
+         31
+        ],
+        "3.2": [
+         32
+        ],
+        "3.3": [
+         33
+        ],
+        "3.4": [
+         34
+        ],
+        "3.5": [
+         35
+        ],
+        "3.6": [
+         36
+        ],
+        "3.7": [
+         37
+        ],
+        "3.8": [
+         38
+        ],
+        "3.9": [
+         39
+        ],
+        "4.0": [
+         40
+        ]
+       },
+       "default": "0.2",
+       "unit": "mm",
+       "packet_length": 641,
+       "readback_length": 64
+      },
+      "rapid_tap": {
+       "type": "choice",
+       "label": "Rapid tap (the last of two keys wins)",
+       "command": [
+        87
+       ],
+       "choices": {
+        "on": 1,
+        "off": 0
+       },
+       "default": "off",
+       "packet_length": 64,
+       "readback_length": 64
+      }
+     },
+     "tunnel_mask": 64
+    },
+    {
+     "name": "Apex Pro TKL Wireless (dongle)",
+     "interface": 3,
+     "usage_page": 65472,
+     "usage": 1,
+     "firmware_checked": "3.24.1",
+     "tested_in": "#52"
+    }
+   ]
+  },
+  "remembered": {
+   "1824": {
+    "polling_rate": "500"
+   }
+  },
+  "report": {
+   "status": {},
+   "battery": {
+    "percent": 70,
+    "charging": true
+   },
+   "firmware": "1.2"
+  }
+ },
+ "cases": [
+  {
+   "name": "lists-what-is-plugged-in",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "rival-settings-from-its-definition",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "input",
+      "polling_rate",
+      "1000"
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "1000",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "apply",
+      "polling_rate"
+     ],
+     "calls": [
+      [
+       "set",
+       "1824",
+       "polling_rate",
+       "1000"
+      ]
+     ],
+     "view": {
+      "status": [
+       "Sent polling_rate = 1000. If it didn't take, please report it.",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "every-setting-of-the-rival",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "input",
+      "sensitivity",
+      "400,800"
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "400,800",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "apply",
+      "sensitivity"
+     ],
+     "calls": [
+      [
+       "set",
+       "1824",
+       "sensitivity",
+       "400,800"
+      ]
+     ],
+     "view": {
+      "status": [
+       "Sent sensitivity = 400,800. If it didn't take, please report it.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "input",
+      "sensitivity",
+      ""
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "apply",
+      "sensitivity"
+     ],
+     "calls": [],
+     "view": {
+      "status": [
+       "Say what to set it to first.",
+       "bad"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "report-how-it-went",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "click",
+      "Report how it went"
+     ],
+     "calls": [
+      [
+       "report",
+       "1038:1824"
+      ]
+     ],
+     "view": {
+      "status": [
+       "The report is open in your browser. Nothing is sent until you press Submit there.",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "no-browser",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "browser",
+      false
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "click",
+      "Report how it went"
+     ],
+     "calls": [
+      [
+       "report",
+       "1038:1824"
+      ]
+     ],
+     "view": {
+      "status": [
+       "Couldn't open a browser: steelmc-devices report in a terminal prints the link.",
+       "bad"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ask-for-an-unsupported-one",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      2
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:9999",
+      "detail": [
+       [
+        "title",
+        "1038:9999"
+       ],
+       [
+        "label",
+        "This one isn't supported yet. Ask for it: the report says what's needed to add it."
+       ],
+       [
+        "button",
+        "Ask for it",
+        false,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "click",
+      "Ask for it"
+     ],
+     "calls": [
+      [
+       "report",
+       "1038:9999"
+      ]
+     ],
+     "view": {
+      "status": [
+       "The report is open in your browser. Nothing is sent until you press Submit there.",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "one-with-its-own-tab",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      1
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1640",
+      "detail": [
+       [
+        "title",
+        "Apex Pro Gen 3"
+       ],
+       [
+        "label",
+        "On the Keyboard tab."
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "paired-headsets",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      5
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:12e0",
+      "detail": [
+       [
+        "title",
+        "Arctis Nova Pro Wireless"
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station."
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      6
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:12e1",
+      "detail": [
+       [
+        "title",
+        "Arctis Nova Pro"
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter."
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "part-of-another",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      8
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1859",
+      "detail": [
+       [
+        "title",
+        "Arctis 9 dongle"
+       ],
+       [
+        "label",
+        "This one isn't supported yet. Ask for it: the report says what's needed to add it."
+       ],
+       [
+        "button",
+        "Ask for it",
+        false,
+        true
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tried-on-a-real-one",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      3
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1630",
+      "inputs": [
+       "actuation",
+       "rapid_trigger",
+       "protection",
+       "rapid_trigger_sensitivity",
+       "rapid_tap"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Apex Pro TKL Wireless"
+       ],
+       [
+        "label",
+        "Every setting here was tried on a real one, and worked (#52). Every command is in this model's firmware 3.24.1."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Actuation point (mm)"
+       ],
+       [
+        "combo",
+        true,
+        "1.8",
+        [
+         "0.1",
+         "0.2",
+         "0.3",
+         "0.4",
+         "0.5",
+         "0.6",
+         "0.7",
+         "0.8",
+         "0.9",
+         "1.0",
+         "1.1",
+         "1.2",
+         "1.3",
+         "1.4",
+         "1.5",
+         "1.6",
+         "1.7",
+         "1.8",
+         "1.9",
+         "2.0",
+         "2.1",
+         "2.2",
+         "2.3",
+         "2.4",
+         "2.5",
+         "2.6",
+         "2.7",
+         "2.8",
+         "2.9",
+         "3.0",
+         "3.1",
+         "3.2",
+         "3.3",
+         "3.4",
+         "3.5",
+         "3.6",
+         "3.7",
+         "3.8",
+         "3.9",
+         "4.0"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Rapid trigger"
+       ],
+       [
+        "combo",
+        true,
+        "off",
+        [
+         "off",
+         "on"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Protection (ignores light touches)"
+       ],
+       [
+        "combo",
+        true,
+        "off",
+        [
+         "off",
+         "on"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Rapid trigger sensitivity (mm)"
+       ],
+       [
+        "combo",
+        true,
+        "0.2",
+        [
+         "0.1",
+         "0.2",
+         "0.3",
+         "0.4",
+         "0.5",
+         "0.6",
+         "0.7",
+         "0.8",
+         "0.9",
+         "1.0",
+         "1.1",
+         "1.2",
+         "1.3",
+         "1.4",
+         "1.5",
+         "1.6",
+         "1.7",
+         "1.8",
+         "1.9",
+         "2.0",
+         "2.1",
+         "2.2",
+         "2.3",
+         "2.4",
+         "2.5",
+         "2.6",
+         "2.7",
+         "2.8",
+         "2.9",
+         "3.0",
+         "3.1",
+         "3.2",
+         "3.3",
+         "3.4",
+         "3.5",
+         "3.6",
+         "3.7",
+         "3.8",
+         "3.9",
+         "4.0"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Rapid tap (the last of two keys wins)"
+       ],
+       [
+        "combo",
+        false,
+        "on",
+        [
+         "on",
+         "off"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "headset-with-presets",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      4
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:2202",
+      "inputs": [
+       "bluetooth_call_volume",
+       "bluetooth_on_start",
+       "equalizer",
+       "mic_led",
+       "mic_volume",
+       "sidetone",
+       "sleep",
+       "volume_limiter"
+      ],
+      "detail": [
+       [
+        "title",
+        "Arctis Nova 7"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Bluetooth call volume"
+       ],
+       [
+        "combo",
+        false,
+        "0",
+        [
+         "0",
+         "1",
+         "2"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Bluetooth on when powered on"
+       ],
+       [
+        "combo",
+        false,
+        "off",
+        [
+         "off",
+         "on"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Equalizer"
+       ],
+       [
+        "combo",
+        true,
+        "bass",
+        [
+         "bass",
+         "flat",
+         "focus",
+         "smiley"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Mic mute light brightness"
+       ],
+       [
+        "combo",
+        false,
+        "0",
+        [
+         "0",
+         "1",
+         "2",
+         "3"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Mic volume"
+       ],
+       [
+        "combo",
+        false,
+        "0",
+        [
+         "0",
+         "1",
+         "2",
+         "3",
+         "4",
+         "5",
+         "6",
+         "7"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sidetone"
+       ],
+       [
+        "combo",
+        false,
+        "high",
+        [
+         "high",
+         "low",
+         "medium",
+         "off"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Turn off after this many minutes without sound (0 for never)"
+       ],
+       [
+        "spin",
+        0,
+        0,
+        90,
+        1
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Volume limiter"
+       ],
+       [
+        "combo",
+        false,
+        "off",
+        [
+         "off",
+         "on"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "read-status-and-save",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "click",
+      "Read battery and status"
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        "battery 70%, charging, firmware 1.2"
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "click",
+      "Save to device"
+     ],
+     "calls": [
+      [
+       "save",
+       "1824"
+      ]
+     ],
+     "view": {
+      "status": [
+       "Saved.",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "save-asks-first",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "confirm",
+      false
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "click",
+      "Save to device"
+     ],
+     "calls": [],
+     "view": {}
+    }
+   ]
+  },
+  {
+   "name": "status-in-every-shape",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "status",
+      {
+       "status": {
+        "connected": false,
+        "battery": 40
+       }
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "click",
+      "Read battery and status"
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        "not connected"
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "status",
+      {
+       "status": {
+        "battery": 40,
+        "charging": true,
+        "chat": 30,
+        "game": 70
+       }
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "click",
+      "Read battery and status"
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        "battery 40%, charging, ChatMix game 70%, chat 30%"
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "status",
+      {
+       "status": {
+        "left_battery": 80,
+        "right_battery": 75
+       },
+       "firmware": "2.0.1"
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "click",
+      "Read battery and status"
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        "left bud 80%, right bud 75%, firmware 2.0.1"
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "status",
+      {
+       "status": {}
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "click",
+      "Read battery and status"
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        "It didn't report anything."
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "failures-are-messages",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "fail",
+      "The Rival 3 isn't plugged in, or its control interface isn't there."
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "click",
+      "Read battery and status"
+     ],
+     "calls": [],
+     "view": {
+      "status": [
+       "The Rival 3 isn't plugged in, or its control interface isn't there.",
+       "bad"
+      ]
+     }
+    },
+    {
+     "step": [
+      "input",
+      "polling_rate",
+      "125"
+     ],
+     "calls": [],
+     "view": {
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "125",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "apply",
+      "polling_rate"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "click",
+      "Save to device"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "click",
+      "Report how it went"
+     ],
+     "calls": [],
+     "view": {}
+    }
+   ]
+  },
+  {
+   "name": "look-again-keeps-the-pick",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {}
+    }
+   ]
+  },
+  {
+   "name": "unplugged-while-picked",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "pick",
+      0
+     ],
+     "calls": [],
+     "view": {
+      "current": "1038:1824",
+      "inputs": [
+       "buttons_mapping",
+       "light_effect",
+       "logo_color",
+       "polling_rate",
+       "sensitivity",
+       "z1_color",
+       "z2_color",
+       "z3_color"
+      ],
+      "detail": [
+       [
+        "title",
+        "SteelSeries Rival 3"
+       ],
+       [
+        "label",
+        "Changing settings here is experimental: nobody has tried them on a real one yet. Its commands haven't been matched against its own firmware yet."
+       ],
+       [
+        "label",
+        ""
+       ],
+       [
+        "button",
+        "Read battery and status",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Buttons mapping"
+       ],
+       [
+        "edit",
+        "",
+        "button4=f13,button5=disable"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Light effect"
+       ],
+       [
+        "combo",
+        false,
+        "breath",
+        [
+         "breath",
+         "breath-fast",
+         "breath-slow",
+         "disco",
+         "rainbow-breath",
+         "rainbow-shift",
+         "steady"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Logo LED color"
+       ],
+       [
+        "edit",
+        "purple",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Polling rate"
+       ],
+       [
+        "combo",
+        false,
+        "500",
+        [
+         "1000",
+         "125",
+         "250",
+         "500"
+        ]
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Sensitivity presets"
+       ],
+       [
+        "edit",
+        "",
+        "400,800,1600"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip top LED color"
+       ],
+       [
+        "edit",
+        "red",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip middle LED color"
+       ],
+       [
+        "edit",
+        "lime",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Strip bottom LED color"
+       ],
+       [
+        "edit",
+        "blue",
+        "RRGGBB or a name"
+       ],
+       [
+        "button",
+        "Set",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Report how it went",
+        false,
+        true
+       ],
+       [
+        "button",
+        "Save to device",
+        true,
+        true
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "nothing-plugged-in",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "button",
+        "SteelSeries Rival 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Apex Pro Gen 3",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Keyboard tab"
+       ],
+       [
+        "button",
+        "1038:9999",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Not supported yet"
+       ],
+       [
+        "button",
+        "SteelSeries Apex Pro TKL Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, tried on a real one"
+       ],
+       [
+        "button",
+        "Arctis Nova 7",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Settings here, experimental"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter, Arctis Nova Pro base station"
+       ],
+       [
+        "button",
+        "Arctis Nova Pro",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Its settings are on its transmitter"
+       ],
+       [
+        "button",
+        "SteelSeries Aerox 9 Wireless",
+        false,
+        true
+       ],
+       [
+        "label",
+        "On the Mouse tab"
+       ],
+       [
+        "button",
+        "Arctis 9 dongle",
+        false,
+        true
+       ],
+       [
+        "label",
+        "Part of a device above"
+       ]
+      ],
+      "current": null,
+      "inputs": [],
+      "detail": [
+       [
+        "label",
+        "Pick a device on the left."
+       ]
+      ],
+      "status": [
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "unplug",
+      0
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "list": [
+       [
+        "title",
+        "Plugged in"
+       ],
+       [
+        "label",
+        "No SteelSeries devices found."
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

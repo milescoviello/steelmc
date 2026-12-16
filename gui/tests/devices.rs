@@ -1,0 +1,221 @@
+//! Every case recorded from gui.py's Other devices page (record_fixtures.py) must make the same calls and show the
+//! same here. The definitions keep their order, so the recording's device data is read with the workspace's own Json.
+
+mod support;
+
+use serde_json::{Map, Value, json};
+use std::sync::{Arc, Mutex};
+use steelmc_app::ask::Confirm;
+use steelmc_app::other::input::{Input, at};
+use steelmc_app::other::{Detail, DevicesPage, GearDevices, Scan, name_of};
+use steelmc_app::runner::Runner;
+use steelmc_common::Json;
+use steelmc_devices::Error;
+use support::{arg_bool, arg_i64, arg_str};
+
+struct State {
+    found: Vec<Json>,
+    covered: Json,
+    report: Json,
+    calls: Vec<Value>,
+    fail: Option<String>,
+}
+
+/// record_fixtures.py's Gear: the tests' devices, a status to read, and failures on demand.
+struct FakeGear(Arc<Mutex<State>>);
+
+impl FakeGear {
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.0.lock().expect("one test at a time")
+    }
+
+    fn failing(&self) -> Result<(), Error> {
+        self.state().fail.clone().map_or(Ok(()), |message| Err(Error::Message(message)))
+    }
+}
+
+impl GearDevices for FakeGear {
+    fn scan(&mut self) -> Result<Scan, Error> {
+        let state = self.state();
+        let covered = state.covered.as_obj().unwrap_or_default().iter();
+        let covered = covered.map(|(pid, pair)| (pid.clone(), list_item(pair, 0), list_item(pair, 1)));
+        Ok((state.found.clone(), covered.collect()))
+    }
+
+    fn status(&mut self, _pid: &str) -> Result<Json, Error> {
+        self.failing()?;
+        Ok(self.state().report.clone())
+    }
+
+    fn set(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error> {
+        self.failing()?;
+        self.state().calls.push(json!(["set", pid, name, value]));
+        Ok(())
+    }
+
+    fn save(&mut self, pid: &str) -> Result<(), Error> {
+        self.failing()?;
+        self.state().calls.push(json!(["save", pid]));
+        Ok(())
+    }
+
+    fn report_url(&mut self, found: &Json) -> Result<String, Error> {
+        self.failing()?;
+        let id = at(found, "id").py_str();
+        self.state().calls.push(json!(["report", id]));
+        Ok(format!("https://example/issue?device={id}"))
+    }
+}
+
+fn list_item(list: &Json, i: usize) -> Json {
+    list.as_list().and_then(|items| items.get(i)).cloned().unwrap_or(Json::Null)
+}
+
+fn label(text: &str) -> Value {
+    json!(["label", text])
+}
+
+fn button(text: &str, primary: bool) -> Value {
+    json!(["button", text, primary, true])
+}
+
+fn list_view(p: &DevicesPage) -> Vec<Value> {
+    let mut out = vec![json!(["title", "Plugged in"])];
+    if p.found.is_empty() {
+        out.push(label("No SteelSeries devices found."));
+    }
+    for found in &p.found {
+        out.push(button(&name_of(found), false));
+        out.push(label(&p.support_note(found)));
+    }
+    out
+}
+
+fn input_view(input: &Input) -> Option<Value> {
+    Some(match input {
+        Input::Choice(choice) => json!(["combo", false, choice.text(), choice.texts()]),
+        Input::Number { value, min, max, step } => json!(["spin", value, min, max, step]),
+        Input::Text { text, placeholder } => json!(["edit", text, placeholder]),
+        Input::Editable { text, items, .. } => json!(["combo", true, text, items]),
+        Input::Action => return None,
+    })
+}
+
+fn detail_view(p: &DevicesPage) -> Vec<Value> {
+    match &p.detail {
+        Detail::Nothing => vec![label("Pick a device on the left.")],
+        Detail::Elsewhere { title, note } => vec![json!(["title", title]), label(note)],
+        Detail::Unsupported { title } => vec![
+            json!(["title", title]),
+            label("This one isn't supported yet. Ask for it: the report says what's needed to add it."),
+            button("Ask for it", false),
+        ],
+        Detail::Settings { title, warning, can_read, can_save, .. } => {
+            let mut out = vec![json!(["title", title]), label(warning), label(&p.readout)];
+            if *can_read {
+                out.push(button("Read battery and status", false));
+            }
+            for setting in &p.inputs {
+                out.push(label(&setting.label));
+                out.extend(input_view(&setting.input));
+                out.push(button(if setting.input == Input::Action { "Do it" } else { "Set" }, false));
+            }
+            out.push(button("Report how it went", false));
+            if *can_save {
+                out.push(button("Save to device", true));
+            }
+            out
+        }
+    }
+}
+
+fn view(p: &DevicesPage) -> Value {
+    let inputs: Vec<&str> = p.inputs.iter().map(|s| s.name.as_str()).collect();
+    json!({
+        "list": list_view(p), "current": p.current.as_ref().map(|c| at(c, "id").py_str()), "inputs": inputs,
+        "detail": detail_view(p), "status": [p.status.text, p.status.kind],
+    })
+}
+
+fn set_input(p: &mut DevicesPage, name: &str, value: &Value) {
+    let setting = p.inputs.iter_mut().find(|s| s.name == name).expect("a setting on the page");
+    match &mut setting.input {
+        Input::Number { value: v, min, max, .. } => *v = value.as_i64().unwrap_or(0).clamp(*min, *max),
+        Input::Choice(choice) => drop(choice.pick(&value.as_str().unwrap_or("").to_owned())),
+        Input::Text { text, .. } | Input::Editable { text, .. } => value.as_str().unwrap_or("").clone_into(text),
+        Input::Action => {}
+    }
+}
+
+/// What one recorded step does: what Qt does for the widget, then the handler its signal reaches.
+fn step(p: &mut DevicesPage, state: &Arc<Mutex<State>>, s: &Value) {
+    match s[0].as_str().expect("a step name") {
+        "refresh" => p.refresh(),
+        "pick" => p.show_device(Some(p.found[arg_i64(s, 1) as usize].clone())),
+        "input" => set_input(p, &arg_str(s, 1), &s[2]),
+        "apply" => {
+            let index = p.inputs.iter().position(|setting| setting.name == arg_str(s, 1)).expect("a setting");
+            p.apply(index);
+        }
+        "click" => match arg_str(s, 1).as_str() {
+            "Read battery and status" => p.read_status(),
+            "Save to device" => p.save(),
+            "Report how it went" | "Ask for it" => p.send_report(),
+            other => panic!("no button {other}"),
+        },
+        "status" => state.lock().unwrap().report = Json::parse(&s[1].to_string()).unwrap(),
+        "fail" => state.lock().unwrap().fail = s[1].as_str().map(str::to_owned),
+        "unplug" => drop(state.lock().unwrap().found.remove(arg_i64(s, 1) as usize)),
+        "browser" => {
+            let works = arg_bool(s, 1);
+            p.open_url = Box::new(move |_| works);
+        }
+        "confirm" => p.confirm = Confirm::Always(arg_bool(s, 1)),
+        other => panic!("no step called {other}"),
+    }
+}
+
+fn run(device: &Json, case: &Value) -> Vec<String> {
+    let state = Arc::new(Mutex::new(State {
+        found: at(device, "found").as_list().unwrap_or_default().to_vec(),
+        covered: at(device, "covered").clone(),
+        report: at(device, "report").clone(),
+        calls: Vec::new(),
+        fail: None,
+    }));
+    let remembered = at(device, "remembered").clone();
+    let mut page = DevicesPage::new(
+        Runner::inline(Box::new(FakeGear(state.clone()))),
+        Confirm::Always(true),
+        Box::new(|_| true),
+        Box::new(move |pid| at(&remembered, pid).clone()),
+    );
+    page.refresh();
+    page.pump();
+    let mut shown = Map::new();
+    let mut problems = Vec::new();
+    for (i, recorded) in case["steps"].as_array().unwrap().iter().enumerate() {
+        if i > 0 {
+            step(&mut page, &state, &recorded["step"]);
+            page.pump();
+        }
+        support::update(&mut shown, &recorded["view"]);
+        let calls = std::mem::take(&mut state.lock().unwrap().calls);
+        if Value::from(calls.clone()) != recorded["calls"] {
+            problems.push(format!("step {i} {}: calls {calls:?}\n  recorded {}", recorded["step"], recorded["calls"]));
+        }
+        let differences = support::differences(&shown, &view(&page));
+        if !differences.is_empty() {
+            problems.push(format!("step {i} {}:\n{}", recorded["step"], differences.join("\n")));
+        }
+    }
+    problems
+}
+
+#[test]
+fn every_recorded_devices_case() {
+    let recording = support::load("devices.json");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/devices.json");
+    let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    support::check_all(&recording.cases, |case| run(at(&ordered, "device"), case));
+}

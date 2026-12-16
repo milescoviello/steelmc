@@ -1,0 +1,2103 @@
+{
+ "device": {
+  "status": {
+   "ready": true,
+   "connected": true,
+   "rf_status": 1,
+   "battery_mv": 3950,
+   "battery_status": 1,
+   "mic_muted": false,
+   "mic_db": -5,
+   "sidetone_on": true,
+   "sidetone_db": -18,
+   "chat": 70,
+   "game": 30,
+   "mode": 1
+  },
+  "versions": {
+   "transmitter": "1.1",
+   "headset": "1.4"
+  },
+  "sidetone": -18,
+  "mic": -5,
+  "surround": false,
+  "preset": 1,
+  "bands": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "sleep": 1800
+ },
+ "cases": [
+  {
+   "name": "loads",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "each-control-sends-its-setting",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "sidetone",
+      "high"
+     ],
+     "calls": [
+      [
+       "set_sidetone",
+       -3
+      ]
+     ],
+     "view": {
+      "status": [
+       "Sidetone: high.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "mic",
+      -12
+     ],
+     "calls": [
+      [
+       "set_mic",
+       -12
+      ]
+     ],
+     "view": {
+      "status": [
+       "Mic gain: -12 dB.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "surround"
+     ],
+     "calls": [
+      [
+       "set_surround",
+       true
+      ]
+     ],
+     "view": {
+      "status": [
+       "Surround on.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "sleep",
+      0
+     ],
+     "calls": [
+      [
+       "set_sleep",
+       0
+      ]
+     ],
+     "view": {
+      "status": [
+       "The headset never turns itself off.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "preset",
+      3
+     ],
+     "calls": [
+      [
+       "set_eq_preset",
+       3
+      ]
+     ],
+     "view": {
+      "status": [
+       "EQ: Smiley.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "band",
+      0,
+      25
+     ],
+     "calls": [],
+     "view": {
+      "bands": [
+       25,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+2.5",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "use_bands"
+     ],
+     "calls": [
+      [
+       "set_eq_bands",
+       [
+        2.5,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      ],
+      [
+       "set_eq_preset",
+       4
+      ]
+     ],
+     "view": {
+      "status": [
+       "EQ: your own bands.",
+       ""
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "the-same-pick-again-sends-again",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "sidetone",
+      "low"
+     ],
+     "calls": [
+      [
+       "set_sidetone",
+       -18
+      ]
+     ],
+     "view": {
+      "status": [
+       "Sidetone: low.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "preset",
+      1
+     ],
+     "calls": [
+      [
+       "set_eq_preset",
+       1
+      ]
+     ],
+     "view": {
+      "status": [
+       "EQ: Bass boost.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "sleep",
+      30
+     ],
+     "calls": [
+      [
+       "set_sleep",
+       1800
+      ]
+     ],
+     "view": {
+      "status": [
+       "The headset turns off after 30 min without sound.",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "save-asks-first",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "confirm",
+      false
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "save"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "confirm",
+      true
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "save"
+     ],
+     "calls": [
+      [
+       "save"
+      ]
+     ],
+     "view": {
+      "status": [
+       "Saved to the transmitter.",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "headset-off",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "data",
+      {
+       "status": {
+        "ready": true,
+        "connected": false,
+        "rf_status": 1,
+        "battery_mv": 3950,
+        "battery_status": 1,
+        "mic_muted": false,
+        "mic_db": -5,
+        "sidetone_on": true,
+        "sidetone_db": -18,
+        "chat": 70,
+        "game": 30,
+        "mode": 1
+       }
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "link": "The headset isn't connected. Turn it on, or bring it closer.",
+      "battery": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "transmitter-starting",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "data",
+      {
+       "status": {
+        "ready": false
+       }
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "link": "The transmitter is starting up."
+     }
+    },
+    {
+     "step": [
+      "data",
+      {
+       "status": {
+        "ready": true,
+        "connected": true,
+        "rf_status": 1,
+        "battery_mv": 3950,
+        "battery_status": 1,
+        "mic_muted": false,
+        "mic_db": -5,
+        "sidetone_on": true,
+        "sidetone_db": -18,
+        "chat": 70,
+        "game": 30,
+        "mode": 1
+       }
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "poll"
+     ],
+     "calls": [],
+     "view": {
+      "link": "Connected"
+     }
+    }
+   ]
+  },
+  {
+   "name": "no-transmitter-then-retry",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "fail",
+      "No Arctis 9 transmitter found. Is it plugged in?"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "connection": "Headset not reachable",
+      "firmware": "",
+      "retry": true,
+      "content": false,
+      "save": false,
+      "status": [
+       "No Arctis 9 transmitter found. Is it plugged in?",
+       "bad"
+      ]
+     }
+    },
+    {
+     "step": [
+      "fail",
+      null
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "retry"
+     ],
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "poll-shows-the-status",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "data",
+      {
+       "status": {
+        "ready": true,
+        "connected": true,
+        "rf_status": 1,
+        "battery_mv": 3601,
+        "battery_status": 1,
+        "mic_muted": true,
+        "mic_db": -5,
+        "sidetone_on": true,
+        "sidetone_db": -18,
+        "chat": 20,
+        "game": 80,
+        "mode": 1
+       }
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "poll"
+     ],
+     "calls": [],
+     "view": {
+      "battery": "Battery 3.60 V",
+      "chatmix": "ChatMix: chat 20, game 80",
+      "mic_state": "Mic muted"
+     }
+    }
+   ]
+  },
+  {
+   "name": "poll-failing-says-nothing",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "fail",
+      "lost the transmitter"
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "poll"
+     ],
+     "calls": [],
+     "view": {}
+    }
+   ]
+  },
+  {
+   "name": "sleep-outside-the-menu",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "data",
+      {
+       "sleep": 2700
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "sleep": [
+       7,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min",
+        "After 45 min"
+       ]
+      ]
+     }
+    },
+    {
+     "step": [
+      "sleep",
+      45
+     ],
+     "calls": [
+      [
+       "set_sleep",
+       2700
+      ]
+     ],
+     "view": {
+      "status": [
+       "The headset turns off after 45 min without sound.",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "sidetone-outside-the-menu",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "data",
+      {
+       "sidetone": -10
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "sidetone": [
+       0,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "refused-write",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "fail",
+      "The transmitter refused it."
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "sidetone",
+      "medium"
+     ],
+     "calls": [],
+     "view": {
+      "status": [
+       "The transmitter refused it.",
+       "bad"
+      ],
+      "sidetone": [
+       2,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "custom-bands-load",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "data",
+      {
+       "bands": [
+        1.5,
+        -2.0,
+        0.25,
+        0.35,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -9.95,
+        10.0
+       ],
+       "preset": 4
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "preset": [
+       4,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       15,
+       -20,
+       2,
+       4,
+       0,
+       0,
+       0,
+       0,
+       -100,
+       100
+      ],
+      "band_labels": [
+       "+1.5",
+       "-2.0",
+       "+0.2",
+       "+0.4",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "-10.0",
+       "+10.0"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "bands-at-the-limits",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "band",
+      9,
+      -100
+     ],
+     "calls": [],
+     "view": {
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       -100
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "-10.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "band",
+      1,
+      100
+     ],
+     "calls": [],
+     "view": {
+      "bands": [
+       0,
+       100,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       -100
+      ],
+      "band_labels": [
+       "+0.0",
+       "+10.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "-10.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "band",
+      2,
+      150
+     ],
+     "calls": [],
+     "view": {
+      "bands": [
+       0,
+       100,
+       100,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       -100
+      ],
+      "band_labels": [
+       "+0.0",
+       "+10.0",
+       "+10.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "-10.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "use_bands"
+     ],
+     "calls": [
+      [
+       "set_eq_bands",
+       [
+        0.0,
+        10.0,
+        10.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -10.0
+       ]
+      ],
+      [
+       "set_eq_preset",
+       4
+      ]
+     ],
+     "view": {
+      "status": [
+       "EQ: your own bands.",
+       ""
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "mic-limits",
+   "steps": [
+    {
+     "calls": [],
+     "view": {
+      "connection": "Arctis 9 Wireless",
+      "firmware": "transmitter 1.1, headset 1.4",
+      "retry": false,
+      "content": true,
+      "save": true,
+      "status": [
+       "Changes apply right away. Save to keep them after the transmitter loses power.",
+       ""
+      ],
+      "link": "Connected",
+      "battery": "Battery 3.95 V",
+      "chatmix": "ChatMix: chat 70, game 30",
+      "mic_state": "Mic on",
+      "sidetone": [
+       1,
+       [
+        "Off",
+        "Low",
+        "Medium",
+        "High"
+       ]
+      ],
+      "mic": [
+       -5,
+       "-5 dB"
+      ],
+      "surround": false,
+      "sleep": [
+       4,
+       [
+        "Never",
+        "After 5 min",
+        "After 10 min",
+        "After 15 min",
+        "After 30 min",
+        "After 60 min",
+        "After 90 min"
+       ]
+      ],
+      "preset": [
+       1,
+       [
+        "Flat",
+        "Bass boost",
+        "Reference",
+        "Smiley",
+        "Custom"
+       ]
+      ],
+      "bands": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "band_labels": [
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0",
+       "+0.0"
+      ]
+     }
+    },
+    {
+     "step": [
+      "mic",
+      -30
+     ],
+     "calls": [
+      [
+       "set_mic",
+       -25
+      ]
+     ],
+     "view": {
+      "status": [
+       "Mic gain: -25 dB.",
+       ""
+      ]
+     }
+    },
+    {
+     "step": [
+      "mic",
+      5
+     ],
+     "calls": [
+      [
+       "set_mic",
+       0
+      ]
+     ],
+     "view": {
+      "status": [
+       "Mic gain: 0 dB.",
+       ""
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

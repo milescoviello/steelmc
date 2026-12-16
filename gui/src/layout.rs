@@ -14,10 +14,15 @@ pub fn page_rect(ui: &Ui) -> Rect {
     Rect::from_min_max(r.min + vec2(14.0, 12.0), r.max - vec2(14.0, 12.0))
 }
 
-/// The header row, the body, and the status row of a page.
+/// The header row, the body, and the status row (with buttons) of a page.
 pub fn rows(area: Rect) -> (Rect, Rect, Rect) {
+    rows_with(area, BOTTOM)
+}
+
+/// As `rows`, with a status row `bottom` tall: one line of text when there are no buttons beside it.
+pub fn rows_with(area: Rect, bottom: f32) -> (Rect, Rect, Rect) {
     let top = Rect::from_min_size(area.min, vec2(area.width(), HEADER));
-    let bottom = Rect::from_min_max(pos2(area.left(), area.bottom() - BOTTOM), area.max);
+    let bottom = Rect::from_min_max(pos2(area.left(), area.bottom() - bottom), area.max);
     let body = Rect::from_min_max(pos2(area.left(), top.bottom() + GAP), pos2(area.right(), bottom.top() - GAP));
     (top, body, bottom)
 }

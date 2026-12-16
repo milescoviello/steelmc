@@ -16,9 +16,11 @@ path = "src/main.rs"
 
 [dependencies]
 aerox = { path = "../aerox" }
+arctis = { path = "../arctis" }
 # 0.32 is the newest egui that builds on the workspace's rust-version
 eframe = { version = "0.32", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
 serde_json.workspace = true
+steelmc-devices = { path = "../devices" }
 steelmc-common.workspace = true
 steelmc-hid.workspace = true
 

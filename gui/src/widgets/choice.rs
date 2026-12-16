@@ -130,20 +130,20 @@ fn list<T>(response: &Response, width: f32, choice: &mut Choice<T>) {
     });
 }
 
-/// A text box with a list of ready-made entries under an arrow, raised like the other lists. True when the text
-/// changed, typed or picked.
-pub fn editable(ui: &mut Ui, text: &mut String, presets: &[&str], placeholder: &str, width: f32) -> bool {
+/// A text box with a list of ready-made entries under an arrow, raised like the other lists. Its response says
+/// `changed` when the text changed, typed or picked.
+pub fn editable(ui: &mut Ui, text: &mut String, presets: &[&str], placeholder: &str, width: f32) -> Response {
     let enabled = ui.is_enabled();
     let (id, rect) = ui.allocate_space(vec2(width, 32.0));
     let rect = snap(rect);
-    let response = ui.interact(rect, id, Sense::hover());
+    let mut response = ui.interact(rect, id, Sense::hover());
     raised(ui, rect, &response, enabled, Look::Normal);
     let field =
         Rect::from_min_max(pos2(rect.left() + 9.0, rect.top() + 1.0), pos2(rect.right() - ARROW, rect.bottom() - 2.0));
     let typed = super::edit::bare_field(ui, field, text, placeholder, enabled).changed();
     let opener = Rect::from_min_max(pos2(rect.right() - ARROW, rect.top()), rect.max);
     let open = ui.interact(opener, id.with("open"), if enabled { Sense::click() } else { Sense::hover() });
-    open.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, "Ready-made keys"));
+    open.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, "Ready-made entries"));
     arrow(
         ui.painter(),
         pos2(opener.center().x - 1.0, opener.center().y),
@@ -156,7 +156,9 @@ pub fn editable(ui: &mut Ui, text: &mut String, presets: &[&str], placeholder: &
     list(&open, width, &mut picked);
     if picked.index != before {
         picked.text().clone_into(text);
-        return true;
     }
-    typed
+    if typed || picked.index != before {
+        response.mark_changed();
+    }
+    response
 }

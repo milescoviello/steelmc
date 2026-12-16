@@ -4,8 +4,12 @@
 use eframe::egui::{self, Context, UserData, ViewportCommand};
 use serde_json::Value;
 use std::path::PathBuf;
+use steelmc_app::headset::{self, HeadsetDevice};
 use steelmc_app::mouse::{Call, MouseDevice};
-use steelmc_app::{App, Devices};
+use steelmc_app::other::input::at;
+use steelmc_app::other::{GearDevices, Scan};
+use steelmc_app::{App, Devices, Tab};
+use steelmc_common::Json;
 
 /// The mouse the recordings start from (gui.py's sample data), which takes every change.
 struct SampleMouse(Value);
@@ -28,6 +32,60 @@ impl MouseDevice for SampleMouse {
     }
 }
 
+/// The headset the recordings start from, which takes every change.
+struct SampleHeadset(Value);
+
+impl HeadsetDevice for SampleHeadset {
+    fn read(&mut self) -> Result<Value, arctis::Error> {
+        Ok(self.0.clone())
+    }
+
+    fn status(&mut self) -> Result<Value, arctis::Error> {
+        Ok(self.0["status"].clone())
+    }
+
+    fn call(&mut self, _call: &headset::Call) -> Result<(), arctis::Error> {
+        Ok(())
+    }
+}
+
+/// The devices the recordings start from, which take every change.
+struct SampleGear(Json);
+
+impl GearDevices for SampleGear {
+    fn scan(&mut self) -> Result<Scan, steelmc_devices::Error> {
+        let found = at(&self.0, "found").as_list().unwrap_or_default().to_vec();
+        let covered = at(&self.0, "covered").as_obj().unwrap_or_default().iter().map(|(pid, pair)| {
+            let part = |i: usize| pair.as_list().and_then(|p| p.get(i)).cloned().unwrap_or(Json::Null);
+            (pid.clone(), part(0), part(1))
+        });
+        Ok((found, covered.collect()))
+    }
+
+    fn status(&mut self, _pid: &str) -> Result<Json, steelmc_devices::Error> {
+        Ok(at(&self.0, "report").clone())
+    }
+
+    fn set(&mut self, _pid: &str, _name: &str, _value: Option<&str>) -> Result<(), steelmc_devices::Error> {
+        Ok(())
+    }
+
+    fn save(&mut self, _pid: &str) -> Result<(), steelmc_devices::Error> {
+        Ok(())
+    }
+
+    fn report_url(&mut self, _found: &Json) -> Result<String, steelmc_devices::Error> {
+        Ok(String::new())
+    }
+}
+
+/// A recording's device data, its key order kept.
+fn ordered_device(name: &str) -> Json {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join(name);
+    let all = Json::parse(&std::fs::read_to_string(path).expect("the recording")).expect("JSON");
+    at(&all, "device").clone()
+}
+
 fn recorded_device(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join(name);
     let all: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("the recording")).expect("JSON");
@@ -37,11 +95,17 @@ fn recorded_device(name: &str) -> Value {
 /// Each shot: its file name, and what to set up before taking it.
 type Shot = (&'static str, fn(&mut App));
 
-const SHOTS: [Shot; 3] = [
+const SHOTS: [Shot; 6] = [
     ("sample-mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
         app.mouse.show_lost("The mouse isn't connected. It's off, asleep or out of range: move it and retry.");
+    }),
+    ("sample-headset.png", |app| app.tab = Tab::Headset),
+    ("sample-devices.png", |app| app.tab = Tab::Other),
+    ("sample-devices-rival.png", |app| {
+        let rival = app.other.found.first().cloned();
+        app.other.show_device(rival);
     }),
 ];
 
@@ -103,7 +167,18 @@ fn main() -> eframe::Result {
         "SteelMC",
         options,
         Box::new(move |cc| {
-            let devices = Devices { mouse: Box::new(SampleMouse(recorded_device("mouse.json"))) };
+            let devices = Devices {
+                mouse: Box::new(SampleMouse(recorded_device("mouse.json"))),
+                headset: Box::new(SampleHeadset(recorded_device("headset.json"))),
+                gear: Box::new(SampleGear(ordered_device("devices.json"))),
+                remembered: Box::new(|pid| {
+                    if pid == "1824" {
+                        Json::obj([("polling_rate", Json::from("500"))])
+                    } else {
+                        Json::obj::<String>([])
+                    }
+                }),
+            };
             let app = App::new(&cc.egui_ctx, devices);
             Ok(Box::new(Shooter { app, out, shot: 0, frames: 0 }))
         }),
