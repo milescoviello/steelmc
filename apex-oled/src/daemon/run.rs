@@ -6,6 +6,7 @@ use super::game::{Game, MangoHud};
 use super::idle;
 use super::layout::Fonts;
 use super::nowplaying::{Lyrics, Video};
+use super::qwen::Qwen;
 use super::sensors::Sensors;
 use super::state::{Frame, State, packed};
 use crate::panel::{Display, FB_LEN, NoPanel};
@@ -20,6 +21,8 @@ pub enum Kind {
     Notify,
     /// Frame rate, GPU, CPU and paging while a game runs.
     Game,
+    /// A local model server's prefill, decode rate and GPU.
+    Qwen,
     /// A video in step with the track playing.
     Video,
     /// The current synced lyric, or the now-playing card.
@@ -33,6 +36,7 @@ impl Kind {
         match self {
             Kind::Notify => "notify",
             Kind::Game => "game",
+            Kind::Qwen => "qwen",
             Kind::Video => "video",
             Kind::Lyrics => "lyrics",
             Kind::Idle => "idle",
@@ -42,7 +46,7 @@ impl Kind {
     pub fn fps(self) -> f64 {
         match self {
             Kind::Notify => 10.0,
-            Kind::Game => 2.0,
+            Kind::Game | Kind::Qwen => 2.0,
             Kind::Video => 30.0,
             Kind::Lyrics => 15.0,
             Kind::Idle => 1.0,
@@ -53,7 +57,7 @@ impl Kind {
 /// Every source there is, highest priority first (the config can reorder them).
 pub fn sources(config: &Json, only: Option<&str>) -> Result<Vec<Kind>, String> {
     let priority = |k: Kind| config.get("sources").and_then(|s| s.get(k.name())).and_then(Json::as_f64).unwrap_or(0.0);
-    let mut kinds = vec![Kind::Notify, Kind::Game, Kind::Video, Kind::Lyrics, Kind::Idle];
+    let mut kinds = vec![Kind::Notify, Kind::Game, Kind::Qwen, Kind::Video, Kind::Lyrics, Kind::Idle];
     kinds.sort_by(|a, b| priority(*b).total_cmp(&priority(*a)));
     if let Some(only) = only {
         let wanted: Vec<&str> = only.split(',').collect();
@@ -139,6 +143,8 @@ fn os_error(e: &std::io::Error) -> String {
 #[derive(Debug)]
 pub struct Views {
     pub game: Game,
+    /// Set by the thread that polls the model servers.
+    pub qwen: std::sync::Arc<std::sync::Mutex<Qwen>>,
     pub lyrics: Lyrics,
     pub video: Video,
 }
@@ -148,6 +154,7 @@ impl Views {
     pub fn new(nowplaying: &Path, mangohud: &Path) -> Views {
         Views {
             game: Game::new(MangoHud::new(mangohud.to_owned())),
+            qwen: std::sync::Arc::default(),
             lyrics: Lyrics::new(nowplaying.to_owned()),
             video: Video::new(nowplaying.to_owned()),
         }
@@ -158,6 +165,7 @@ impl Views {
         match kind {
             Kind::Notify => state.notify.active(now),
             Kind::Game => self.game.active(now, config, sensors),
+            Kind::Qwen => self.qwen.lock().expect("the model view").active(now, config),
             Kind::Video => self.video.active(now, config),
             Kind::Lyrics => self.lyrics.active(now, config),
             Kind::Idle => true,
@@ -198,6 +206,10 @@ impl Daemon<'_, '_, '_, '_> {
             Kind::Notify => Ok(self.state.notify.frame()),
             Kind::Game => {
                 self.views.game.render(now, self.config, self.fonts, self.sensors).map(|c| Some(Frame::Canvas(c)))
+            }
+            Kind::Qwen => {
+                let qwen = self.views.qwen.lock().expect("the model view");
+                qwen.render(self.config, self.fonts).map(|c| c.map(Frame::Canvas))
             }
             Kind::Video => Ok(self.views.video.render(now, self.config).map(|fb| Frame::Packed(Box::new(fb)))),
             Kind::Lyrics => self.views.lyrics.render(now, self.config, self.fonts).map(|c| c.map(Frame::Canvas)),

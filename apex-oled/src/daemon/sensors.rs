@@ -11,8 +11,10 @@ pub trait Host {
     fn readable(&self, path: &str) -> bool;
     /// The names in a folder.
     fn children(&self, dir: &str) -> Vec<String>;
-    /// What a command printed, or None when it couldn't run or took too long.
-    fn run(&self, argv: &[&str]) -> Option<String>;
+    /// What a command printed, or None when it couldn't run or took longer than `limit` seconds.
+    fn run(&self, argv: &[&str], limit: f64) -> Option<String>;
+    /// The body of an answer to an HTTP GET, or None without one (no server, an error status, a timeout).
+    fn get(&self, url: &str) -> Option<String>;
     /// Seconds since the epoch.
     fn now(&self) -> f64;
     /// Seconds on a clock that only goes forward.
@@ -83,6 +85,8 @@ pub struct Slow {
     gamemode: bool,
 }
 
+/// How long nvidia-smi, loginctl and gamemoded get to answer, in seconds.
+const COMMAND_LIMIT: f64 = 5.0;
 /// How often the slow reads are made.
 pub const SLOW_INTERVAL: f64 = 5.0;
 /// How seldom nvidia-smi is asked while the card looks idle: it's a GPU client itself, and asking it every few
@@ -260,7 +264,9 @@ impl Slow {
         }
         self.gpu_polled = Some(now);
         let query = "--query-gpu=temperature.gpu,power.draw,utilization.gpu,memory.used,memory.total";
-        self.gpu = host.run(&["nvidia-smi", query, "--format=csv,noheader,nounits"]).and_then(|out| parse_gpu(&out));
+        self.gpu = host
+            .run(&["nvidia-smi", query, "--format=csv,noheader,nounits"], COMMAND_LIMIT)
+            .and_then(|out| parse_gpu(&out));
     }
 
     /// LockedHint and IdleHint for the graphical session.
@@ -268,7 +274,7 @@ impl Slow {
         let h = host;
         let uid = h.uid().to_string();
         let mut id = h
-            .run(&["loginctl", "show-user", &uid, "-p", "Display", "--value"])
+            .run(&["loginctl", "show-user", &uid, "-p", "Display", "--value"], COMMAND_LIMIT)
             .map(|o| o.trim_matches(is_space).to_owned());
         if id.is_none() {
             self.session = None;
@@ -276,7 +282,7 @@ impl Slow {
         }
         if id.as_deref() == Some("") {
             // no display session recorded: the first one with a seat is the graphical one
-            let Some(sessions) = h.run(&["loginctl", "list-sessions", "--no-legend"]) else {
+            let Some(sessions) = h.run(&["loginctl", "list-sessions", "--no-legend"], COMMAND_LIMIT) else {
                 self.session = None;
                 return;
             };
@@ -289,21 +295,22 @@ impl Slow {
             self.session = None;
             return;
         };
-        self.session = h.run(&["loginctl", "show-session", &id, "-p", "LockedHint", "-p", "IdleHint"]).map(|out| {
-            let hint = |key: &str| {
-                out.trim_matches(is_space)
-                    .lines()
-                    .filter_map(|l| l.split_once('='))
-                    .rfind(|(k, _)| *k == key)
-                    .map(|(_, v)| v)
-                    == Some("yes")
-            };
-            Session { locked: hint("LockedHint"), idle: hint("IdleHint") }
-        });
+        self.session =
+            h.run(&["loginctl", "show-session", &id, "-p", "LockedHint", "-p", "IdleHint"], COMMAND_LIMIT).map(|out| {
+                let hint = |key: &str| {
+                    out.trim_matches(is_space)
+                        .lines()
+                        .filter_map(|l| l.split_once('='))
+                        .rfind(|(k, _)| *k == key)
+                        .map(|(_, v)| v)
+                        == Some("yes")
+                };
+                Session { locked: hint("LockedHint"), idle: hint("IdleHint") }
+            });
     }
 
     pub fn poll_gamemode(&mut self, host: &dyn Host) {
-        self.gamemode = host.run(&["gamemoded", "-s"]).is_some_and(|out| out.contains("is active"));
+        self.gamemode = host.run(&["gamemoded", "-s"], COMMAND_LIMIT).is_some_and(|out| out.contains("is active"));
     }
 
     /// All three, as the thread makes them every few seconds.

@@ -8,6 +8,7 @@ pub mod game;
 pub mod idle;
 pub mod layout;
 pub mod nowplaying;
+pub mod qwen;
 pub mod run;
 pub mod sensors;
 pub mod service;

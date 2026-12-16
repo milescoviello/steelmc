@@ -4,6 +4,7 @@
 pub mod cli;
 pub mod client;
 pub mod daemon;
+pub mod http;
 pub mod panel;
 pub mod picture;
 pub mod process;

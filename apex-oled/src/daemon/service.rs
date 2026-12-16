@@ -5,6 +5,7 @@ use super::config;
 use super::draw::compose;
 use super::game::mangohud_dir;
 use super::layout::Fonts;
+use super::qwen::Servers;
 use super::run::{Absence, Daemon, Kind, Panel, Views, Wait, actives, sources};
 use super::sensors::{Host, SLOW_INTERVAL, Sensors, Slow};
 use super::state::{Frame, State, Tools, handle, packed};
@@ -47,8 +48,11 @@ impl Host for RealHost {
             .map(|entries| entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect())
             .unwrap_or_default()
     }
-    fn run(&self, argv: &[&str]) -> Option<String> {
-        run(argv, Duration::from_secs(5))
+    fn run(&self, argv: &[&str], limit: f64) -> Option<String> {
+        run(argv, Duration::from_secs_f64(limit))
+    }
+    fn get(&self, url: &str) -> Option<String> {
+        crate::http::get(url, Duration::from_secs(3)).ok()
     }
     fn now(&self) -> f64 {
         SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
@@ -217,6 +221,10 @@ pub fn main_with(command_line: impl IntoIterator<Item = std::ffi::OsString>) -> 
     let mangohud = mangohud_dir(&config, host.uid());
     let mut views = Views::new(&home().join(".cache/nowplaying/state.json"), &mangohud);
     if let Some(path) = &args.preview {
+        if wants_models(&kinds, &config) {
+            let view = Servers::default().poll(&host, &config);
+            views.qwen.lock().expect("the model view").set(view, host.now());
+        }
         let mut daemon = Daemon {
             state: &mut state,
             config: &config,
@@ -237,21 +245,47 @@ pub fn main_with(command_line: impl IntoIterator<Item = std::ffi::OsString>) -> 
     for signal in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT] {
         let _ = signal_hook::flag::register(signal, std::sync::Arc::clone(&stop));
     }
+    let qwen = std::sync::Arc::clone(&views.qwen);
+    let polls_models = wants_models(&kinds, &config);
     std::thread::scope(|scope| {
         scope.spawn(|| {
             while !stop.load(Ordering::Relaxed) {
                 slow.lock().expect("the slow reads").poll(&host);
-                let until = Instant::now() + Duration::from_secs_f64(SLOW_INTERVAL);
-                while !stop.load(Ordering::Relaxed) && Instant::now() < until {
-                    std::thread::sleep(Duration::from_millis(100));
-                }
+                pause(&stop, SLOW_INTERVAL);
             }
         });
+        if polls_models {
+            // a subprocess and HTTP: on a thread of its own, so the panel never waits on them
+            scope.spawn(|| {
+                let mut servers = Servers::default();
+                while !stop.load(Ordering::Relaxed) {
+                    let view = servers.poll(&host, &config);
+                    let mut shown = qwen.lock().expect("the model view");
+                    shown.set(view, host.now());
+                    let wait = shown.next_poll();
+                    drop(shown);
+                    pause(&stop, wait);
+                }
+            });
+        }
         let looped = Looped { server: &server, stop: &stop, verbose: args.verbose, device: args.device.as_deref() };
         looped.run(&mut state, &mut views, &config, &fonts, &mut sensors, &kinds, &host, &slow);
         stop.store(true, Ordering::Relaxed);
     });
     0
+}
+
+/// Whether the model view is in use, so its servers are worth polling.
+fn wants_models(kinds: &[Kind], config: &Json) -> bool {
+    kinds.contains(&Kind::Qwen) && config::flag(config, "qwen", "enabled", true)
+}
+
+/// Sleeps `secs`, or until the daemon is stopping.
+fn pause(stop: &AtomicBool, secs: f64) {
+    let until = Instant::now() + Duration::from_secs_f64(secs);
+    while !stop.load(Ordering::Relaxed) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// Renders the first active source's frame to a PNG and says which source it was.
