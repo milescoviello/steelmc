@@ -1,11 +1,12 @@
 //! The `steelmc-devices` command line.
 
+use crate::check::{self, Owner};
 use crate::definitions::{Covered, DEDICATED, Definitions, catalog};
 use crate::gear::{Gear, remembered};
-use crate::scan::{Found, describe, interfaces, probe_report, report, report_url, scan};
+use crate::scan::{Found, describe, interfaces, probe_report, report, report_url, report_url_with, scan};
 use crate::{Error, System, VERSION};
 use clap::{Parser, Subcommand};
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::path::Path;
 use std::time::Duration;
 use steelmc_common::Json;
@@ -57,6 +58,11 @@ enum Command {
     },
     /// keep the current settings after it loses power
     Save {
+        /// like 1824 or 1038:1824
+        id: String,
+    },
+    /// try each setting on a real one, with you watching, and make a report of how it went
+    Check {
         /// like 1824 or 1038:1824
         id: String,
     },
@@ -414,7 +420,79 @@ fn listing(
     }
 }
 
-/// Runs a command line: `open` opens a hidraw node, `pause` waits between reports.
+/// The owner at a terminal: told things on `out`, answering on `input`.
+struct Terminal<'a> {
+    out: &'a mut dyn Write,
+    input: &'a mut dyn BufRead,
+}
+
+impl Owner for Terminal<'_> {
+    fn say(&mut self, text: &str) {
+        let _ = writeln!(self.out, "{text}");
+    }
+
+    fn ask(&mut self, question: &str) -> Option<String> {
+        let _ = write!(self.out, "{question}");
+        let _ = self.out.flush();
+        let mut line = String::new();
+        match self.input.read_line(&mut line) {
+            Ok(0) | Err(_) => None,
+            Ok(_) => Some(line),
+        }
+    }
+}
+
+/// `check`: what the device reports, then each setting tried with the owner, then a report for an issue.
+fn check_command<T: Transport>(
+    id: &str,
+    definitions: &Definitions,
+    system: &System,
+    open: impl FnOnce(&Path) -> Result<T, OpenError>,
+    pause: fn(Duration),
+    owner: &mut Terminal<'_>,
+) -> Result<(), Error> {
+    let (pid, covered) = covered(definitions, id)?;
+    let found = scan(&system.usb, &catalog(), definitions)
+        .into_iter()
+        .find(|d| d.pid() == pid)
+        .ok_or_else(|| Error::Message(format!("1038:{pid} isn't plugged in.")))?;
+    let mut gear = Gear::open(&pid, covered, system, open, pause)?;
+    let comes_back = if gear.has_save() { " Anything left changed comes back when it loses power." } else { "" };
+    let tried = covered.product.get("tested_in").is_some_and(Json::truthy);
+    let experimental = if tried {
+        ""
+    } else {
+        " Changing its settings is experimental: nobody has tried them on a real one here yet."
+    };
+    owner.say(&format!(
+        "Checking the {} (1038:{pid}).{experimental} First what it reports, then each setting, one at a time: it's \
+         set, you say whether it took, and it's put back. Nothing is saved to the device.{comes_back} Enter says yes, \
+         n skips a setting, q stops.\n",
+        gear.name
+    ));
+    let reads: Vec<String> = check::read_all(&mut gear, covered.product)
+        .into_iter()
+        .filter_map(|(what, read)| match read {
+            Ok(value) => value.truthy().then(|| format!("{what}: {}", value.dumps())),
+            Err(e) => Some(format!("{what}: couldn't read ({e})")),
+        })
+        .collect();
+    let reads = if reads.is_empty() { vec!["nothing to read".to_owned()] } else { reads };
+    owner.say(&reads.join("\n"));
+    let last = remembered(&system.remembered, &pid);
+    let plan = check::plan(covered, &last);
+    let outcomes = check::run(&mut gear, &plan, owner);
+    let tried = format!("Guided check (steelmc-devices check):\n\n{}", check::results_table(&plan, &outcomes));
+    let text = format!("{}\n\nRead: {}", report(&found, &last, system), reads.join("; "));
+    owner.say(&format!(
+        "\n{tried}\n\n{text}\n\nTo send it, open this and press Submit on GitHub (nothing is sent before that):\n{}",
+        report_url_with(&found, Some(&tried), &text)
+    ));
+    Ok(())
+}
+
+/// Runs a command line: `open` opens a hidraw node, `pause` waits between reports, and `input` is where a check's
+/// answers come from.
 pub fn main_with<T: Transport>(
     command_line: impl IntoIterator<Item = impl Into<std::ffi::OsString> + Clone>,
     system: &System,
@@ -422,6 +500,7 @@ pub fn main_with<T: Transport>(
     pause: fn(Duration),
     out: &mut dyn Write,
     err: &mut dyn Write,
+    input: &mut dyn BufRead,
 ) -> i32 {
     let args = match Args::try_parse_from(command_line) {
         Ok(args) => args,
@@ -437,6 +516,20 @@ pub fn main_with<T: Transport>(
     }
     let definitions = Definitions::load();
     match &args.command {
+        Some(Command::Check { .. }) if args.json => {
+            let _ = writeln!(err, "steelmc-devices: check asks as it goes, so it has no --json.");
+            2
+        }
+        Some(Command::Check { id }) => {
+            let mut owner = Terminal { out, input };
+            match check_command(id, &definitions, system, open, pause, &mut owner) {
+                Ok(()) => 0,
+                Err(e) => {
+                    let _ = writeln!(err, "steelmc-devices: {e}");
+                    1
+                }
+            }
+        }
         Some(Command::UdevRules) => {
             let _ = write!(out, "{}", udev_rules(&definitions));
             0

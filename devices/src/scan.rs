@@ -349,9 +349,20 @@ fn issue_url(fields: &[(&str, &str)]) -> String {
 
 /// A link that opens a new GitHub issue with the report filled in. Nothing is sent until it's submitted there.
 pub fn report_url(found: &Found, text: &str) -> String {
+    report_url_with(found, None, text)
+}
+
+/// A report link with what was tried filled in too, as a guided check does.
+pub fn report_url_with(found: &Found, tried: Option<&str>, text: &str) -> String {
     let name = first_of(found, &["product", "name"], "SteelSeries device");
     let title = format!("{name} ({})", found.id());
-    let url = issue_url(&[("template", "device.yml"), ("title", &title), ("device", &title), ("report", text)]);
+    let link = |report: &str| {
+        let mut fields = vec![("template", "device.yml"), ("title", &title[..]), ("device", &title[..])];
+        fields.extend(tried.map(|t| ("tried", t)));
+        fields.push(("report", report));
+        issue_url(&fields)
+    };
+    let url = link(text);
     if url.len() <= URL_LIMIT {
         return url;
     }
@@ -360,9 +371,10 @@ pub fn report_url(found: &Found, text: &str) -> String {
         .into_iter()
         .filter(|line| !line.trim_start_matches(is_space).starts_with("descriptor "))
         .collect();
-    let short =
-        format!("{}\n(The descriptors didn't fit in the link: steelmc-devices report prints them.)", short.join("\n"));
-    issue_url(&[("template", "device.yml"), ("title", &title), ("device", &title), ("report", &short)])
+    link(&format!(
+        "{}\n(The descriptors didn't fit in the link: steelmc-devices report prints them.)",
+        short.join("\n")
+    ))
 }
 
 #[cfg(test)]

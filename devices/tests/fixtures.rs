@@ -6,27 +6,13 @@ use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use steelmc_devices::{System, cli};
-use steelmc_hid::{OpenError, Replay, fixtures, unhex};
+use steelmc_hid::{OpenError, Replay, fixtures};
+use support::build;
+
+mod support;
 
 fn text(case: &Value, key: &str) -> String {
     case[key].as_str().unwrap_or_default().to_owned()
-}
-
-/// Builds one recorded /sys tree under `root`.
-fn build(root: &Path, entries: &[Value]) {
-    std::fs::create_dir_all(root).expect("root");
-    for entry in entries {
-        let step = entry.as_array().expect("entry");
-        let path = root.join(step[1].as_str().expect("path"));
-        let arg = || step[2].as_str().expect("content");
-        match step[0].as_str() {
-            Some("d") => std::fs::create_dir_all(&path).expect("dir"),
-            Some("f") => std::fs::write(&path, arg()).expect("file"),
-            Some("b") => std::fs::write(&path, unhex(arg()).expect("hex")).expect("file"),
-            Some("l") => std::os::unix::fs::symlink(arg(), &path).expect("link"),
-            _ => panic!("unknown entry {entry}"),
-        }
-    }
 }
 
 /// Every file in a folder and below it, by path from there.
@@ -78,7 +64,7 @@ fn check(case: &Value, root: &Path, kernel: &str, config: &Path) -> Result<(), S
             *seen = Some(path.to_owned());
             if denied { Err(OpenError::Permission(path.to_owned())) } else { Ok(device) }
         };
-        cli::main_with(argv, &system, open, |_| {}, &mut out, &mut err)
+        cli::main_with(argv, &system, open, |_| {}, &mut out, &mut err, &mut std::io::empty())
     }))
     .map_err(|panic| {
         let text = panic.downcast_ref::<String>().cloned();

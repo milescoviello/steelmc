@@ -4,6 +4,7 @@
 //! Listing, probing and reporting only read what Linux shows in /sys. `show`, `set` and `save` talk to a device, using
 //! only the commands its definition lists, and only after every value has been checked.
 
+pub mod check;
 pub mod cli;
 pub mod definitions;
 pub mod encode;
