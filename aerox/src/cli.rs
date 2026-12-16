@@ -455,6 +455,11 @@ fn buttons(records: &[u8]) -> Vec<Button> {
         .collect()
 }
 
+/// Every button's record, name, raw bytes, action and whether it's the default, as `buttons --json` prints them.
+pub fn buttons_json(records: &[u8]) -> Json {
+    Json::List(buttons(records).iter().map(Button::to_json).collect())
+}
+
 fn button_line(b: &Button) -> String {
     format!("  {:<11} {}{}", b.name, b.action, if b.default { "" } else { "  (changed from default)" })
 }
@@ -463,7 +468,7 @@ fn on_off(on: bool) -> &'static str {
     if on { "on" } else { "off" }
 }
 
-fn battery_json(b: Battery) -> Json {
+pub fn battery_json(b: Battery) -> Json {
     Json::obj([
         ("level", Json::Int(b.level.into())),
         ("percent", Json::Int(b.percent.into())),
@@ -471,7 +476,7 @@ fn battery_json(b: Battery) -> Json {
     ])
 }
 
-fn polling_json(index: u8, hz: Option<u32>) -> Json {
+pub fn polling_json(index: u8, hz: Option<u32>) -> Json {
     Json::obj([("index", Json::Int(index.into())), ("hz", hz.map_or(Json::Null, |hz| Json::Int(hz.into())))])
 }
 

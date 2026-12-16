@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["aerox", "apex-analog", "apex-oled", "arctis", "common", "devices", "hid", "update"]
+members = ["aerox", "apex-analog", "apex-oled", "arctis", "common", "devices", "gui", "hid", "update"]
 
 [workspace.package]
 version = "0.1.0"

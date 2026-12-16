@@ -1,0 +1,143 @@
+//! Reading the mouse and showing what it says.
+
+use super::MousePage;
+use crate::text::{pretty_action, timer_label};
+use aerox::Error;
+use serde_json::Value;
+
+fn int(v: &Value) -> i64 {
+    v.as_i64().unwrap_or(0)
+}
+
+fn flag(v: &Value) -> bool {
+    v.as_bool().unwrap_or(false)
+}
+
+impl MousePage {
+    pub fn refresh(&mut self) {
+        self.submit(|mouse| {
+            let read = mouse.read();
+            Box::new(move |page: &mut MousePage| match read {
+                Ok(data) => page.loaded(&data),
+                Err(e) => page.lost(&e),
+            })
+        });
+    }
+
+    /// Watches for the mouse waking or sleeping. Only asks for what's on the battery meter.
+    pub fn poll(&mut self) {
+        if !self.connected {
+            self.refresh();
+            return;
+        }
+        self.submit(|mouse| {
+            let read = mouse.battery();
+            Box::new(move |page: &mut MousePage| match read {
+                Ok(battery) => page.set_battery(&battery),
+                Err(e) => page.lost(&e),
+            })
+        });
+    }
+
+    fn loaded(&mut self, data: &Value) {
+        let was_connected = self.connected;
+        self.connected = true;
+        self.retry = false;
+        self.content = true;
+        "Aerox 9 Wireless".clone_into(&mut self.connection);
+        let how = if data["connection"] == "dongle" { "through the dongle" } else { "plugged in" };
+        self.firmware = format!("{how}, firmware {}", data["firmware"].as_str().unwrap_or(""));
+        self.set_battery(&data["battery"]);
+        if let Some(hz) = data["polling"]["hz"].as_i64().filter(|hz| *hz != 0) {
+            self.polling.show_value(&hz, i64::to_string);
+        }
+        self.show_dpi(&data["dpi"]);
+        self.sleep.show_value(&int(&data["sleep_ms"]), |ms| timer_label(*ms));
+        self.low_power = flag(&data["low_power"]);
+        let light = &data["lighting"];
+        self.brightness = int(&light["brightness"]).clamp(0, 15);
+        self.idle_brightness = int(&light["idle_brightness"]).clamp(0, 15);
+        self.idle_timeout.show_value(&int(&light["idle_timeout_ms"]), |ms| timer_label(*ms));
+        self.smart = flag(&light["smart"]);
+        let reactive = &data["reactive"];
+        self.reactive = flag(&reactive["enabled"]);
+        self.reactive_random = flag(&reactive["random"]);
+        reactive["color"].as_str().unwrap_or("").clone_into(&mut self.reactive_color);
+        self.show_buttons(&data["buttons"]);
+        if self.backup.is_none() || !self.dirty {
+            self.backup = Some(data["backup"].clone());
+        }
+        if !was_connected || self.status.text.is_empty() {
+            self.say_state();
+        }
+        self.update_save_state();
+    }
+
+    fn show_dpi(&mut self, dpi: &Value) {
+        let count = int(&dpi["count"]);
+        self.stage_count.index = usize::try_from(count - 1).ok().filter(|i| *i < 5);
+        let top = aerox::protocol::DPI_LEVELS.len() as i64 * 100;
+        for i in 0..5 {
+            let used = (i as i64) < count;
+            self.stage_used[i] = used;
+            if let Some(value) = dpi["dpi"][i].as_i64().filter(|v| used && *v != 0) {
+                self.stages[i] = value.clamp(100, top);
+            }
+        }
+        if let Some(current) = usize::try_from(int(&dpi["current"])).ok().filter(|c| *c < 5) {
+            self.stage_checked = Some(current);
+        }
+    }
+
+    pub(super) fn show_buttons(&mut self, buttons: &Value) {
+        self.buttons.clear();
+        for b in buttons.as_array().into_iter().flatten() {
+            let name = b["name"].as_str().unwrap_or("").to_owned();
+            let action = b["action"].as_str().unwrap_or("");
+            let default = flag(&b["default"]);
+            self.cap_mut(&name).set_detail(pretty_action(action), None, !default);
+            self.buttons.insert(name, b.clone());
+        }
+        if let Some(name) = self.selected.clone() {
+            self.select_button(&name);
+        }
+    }
+
+    pub(super) fn set_battery(&mut self, battery: &Value) {
+        let (level, percent, charging) = (int(&battery["level"]), int(&battery["percent"]), flag(&battery["charging"]));
+        let state = if charging { "charging" } else { "not charging" };
+        self.meter = (level.clamp(0, 255) as u8, charging, format!("{percent}% (level {level} of 21), {state}"));
+        self.battery = format!("{percent}%{}", if charging { ", charging" } else { "" });
+        "Aerox 9 Wireless".clone_into(&mut self.connection);
+    }
+
+    /// Show the mouse as out of reach with this message, as a failed read would.
+    pub fn show_lost(&mut self, message: &str) {
+        self.lost(&Error::Unreachable(message.to_owned()));
+    }
+
+    pub(super) fn lost(&mut self, error: &Error) {
+        self.connected = false;
+        self.content = false;
+        "Mouse not reachable".clone_into(&mut self.connection);
+        self.firmware.clear();
+        self.battery.clear();
+        self.meter = (0, false, String::new());
+        self.retry = true;
+        self.status.say(error.to_string(), "bad");
+        self.update_save_state();
+    }
+
+    pub(super) fn say_state(&mut self) {
+        if self.dirty {
+            self.status.say("Changes are on the mouse until it powers off. Save to keep them.", "warn");
+        } else {
+            self.status.say("Changes apply right away. Save to keep them after the mouse powers off.", "");
+        }
+    }
+
+    pub(super) fn update_save_state(&mut self) {
+        self.save_enabled = self.connected && self.dirty;
+        self.undo_enabled = self.connected && self.dirty && self.backup.is_some();
+    }
+}

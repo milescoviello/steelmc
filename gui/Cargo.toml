@@ -1,0 +1,30 @@
+[package]
+name = "steelmc-app"
+description = "The steelmc app: the settings of every supported SteelSeries device in one window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "steelmc_app"
+
+[[bin]]
+name = "steelmc"
+path = "src/main.rs"
+
+[dependencies]
+aerox = { path = "../aerox" }
+# 0.32 is the newest egui that builds on the workspace's rust-version
+eframe = { version = "0.32", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+serde_json.workspace = true
+steelmc-common.workspace = true
+steelmc-hid.workspace = true
+
+[dev-dependencies]
+# the screenshots example writes PNG files
+png = "0.17"
+
+[lints]
+workspace = true
