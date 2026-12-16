@@ -33,13 +33,15 @@ scripts:
   postinstall: packaging/scripts/postinstall.sh
   preremove: packaging/scripts/preremove.sh
   postremove: packaging/scripts/postremove.sh
+# apex-oled loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs, for pictures and text
 overrides:
   deb:
-    depends: [python3]
+    depends: [python3, libturbojpeg0, libfreetype6, libraqm0]
     # Ubuntu 24.04 has no PySide6 package; there the app says how to get it from PyPI
-    recommends: [python3-pyside6.qtwidgets, python3-pil]
+    recommends: [python3-pyside6.qtwidgets]
   rpm:
-    depends: [python3]
-    recommends: [python3-pyside6, "(python3-pillow or python3-Pillow)"]
+    # Fedora's names; openSUSE calls them libturbojpeg0, libfreetype6 and libraqm0
+    depends: [python3, "(turbojpeg or libturbojpeg0)", "(freetype or libfreetype6)", "(libraqm or libraqm0)"]
+    recommends: [python3-pyside6]
   archlinux:
-    depends: [python, pyside6, python-pillow, bash]
+    depends: [python, pyside6, bash, libjpeg-turbo, freetype2, libraqm]

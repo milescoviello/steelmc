@@ -6,7 +6,7 @@ pkgdesc="Configure SteelSeries mice, keyboards, headsets and more on Linux, with
 arch=('x86_64')
 url="https://github.com/milescoviello/steelmc"
 license=('MIT')
-depends=('python' 'pyside6' 'python-pillow' 'bash')
+depends=('python' 'pyside6' 'bash' 'libjpeg-turbo' 'freetype2' 'libraqm')
 makedepends=('cargo')
 optdepends=('kdotool: switch setups by the focused window on KDE (apex-analog auto)'
             'libpulse: the music lighting effect (parec)'

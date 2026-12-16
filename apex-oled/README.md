@@ -2,8 +2,8 @@
 
 Drive the 128×40 OLED on a **SteelSeries Apex Pro Gen 3** keyboard from Linux.
 
-No SteelSeries GG, no hidapi, no kernel module, no root. Just Python and
-Pillow talking to `/dev/hidrawN`.
+No SteelSeries GG, no hidapi, no kernel module, no root. One Rust program
+talking to `/dev/hidrawN`, and a daemon that shares the panel.
 
 ```
 ┌────────────────────────────────┐
@@ -64,15 +64,18 @@ full size's transient write, the image stays until overwritten or reset.
 
 ## Install
 
-Requires Python 3.11+ (for `tomllib`) and Pillow **built with freetype** —
-without it everything falls back to a 6×11 bitmap font and font sizes are
-ignored. On Gentoo that's `USE=truetype` on `dev-python/pillow`.
+Building needs cargo (Rust 1.85 or newer). At run time it loads the libraries
+it draws with: libjpeg-turbo's TurboJPEG for JPEG pictures, and FreeType and
+raqm (with FriBiDi) for text, plus the DejaVu fonts. The repo's `install.sh`
+gets them with the distro's packages (on AlmaLinux and RHEL, TurboJPEG is in
+CRB and raqm in EPEL). Without TurboJPEG, JPEG pictures can't be shown; without
+FreeType and raqm, text can't, and the daemon doesn't start.
 
 ### Any script
 
-DejaVu has no Japanese, Chinese, Thai, Devanagari or emoji, and Pillow does no
-font fallback, so on its own those draw as empty boxes. Text goes through a
-`FontChain` instead: each character gets the first face that has it — DejaVu,
+DejaVu has no Japanese, Chinese, Thai, Devanagari or emoji, and a font has no
+fallback of its own, so on its own those would draw as empty boxes. Text goes
+through a chain of faces instead: each character gets the first face that has it — DejaVu,
 then `[fonts] fallback` (default Noto Sans CJK JP, Noto Emoji), then
 fontconfig's ranking of every installed font, preferring the per-script Noto
 Sans faces. Install fonts for the scripts needed (`media-fonts/noto`,
@@ -82,18 +85,17 @@ Lines in scripts without spaces (Japanese, Chinese, Thai) wrap between
 characters, following Japanese kinsoku rules — `、。` and small kana never start
 a line. Korean wraps at its spaces.
 
-For Arabic letters to join and Indic vowel signs to sit in the right place,
-Pillow also needs **libraqm** (`USE=raqm` on Gentoo). Without it right-to-left
-text is still put in reading order, but unshaped. `apex-oled info` shows which
-are present.
+raqm shapes the text, so Arabic letters join and Indic vowel signs sit in the
+right place, and puts right-to-left text in reading order. `apex-oled info`
+says whether it found FreeType and which raqm.
 
 ```bash
 git clone https://github.com/milescoviello/steelmc ~/steelmc
 ~/steelmc/apex-oled/install.sh
 ```
 
-That symlinks the tools into `~/.local/bin`, installs a udev rule so it doesn't
-need root, and drops a config file and an autostart entry.
+That builds `apex-oled` and `apex-oledd` into `~/.local/bin`, installs a udev
+rule so they don't need root, and drops a config file and an autostart entry.
 
 ## CLI
 
@@ -107,20 +109,8 @@ apex-oled clear
 apex-oled info                       # device, protocol, daemon status
 ```
 
-Also importable as a library:
-
-```python
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-loader = SourceFileLoader('apex_oled', '/path/to/apex-oled')
-apex = module_from_spec(spec_from_loader(loader.name, loader))
-loader.exec_module(apex)
-
-with apex.Display() as d:
-    d.text('hello', 'world')
-    d.show(some_pil_image)        # any PIL image, resized + dithered
-    d.send(raw_640_byte_fb)       # or drive it directly
-```
+Other programs can stream packed 640-byte frames to `apex-oled pipe --mode
+frames`, push them through the daemon's socket, or use the `apex_oled` crate.
 
 ## Daemon
 
@@ -186,7 +176,7 @@ apex-oled mode lyrics
 apex-oled blank
 ```
 
-There is also an evdev hotkey listener (`[hotkeys]`, off by default). It can
+There is also an evdev hotkey listener (`[hotkeys]`, on by default). It can
 key on right Meta specifically - which evdev distinguishes from left Meta and
 desktop shortcut editors generally do not - but it can only *observe* the
 keyboard, so the bound key still reaches the focused window. A compositor
@@ -202,34 +192,19 @@ streaming) is ignored by name via `afk_ignore`. A CLI notification still
 shows while away, then the panel goes dark again. `apex-oled info` shows the
 countdown.
 
-Adding a source is a subclass with `active()` and `render()`:
-
-```python
-class MySource(Source):
-    name = 'mine'
-    fps = 1.0
-
-    def active(self, now):
-        return something_is_happening()
-
-    def render(self, now):
-        img = Image.new('1', (WIDTH, HEIGHT), 0)
-        draw_text(img, (3, 0), 'hello', self.ctx.fonts.get(10))
-        return img
-```
-
-Then give it a priority in `[sources]`.
+Adding a source is a `Kind` in `src/daemon/run.rs`, with when it's active,
+what it draws and its frame rate, and a priority in `[sources]`.
 
 The `lyrics` source reads a small JSON state file (default
-`~/.cache/nowplaying/state.json`) written by a separate now-playing daemon —
-mine is [nowplaying](https://github.com/milescoviello/nowplaying), which
+`~/.cache/nowplaying/state.json`) written by a separate now-playing daemon, such as
+[nowplaying](https://github.com/milescoviello/nowplaying), which
 fingerprints audio and pulls synced lyrics from LRCLIB.
 It only needs a handful of keys — `title`, `artist`, `playing`, `duration`,
 `cover_file`, `lyrics_synced`, a `[[timestamp, text], ...]` lyrics list, and
 an *anchor* pair (`anchor_wall`, `anchor_pos`) giving track position at a
 wall-clock instant. Position is interpolated locally from that anchor, so the
-display stays smooth without polling anything. Point `NOWPLAYING_STATE` at
-whatever writes that shape.
+display stays smooth without polling anything. Anything that writes that
+shape to that file works.
 
 ## Animation
 
@@ -257,7 +232,7 @@ drifting.
 ```
 
 Frames are 640 bytes each - about 4 MB per three-minute clip at 30fps - and
-`mmap`ed rather than held resident.
+read from the file one at a time rather than held in memory.
 
 ## Doom
 
@@ -294,47 +269,24 @@ the panel — that's how to iterate on layout without squinting at a keyboard.
 ## Tests
 
 ```bash
-apex-oled-test          # 52 checks, no keyboard required
+cargo test -p apex-oled                 # no keyboard needed
+cargo test -p apex-oled --test daemon   # just the daemon's
 ```
 
-Covers the packing against a slow reference implementation, a pack/unpack
-round trip, balanced wrapping, truncation, bar edge cases, Otsu on dark and
-bright histograms, source activation and gating, hotkey binding and actions,
-the live decode rate, away-from-keyboard detection (which devices count,
-which events count, hotplug and unplug, against a fake sysfs and pipes rather
-than real `/dev/input`), what wins when blanking reasons overlap, and config
-fallback.
-
-`apex-oled` is moving to Rust (#16). `cargo test -p apex-oled` replays what
-`record_fixtures.py` recorded from the Python on a made-up hidraw tree, with a
-stand-in daemon: the same frames to the panel and the same commands to the
-daemon, pixel for pixel, for the pictures in `tests/pictures` and every command
-done so far. JPEG pictures are decoded by libjpeg-turbo's TurboJPEG library,
-and text is laid out by raqm and drawn by FreeType: the libraries Pillow uses,
-so both come out the same. Their cases are skipped where `libturbojpeg`, or
-`libraqm` and `libfreetype`, aren't installed. Text cases use the fonts in
+`apex-oled` and `apex-oledd` were ported from a Python version, removed once
+the port was complete. Its recordings stay as the reference: `tests/fixtures.json`
+(command lines, including `video2fb` with a stand-in ffmpeg, against a
+made-up hidraw tree and a stand-in daemon: the frames sent, the commands to
+the daemon, the output) and `tests/daemon.json` (the daemon's building blocks,
+every view, input devices, and its own loop on scripted timelines), so a
+change in behaviour changes the code and the recorded case together. Pictures
+are decoded and text drawn with the same libraries the Python's image library
+used, so both come out pixel for pixel the same; JPEG and text cases are
+skipped where those libraries aren't installed. Text cases use the fonts in
 `tests/fonts`, DejaVu and Noto faces cut down to the characters the cases draw
 (their licences are in their name tables), and `fontconfig.json`, what
 fontconfig says about them. `make_unicode_tables.py` writes the Unicode
 properties the layout reads, from Python's `unicodedata`.
-
-`apex-oledd` is in Rust too: the socket, notifications, every view (idle,
-game, model, lyrics, video), blanking, releasing the panel, the hotkeys and
-absence detection.
-`cargo test -p apex-oled --test daemon` checks it against what
-`record_daemon_fixtures.py` recorded from the Python daemon: wrapping and
-fitting text, rows, bars, the burn-in shift, cover art from every test picture
-in every mode (and Pillow's sharpening, autocontrast and equalizing on their
-own), the lyrics view for music states from intro to outro, the video view's
-frame for each position, MangoHud's frame rate over logs written, cut off,
-gone stale and pruned, the model view over scripted Strata and llama-server
-answers (and none), the config, the sensors, idle and game views (against a
-made-up `/proc` and `/sys` with stand-ins for nvidia-smi, loginctl and
-gamemoded), input devices (capability bitmaps from real ones, which count as a
-person, which reads are input, hotkeys over a recorded event stream, and
-absence over FIFOs standing in for device nodes), and the daemon's own loop on a scripted timeline: socket commands,
-a locked session, an unplugged keyboard, gamemode, MangoHud logs and the music
-player's state at set times, and every frame it sends, when.
 
 ## Prior art
 

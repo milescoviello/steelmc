@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install apex-oled: symlink the tools, add the udev rule, seed a config.
+# Install apex-oled: build apex-oled and apex-oledd, add the udev rule, seed a config.
 # Idempotent - safe to re-run after a git pull.
 set -euo pipefail
 
@@ -10,11 +10,16 @@ CFG="$HOME/.config/apex-oled"
 echo "repo: $REPO"
 mkdir -p "$BIN" "$CFG" "$HOME/.config/autostart"
 
-for f in apex-oled apex-oledd apex-oledd-supervise apex-oled-test; do
-    chmod +x "$REPO/$f"
-    ln -sfn "$REPO/$f" "$BIN/$f"
-    echo "  linked $BIN/$f"
+built="$(sh "$REPO/../build-rust.sh" apex-oled)"
+for f in apex-oled apex-oledd; do
+    rm -f "$BIN/$f"  # an older install linked the Python version here
+    install -m 0755 "$(dirname "$built")/$f" "$BIN/$f"
+    echo "  installed $BIN/$f"
 done
+rm -f "$BIN/apex-oled-test"  # the Python version's test suite, linked by an older install
+ln -sfn "$REPO/apex-oledd-supervise" "$BIN/apex-oledd-supervise"
+echo "  linked $BIN/apex-oledd-supervise"
+echo "  a daemon already running keeps its old code until it's restarted"
 
 if [ ! -e "$CFG/config.toml" ]; then
     cp "$REPO/config.example.toml" "$CFG/config.toml"

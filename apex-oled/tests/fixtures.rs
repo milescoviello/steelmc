@@ -1,5 +1,5 @@
-//! Every case recorded from apex-oled (record_fixtures.py) must print the same output, return the same status, open
-//! the same nodes, send the same frames to the panel and the same commands to the daemon.
+//! Every case recorded from the Python apex-oled (before it was removed) must print the same output, return the same
+//! status, open the same nodes, send the same frames to the panel and the same commands to the daemon.
 
 use apex_oled::cli::{Clock, Fonts, World, main_with};
 use serde_json::Value;
@@ -19,7 +19,7 @@ fn text(case: &Value, key: &str) -> String {
     case[key].as_str().unwrap_or_default().to_owned()
 }
 
-/// The raqm version record_fixtures.py says Pillow has.
+/// The raqm version the recording's Pillow had.
 const RAQM_VERSION: &str = "0.10.1";
 
 /// The recorded panel, shared by every open, and the clock each frame costs time on.

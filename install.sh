@@ -1,9 +1,9 @@
 #!/bin/sh
 # Install every tool here, and the app, for you: commands in ~/.local/bin, the app in your menu. Works on any distro.
-# It installs what's missing (Python, Rust's cargo for the tools in Rust, PySide6 for the app, Pillow for the
-# keyboard's screen) with your distro's own
-# packages, adds the udev rules so the devices open without sudo, and loads uinput at boot. Each step is safe to run
-# again. --yes answers yes to every question.
+# It installs what's missing (Python, Rust's cargo for the tools in Rust, PySide6 for the app, and libjpeg-turbo,
+# FreeType and raqm, which the keyboard's screen draws with) with your distro's own packages, adds the udev rules so
+# the devices open without sudo, and loads uinput at boot. Each step is safe to run again. --yes answers yes to every
+# question.
 set -eu
 
 repo=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -21,27 +21,36 @@ ask() {  # ask "question": true for yes
 
 # ---- what's missing, and the distro's way to get it ----------------------------------------------------------------
 has_qt() { python3 -c 'import PySide6.QtWidgets' 2>/dev/null; }
+has_lib() {  # has_lib FILE: a shared library apex-oled loads when it runs
+    for dir in /usr/lib64 /usr/lib /usr/lib/*-linux-gnu /lib64 /lib; do
+        [ -e "$dir/$1" ] && return 0
+    done
+    return 1
+}
 venv="$HOME/.local/share/steelmc/venv"  # PySide6 from PyPI, just for the app, where the distro doesn't package it
 missing=""
 if command -v python3 >/dev/null 2>&1; then
     has_qt || [ -x "$venv/bin/python" ] || missing="$missing PySide6"
-    python3 -c 'import PIL' 2>/dev/null || missing="$missing Pillow"
 else
     missing=" python3"
 fi
 command -v cargo >/dev/null 2>&1 || missing="$missing cargo"
+for lib in libturbojpeg.so.0 libfreetype.so.6 libraqm.so.0; do
+    has_lib "$lib" || { missing="$missing libjpeg-turbo,FreeType,raqm"; break; }
+done
 if [ -n "$missing" ]; then
     id="" id_like=""
     [ -r /etc/os-release ] && . /etc/os-release && id="${ID:-}" && id_like="${ID_LIKE:-}"
-    # base: Python and Pillow (and venv, for the PyPI fallback); qt: PySide6, which not every release packages
+    # base: Python (and venv, for the PyPI fallback), cargo and the screen's libraries; qt: PySide6, which not every
+    # release packages. On AlmaLinux and RHEL, turbojpeg is in CRB and libraqm in EPEL.
     case " $id $id_like " in
-        *" arch "*|*" manjaro "*|*" endeavouros "*) base="pacman -S --needed python python-pillow rust"; qt="pacman -S --needed pyside6" ;;
-        *" debian "*|*" ubuntu "*) base="apt-get install -y python3 python3-pil python3-venv cargo"; qt="apt-get install -y python3-pyside6.qtwidgets" ;;
-        *" fedora "*|*" rhel "*) base="dnf install -y python3 python3-pillow cargo"; qt="dnf install -y python3-pyside6" ;;
-        *" opensuse"*|*" suse "*) base="zypper install -y python3 python3-Pillow cargo"; qt="zypper install -y python3-pyside6" ;;
-        *" gentoo "*) base="emerge --noreplace dev-python/pillow virtual/rust"; qt="emerge --noreplace dev-python/pyside" ;;
-        *" void "*) base="xbps-install -y python3 python3-Pillow cargo"; qt="xbps-install -y python3-pyside6" ;;
-        *" alpine "*) base="apk add python3 py3-pillow cargo"; qt="apk add py3-pyside6" ;;
+        *" arch "*|*" manjaro "*|*" endeavouros "*) base="pacman -S --needed python rust libjpeg-turbo freetype2 libraqm"; qt="pacman -S --needed pyside6" ;;
+        *" debian "*|*" ubuntu "*) base="apt-get install -y python3 python3-venv cargo libturbojpeg0 libfreetype6 libraqm0"; qt="apt-get install -y python3-pyside6.qtwidgets" ;;
+        *" fedora "*|*" rhel "*) base="dnf install -y python3 cargo turbojpeg freetype libraqm"; qt="dnf install -y python3-pyside6" ;;
+        *" opensuse"*|*" suse "*) base="zypper install -y python3 cargo libturbojpeg0 libfreetype6 libraqm0"; qt="zypper install -y python3-pyside6" ;;
+        *" gentoo "*) base="emerge --noreplace virtual/rust media-libs/libjpeg-turbo media-libs/freetype media-libs/raqm"; qt="emerge --noreplace dev-python/pyside" ;;
+        *" void "*) base="xbps-install -y python3 cargo libjpeg-turbo freetype libraqm"; qt="xbps-install -y python3-pyside6" ;;
+        *" alpine "*) base="apk add python3 cargo libturbojpeg freetype libraqm"; qt="apk add py3-pyside6" ;;
         *) base=""; qt="" ;;
     esac
     echo "Missing:$missing"
@@ -51,7 +60,7 @@ if [ -n "$missing" ]; then
         # shellcheck disable=SC2086
         has_qt || sudo $qt 2>/dev/null || echo "Your distro doesn't package PySide6 for this release."
     elif [ -z "$base" ]; then
-        echo "Install Python 3, Rust's cargo, PySide6 and Pillow with your package manager, then run this again."
+        echo "Install Python 3, Rust's cargo, PySide6, libjpeg-turbo, FreeType and raqm with your package manager, then run this again."
     fi
     command -v python3 >/dev/null 2>&1 || { echo "Python 3 is needed for everything here."; exit 1; }
     command -v cargo >/dev/null 2>&1 || echo "Without cargo, the tools in Rust are skipped. https://rustup.rs has it for any distro."

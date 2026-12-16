@@ -27,11 +27,11 @@ RULES = aerox/udev/70-aerox.rules arctis/udev/70-arctis.rules devices/udev/70-st
 # Tools in Rust, built into $(TARGETDIR)/release and installed into $(BINDIR)
 CARGO     ?= cargo
 TARGETDIR ?= $(or $(CARGO_TARGET_DIR),target)
-RUST_TOOLS = arctis apex-analog aerox steelmc-devices
+RUST_TOOLS = arctis apex-analog aerox steelmc-devices apex-oled
+# the programs they build (apex-oled builds two)
+RUST_BINS = arctis apex-analog aerox steelmc-devices apex-oled apex-oledd
 # command name -> file under $(LIBDIR)
-COMMANDS = steelmc:gui/gui.py \
-           apex-oled:apex-oled/apex-oled apex-oledd:apex-oled/apex-oledd \
-           apex-oledd-supervise:apex-oled/apex-oledd-supervise steelmc-update:update/steelmc_update.py
+COMMANDS = steelmc:gui/gui.py apex-oledd-supervise:apex-oled/apex-oledd-supervise steelmc-update:update/steelmc_update.py
 
 .PHONY: all build install uninstall test
 
@@ -41,20 +41,20 @@ build:
 	$(CARGO) build --release --locked --target-dir "$(TARGETDIR)" $(addprefix -p ,$(RUST_TOOLS))
 
 install:
-	@for tool in $(RUST_TOOLS); do [ -x "$(TARGETDIR)/release/$$tool" ] || { echo "Run make first: $(TARGETDIR)/release/$$tool isn't built."; exit 1; }; done
+	@for tool in $(RUST_BINS); do [ -x "$(TARGETDIR)/release/$$tool" ] || { echo "Run make first: $(TARGETDIR)/release/$$tool isn't built."; exit 1; }; done
 	install -d "$(DESTDIR)$(LIBDIR)" "$(DESTDIR)$(LIBDIR)/devices" "$(DESTDIR)$(LIBDIR)/gui" "$(DESTDIR)$(LIBDIR)/aerox" "$(DESTDIR)$(LIBDIR)/arctis" \
 	           "$(DESTDIR)$(LIBDIR)/apex-oled" "$(DESTDIR)$(LIBDIR)/devices/families" "$(DESTDIR)$(LIBDIR)/update"
 	install -m 0755 update/steelmc_update.py "$(DESTDIR)$(LIBDIR)/update/"
 	install -m 0755 gui/gui.py "$(DESTDIR)$(LIBDIR)/gui/"
 	install -m 0644 aerox/aerox.py "$(DESTDIR)$(LIBDIR)/aerox/"  # the app imports it until it moves to Rust (#18)
 	install -m 0644 arctis/arctis.py "$(DESTDIR)$(LIBDIR)/arctis/"  # the app imports it until it moves to Rust (#18)
-	install -m 0755 apex-oled/apex-oled apex-oled/apex-oledd apex-oled/apex-oledd-supervise "$(DESTDIR)$(LIBDIR)/apex-oled/"
+	install -m 0755 apex-oled/apex-oledd-supervise "$(DESTDIR)$(LIBDIR)/apex-oled/"
 	install -m 0644 apex-oled/config.example.toml apex-oled/apex-oledd.desktop "$(DESTDIR)$(LIBDIR)/apex-oled/"
 	install -m 0644 devices/steelmc_devices.py devices/gear.py devices/catalog.json "$(DESTDIR)$(LIBDIR)/devices/"  # the app's, until #18
 	install -m 0644 devices/families/*.json "$(DESTDIR)$(LIBDIR)/devices/families/"
 	install -d "$(DESTDIR)$(BINDIR)"
 	for pair in $(COMMANDS); do ln -sfn "$(LIBDIR)/$${pair#*:}" "$(DESTDIR)$(BINDIR)/$${pair%%:*}"; done
-	for tool in $(RUST_TOOLS); do install -m 0755 "$(TARGETDIR)/release/$$tool" "$(DESTDIR)$(BINDIR)/$$tool"; done
+	for tool in $(RUST_BINS); do install -m 0755 "$(TARGETDIR)/release/$$tool" "$(DESTDIR)$(BINDIR)/$$tool"; done
 	install -d "$(DESTDIR)$(UDEVDIR)" "$(DESTDIR)$(MODLOADDIR)" "$(DESTDIR)$(APPDIR)" "$(DESTDIR)$(DOCDIR)" "$(DESTDIR)$(LICDIR)"
 	install -m 0644 $(RULES) "$(DESTDIR)$(UDEVDIR)/"
 	echo uinput > "$(DESTDIR)$(MODLOADDIR)/steelmc.conf"
@@ -69,7 +69,7 @@ install:
 	fi; true
 
 uninstall:
-	for pair in $(COMMANDS) $(RUST_TOOLS); do rm -f "$(DESTDIR)$(BINDIR)/$${pair%%:*}"; done
+	for pair in $(COMMANDS) $(RUST_BINS); do rm -f "$(DESTDIR)$(BINDIR)/$${pair%%:*}"; done
 	rm -rf "$(DESTDIR)$(LIBDIR)" "$(DESTDIR)$(DOCDIR)" "$(DESTDIR)$(LICDIR)"
 	for rule in $(RULES); do rm -f "$(DESTDIR)$(UDEVDIR)/$${rule##*/}"; done
 	rm -f "$(DESTDIR)$(MODLOADDIR)/steelmc.conf" "$(DESTDIR)$(APPDIR)/net.local.steelmc.desktop"
