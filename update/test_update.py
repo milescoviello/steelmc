@@ -205,6 +205,15 @@ class AppCheck(unittest.TestCase):
         with mock.patch.dict(os.environ, {"STEELMC_NO_UPDATE_CHECK": "1"}):
             self.assertIsNone(self.check(5000))
 
+    def test_a_state_file_that_isnt_an_object_reads_as_empty(self):
+        """It held a list once, and the check stopped with a TypeError."""
+        os.makedirs(os.path.join(self.state.name, "steelmc"))
+        with open(os.path.join(self.state.name, "steelmc", "update.json"), "w") as f:
+            f.write("[1, 2]")
+        self.assertEqual(self.check(1000), "1.1.0")
+        up.dismiss("1.1.0")
+        self.assertIsNone(self.check(2000))
+
 
 if __name__ == "__main__":
     unittest.main()

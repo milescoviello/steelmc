@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+from unittest import mock
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -414,6 +415,72 @@ DEVICES_CASES = [
 ]
 
 
+# ---- the update bar ----
+
+
+class Updates:
+    """What the bar's check finds, and what the bar asks for: Not now for a version, or steelmc-update started."""
+
+    def __init__(self):
+        self.found, self.calls, self.data = None, [], {}
+
+    def check(self):
+        return self.found
+
+    def dismiss(self, version):
+        self.calls.append(["dismiss", version])
+
+
+class Process:
+    """Stands in for the QProcess that runs steelmc-update: it records how it was started, and finishes only when a
+    step says so."""
+
+    class Signal:
+        def connect(self, slot):
+            pass
+
+    def __init__(self, bar):
+        self.bar, self.finished, self.errorOccurred = bar, Process.Signal(), Process.Signal()
+
+    def start(self, program, args):
+        self.bar.updates.calls.append(["start", list(args[1:])])
+
+
+def bar_view(bar):
+    return {"shown": not bar.isHidden(), "text": bar.text.text(),
+            "update": [not bar.update_button.isHidden(), bar.update_button.isEnabled()], "later": bar.later.text()}
+
+
+def bar_page():
+    updates = Updates()
+    window = QWidget()  # as in the app: inside the window, not a window of its own
+    bar = gui.UpdateBar(check=updates.check, dismiss=updates.dismiss, parent=window)
+    bar.updates, bar.window = updates, window
+    return bar, updates
+
+
+def bar_calls(updates):
+    calls, updates.calls[:] = list(updates.calls), []
+    return calls
+
+
+BAR_STEPS = {
+    "found": lambda b, u, version: setattr(u, "found", version),
+    "look": lambda b, u: b.look(Inline()),
+    "not_now": lambda b, u: b.later.click(),
+    "update": lambda b, u: b.update_button.click(),
+    "finished": lambda b, u, code: b.finished(code),
+}
+BAR_CASES = [
+    ("quiet-until-there-is-one", [["look"], ["found", "9.9.9"], ["look"]]),
+    ("not-now-hides-it", [["found", "1.2.0"], ["look"], ["not_now"]]),
+    ("not-now-before-anything-was-offered", [["not_now"]]),
+    ("update-works", [["found", "1.2.0"], ["look"], ["update"], ["finished", 0], ["not_now"]]),
+    ("update-fails-and-can-be-tried-again", [["found", "1.2.0"], ["look"], ["update"], ["finished", 1], ["update"],
+                                             ["finished", 0]]),
+]
+
+
 # ---- running the cases ----
 
 
@@ -421,12 +488,12 @@ def diff(before, after):
     return {k: v for k, v in after.items() if before.get(k) != v}
 
 
-def record(cases, make, steps, view, calls):
-    """{"device": what the fake device starts with, "cases": [...]}."""
+def record(cases, make, steps, view, calls, start=lambda page: page.refresh()):
+    """{"device": what the fake device starts with, "cases": [...]}. `start` is what the window does first."""
     out = []
     for name, script in cases:
         page, device = make()
-        page.refresh()
+        start(page)
         shown = view(page)
         record_steps = [{"calls": calls(device), "view": shown}]
         for step in script:
@@ -450,3 +517,5 @@ if __name__ == "__main__":
     save("mouse.json", record(MOUSE_CASES, mouse_page, MOUSE_STEPS, mouse_view, mouse_calls))
     save("headset.json", record(HEADSET_CASES, headset_page, HEADSET_STEPS, headset_view, headset_calls))
     save("devices.json", record(DEVICES_CASES, devices_page, DEVICES_STEPS, devices_view, devices_calls))
+    with mock.patch.object(gui, "QProcess", Process):
+        save("update_bar.json", record(BAR_CASES, bar_page, BAR_STEPS, bar_view, bar_calls, start=lambda bar: None))

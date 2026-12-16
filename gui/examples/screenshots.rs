@@ -79,6 +79,15 @@ impl GearDevices for SampleGear {
     }
 }
 
+/// A check that finds nothing new, so no screenshot looks online.
+struct NoUpdate;
+
+impl steelmc_app::update::Updates for NoUpdate {
+    fn check(&mut self) -> Option<String> {
+        None
+    }
+}
+
 /// A recording's device data, its key order kept.
 fn ordered_device(name: &str) -> Json {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join(name);
@@ -171,6 +180,7 @@ fn main() -> eframe::Result {
                 mouse: Box::new(SampleMouse(recorded_device("mouse.json"))),
                 headset: Box::new(SampleHeadset(recorded_device("headset.json"))),
                 gear: Box::new(SampleGear(ordered_device("devices.json"))),
+                updates: Box::new(NoUpdate),
                 remembered: Box::new(|pid| {
                     if pid == "1824" {
                         Json::obj([("polling_rate", Json::from("500"))])

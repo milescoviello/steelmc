@@ -4,6 +4,7 @@
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use steelmc_update::app::{Look, check_for_app, dismiss};
 use steelmc_update::{Error, Options, Ran, World, checksums, parse_version, update};
 
 /// The recorded world: GitHub's pages, the programs' answers, the terminal, and an install folder.
@@ -89,8 +90,8 @@ impl World for Recorded {
     }
 }
 
-fn replay(case: &Value, n: usize) -> Value {
-    let a = &case["args"];
+/// A recorded world for case `n`: its install folder laid out, GitHub and the programs answering as recorded.
+fn stage(a: &Value, n: usize) -> Recorded {
     let base = std::env::temp_dir().join(format!("steelmc-update-test-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let root = if a["layout"] == "make" { base.join("usr/lib/steelmc") } else { base.join("steelmc") };
@@ -100,19 +101,25 @@ fn replay(case: &Value, n: usize) -> Value {
     }
     let pages =
         a["pages"].as_object().unwrap().iter().map(|(url, body)| (url.clone(), body.as_str().map(unhex))).collect();
-    let mut world = Recorded {
+    Recorded {
         pages,
         programs: a["programs"].as_object().unwrap().clone(),
         typed: a["typed"].as_str().map(str::to_owned),
         probe: root.join("devices/steelmc_devices.py"),
-        base: base.clone(),
-        root: root.clone(),
+        base,
+        root,
         temps: Vec::new(),
         said: Vec::new(),
         asked: Vec::new(),
         ran: Vec::new(),
         fetched: Vec::new(),
-    };
+    }
+}
+
+fn replay(case: &Value, n: usize) -> Value {
+    let a = &case["args"];
+    let mut world = stage(a, n);
+    let (root, base) = (world.root.clone(), world.base.clone());
     let flag = |key: &str| a["options"][key].as_bool().unwrap_or_default();
     let options = Options { check_only: flag("check_only"), yes: flag("yes"), graphical: flag("graphical") };
     let probe = world.probe.clone();
@@ -126,6 +133,46 @@ fn replay(case: &Value, n: usize) -> Value {
     };
     let _ = std::fs::remove_dir_all(&base);
     json!({"status": status, "said": world.said, "asked": world.asked, "ran": world.ran, "fetched": world.fetched})
+}
+
+/// The state file holding `before` (none for null), in a folder of its own.
+fn state_file(before: &Value, folder: &Path) -> PathBuf {
+    let path = folder.join("steelmc/update.json");
+    let _ = std::fs::remove_dir_all(folder);
+    if let Some(text) = before.as_str() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, text).unwrap();
+    }
+    path
+}
+
+fn replay_check(case: &Value, n: usize) -> Value {
+    let a = &case["args"];
+    let mut world = stage(a, n);
+    let (root, probe, base) = (world.root.clone(), world.probe.clone(), world.base.clone());
+    let state = state_file(&a["state"], &base.join("state"));
+    let look = Look {
+        state_file: &state,
+        now: a["now"].as_f64().unwrap(),
+        root: &root,
+        probe: &probe,
+        installed: a["installed"].as_str().unwrap(),
+        turned_off: a["off"].as_bool().unwrap(),
+    };
+    let offer = check_for_app(&look, &mut world);
+    let after = std::fs::read_to_string(&state).ok();
+    let _ = std::fs::remove_dir_all(&base);
+    json!({"offer": offer, "state": after, "ran": world.ran, "fetched": world.fetched})
+}
+
+fn replay_dismiss(case: &Value, n: usize) -> Value {
+    let a = &case["args"];
+    let folder = std::env::temp_dir().join(format!("steelmc-update-state-{}-{n}", std::process::id()));
+    let state = state_file(&a["state"], &folder);
+    dismiss(&state, a["version"].as_str().unwrap()).unwrap();
+    let after = std::fs::read_to_string(&state).ok();
+    let _ = std::fs::remove_dir_all(&folder);
+    json!({"state": after})
 }
 
 /// Hex to bytes.
@@ -149,6 +196,8 @@ fn every_recorded_situation_matches_the_python_updater() {
                     let sums = checksums(a["text"].as_str().unwrap());
                     Value::Object(sums.into_iter().map(|(name, hash)| (name, json!(hash))).collect())
                 }
+                "check_for_app" => replay_check(case, n),
+                "dismiss" => replay_dismiss(case, n),
                 _ => replay(case, n),
             };
             (got != case["result"]).then(|| format!("{}: got {got}, recorded {}", a, case["result"]))
