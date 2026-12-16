@@ -212,6 +212,37 @@ fn run(device: &Json, start: &Map<String, Value>, case: &Value) -> Vec<String> {
     problems
 }
 
+/// A part of a device with no tab of its own points into the list, whichever side of it that device is (#73).
+#[test]
+fn a_part_without_a_tab_of_its_own_points_into_the_list() {
+    let device = |id: &str, kind: Json| {
+        Json::obj([
+            ("id", Json::from(id)),
+            ("product", Json::from("Speaker")),
+            ("kind", kind),
+            ("support", Json::from("part of a supported device")),
+            ("tools", Json::List(Vec::new())),
+        ])
+    };
+    let state = Arc::new(Mutex::new(State {
+        found: vec![device("1038:aaa1", Json::Null), device("1038:aaa2", Json::from("headset"))],
+        covered: Json::obj::<String>([]),
+        report: Json::Null,
+        calls: Vec::new(),
+        fail: None,
+    }));
+    let mut page = DevicesPage::new(
+        Runner::inline(Box::new(FakeGear(state))),
+        Confirm::Always(true),
+        Box::new(|_| true),
+        Box::new(|_| Json::obj::<String>([])),
+    );
+    page.refresh();
+    page.pump();
+    let notes: Vec<String> = page.found.iter().map(|found| page.support_note(found)).collect();
+    assert_eq!(notes, ["Part of another device in this list", "Part of a device on the Headset tab"]);
+}
+
 #[test]
 fn every_recorded_devices_case() {
     let recording = support::load("devices.json");

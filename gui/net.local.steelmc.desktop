@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=SteelMC
-Comment=Configure an Aerox 9 Wireless mouse and an Apex Pro Gen 3 keyboard
+Comment=Configure SteelSeries mice, keyboards, headsets and more
 Exec=steelmc
 Icon=input-mouse
 Terminal=false
 Categories=Settings;HardwareSettings;
-Keywords=mouse;keyboard;dpi;steelseries;aerox;apex;
+Keywords=mouse;keyboard;headset;dpi;steelseries;aerox;apex;arctis;
