@@ -163,7 +163,9 @@ impl DevicesPage {
         let tab = OWN_TABS.iter().find(|(k, _)| *k == kind).map(|(_, tab)| *tab);
         match (support, tab) {
             ("full" | "experimental" | "read-only", Some(tab)) => format!("On the {tab} tab"),
-            ("part of a supported device", _) => "Part of a device above".to_owned(),
+            // the list is in USB port order, so the device it belongs to can come before or after it
+            ("part of a supported device", Some(tab)) => format!("Part of a device on the {tab} tab"),
+            ("part of a supported device", None) => "Part of another device in this list".to_owned(),
             ("paired", _) => match at(found, "tools").as_list().and_then(<[Json]>::first) {
                 Some(tool) if at(found, "tools").truthy() => {
                     format!("Its settings are on its transmitter, {}", tool.py_str())
