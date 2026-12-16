@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use steelmc_hid::freetype::{FontError, Text};
 use steelmc_hid::turbojpeg::{JpegError, decode_jpeg};
-use steelmc_hid::{OpenError, Replay, Transport, fixtures, unhex};
+use steelmc_hid::{OpenError, Replay, Transport, fixtures, hex, unhex};
 
 fn text(case: &Value, key: &str) -> String {
     case[key].as_str().unwrap_or_default().to_owned()
@@ -160,6 +160,26 @@ fn fonts() -> Fonts<'static> {
     }
 }
 
+/// What differs in the programs it ran (shell commands, and ffmpeg for video2fb) and the files it made.
+fn ran_and_made(case: &Value, ran: &[String], piped: &[Vec<String>], folder: &Path) -> Vec<String> {
+    let mut problems = Vec::new();
+    let commands: Vec<String> = serde_json::from_value(case["commands"].clone()).expect("commands");
+    if ran != commands {
+        problems.push(format!("ran {ran:?}, recorded {commands:?}"));
+    }
+    let want: Vec<Vec<String>> = serde_json::from_value(case["piped"].clone()).unwrap_or_default();
+    if piped != want {
+        problems.push(format!("piped {piped:?}, recorded {want:?}"));
+    }
+    for (name, data) in case["made"].as_object().into_iter().flatten() {
+        let made = std::fs::read(folder.join(name)).map(|d| hex(&d)).unwrap_or_default();
+        if made != data.as_str().unwrap() {
+            problems.push(format!("{name} isn't what was recorded"));
+        }
+    }
+    problems
+}
+
 fn check(case: &Value, base: &Path) -> Result<(), String> {
     let (root, folder) = setup(case, base);
     let shown = folder.to_string_lossy().into_owned();
@@ -179,6 +199,8 @@ fn check(case: &Value, base: &Path) -> Result<(), String> {
     let printed: Vec<String> =
         case["shell"].as_array().expect("shell").iter().map(|p| p.as_str().unwrap().to_owned()).collect();
     let ran = Rc::new(RefCell::new(Vec::new()));
+    let piped: Rc<RefCell<Vec<Vec<String>>>> = Rc::new(RefCell::new(Vec::new()));
+    let ffmpeg = unhex(case["ffmpeg"].as_str().unwrap_or_default()).expect("hex");
     let stdin = text(case, "stdin").into_bytes();
     let status = {
         let (panel_replay, panel_now, seen, slept) = (replay.clone(), now.clone(), opened.clone(), sleeps.clone());
@@ -204,8 +226,18 @@ fn check(case: &Value, base: &Path) -> Result<(), String> {
                     printed.get(ran.borrow().len() - 1).cloned().unwrap_or_default()
                 })
             },
+            piped: {
+                let (piped, shown) = (piped.clone(), shown.clone());
+                Box::new(move |argv: &[std::ffi::OsString]| {
+                    piped.borrow_mut().push(argv.iter().map(|a| a.to_string_lossy().replace(&shown, "$DIR")).collect());
+                    Ok(Box::new(std::io::Cursor::new(ffmpeg.clone())) as Box<dyn std::io::Read>)
+                })
+            },
         };
+        // video2fb was a tool of its own, and is a command here
+        let program = case["program"].as_str().filter(|p| *p == "video2fb");
         let argv = std::iter::once("apex-oled".to_owned())
+            .chain(program.map(str::to_owned))
             .chain(case["argv"].as_array().expect("argv").iter().map(|a| a.as_str().unwrap().replace("$DIR", &shown)));
         main_with(argv, &mut world, &mut out, &mut err)
     };
@@ -235,11 +267,7 @@ fn check(case: &Value, base: &Path) -> Result<(), String> {
     if *opened.borrow() != want {
         problems.push(format!("opened {:?}, recorded {want:?}", opened.borrow()));
     }
-    let commands: Vec<String> =
-        case["commands"].as_array().expect("commands").iter().map(|c| c.as_str().unwrap().to_owned()).collect();
-    if *ran.borrow() != commands {
-        problems.push(format!("ran {:?}, recorded {commands:?}", ran.borrow()));
-    }
+    problems.extend(ran_and_made(case, &ran.borrow(), &piped.borrow(), &folder));
     if !replay.borrow().remaining().is_empty() {
         problems.push(format!("never sent: {} reports", replay.borrow().remaining().len()));
     }
@@ -282,4 +310,36 @@ fn every_recorded_case_matches_the_python_tool() {
         .collect();
     let _ = std::fs::remove_dir_all(&base);
     assert!(failures.is_empty(), "{} of {} cases differ:\n\n{}", failures.len(), cases.len(), failures.join("\n\n"));
+}
+
+/// A case written here rather than recorded: `release` and `resume` came with the Rust tool, for programs like
+/// apex-doom that draw on the panel themselves.
+fn written(argv: &[&str], daemon: Option<&[(&str, &str)]>, stdout: &str) -> Value {
+    serde_json::json!({
+        "argv": argv, "status": 0, "stdout": stdout, "stderr": "", "trace": [], "system": [], "files": {},
+        "pictures": [], "shell": [], "commands": [], "opened": [], "piped": [], "made": {},
+        "daemon": daemon.map(|talk| talk.iter().map(|(ask, reply)| [format!("{ask}\n"), format!("{reply}\n")]).collect::<Vec<_>>()),
+    })
+}
+
+#[test]
+fn release_and_resume_ask_the_daemon_and_need_no_panel() {
+    let base = std::env::temp_dir().join(format!("apex-oled-release-{}", std::process::id()));
+    let cases = [
+        written(
+            &["release", "3600"],
+            Some(&[(r#"{"cmd": "release", "secs": 3600.0}"#, r#"{"ok": true}"#)]),
+            "released\n",
+        ),
+        written(&["release"], Some(&[(r#"{"cmd": "release", "secs": 30.0}"#, r#"{"ok": true}"#)]), "released\n"),
+        written(&["resume"], Some(&[(r#"{"cmd": "resume"}"#, r#"{"ok": true}"#)]), "resumed\n"),
+        written(&["release", "10"], None, "no daemon is running\n"),
+        written(&["resume"], None, "no daemon is running\n"),
+    ];
+    for case in &cases {
+        if let Err(why) = check(case, &base) {
+            panic!("{}: {why}", case["argv"]);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&base);
 }

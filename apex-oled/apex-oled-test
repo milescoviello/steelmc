@@ -1393,13 +1393,11 @@ def t_video2fb_loads():
 
 
 def _run_doom(root, path_entries):
-    """Run apex-doom with a stand-in game, WAD and daemon; return its result and the daemon's commands.
+    """Run apex-doom with a stand-in game and WAD; return its result and how it ran apex-oled.
 
-    PATH holds only python3, dirname and path_entries, so nothing installed elsewhere leaks in."""
+    PATH holds only dirname and path_entries, so nothing installed elsewhere leaks in."""
     bindir = Path(root) / 'bin'
     bindir.mkdir()
-    (bindir / 'python3').write_text(f'#!/bin/sh\nexec {sys.executable} "$@"\n')
-    (bindir / 'python3').chmod(0o755)
     (bindir / 'dirname').symlink_to(shutil.which('dirname'))
     for name, target in path_entries.items():
         (bindir / name).symlink_to(target)
@@ -1409,48 +1407,30 @@ def _run_doom(root, path_entries):
     game.chmod(0o755)
     wad = Path(root) / 'doom1.wad'
     wad.write_bytes(b'IWAD')
-    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(os.path.join(root, os.path.basename(apex.SOCKET_PATH)))
-    server.listen()
-    server.settimeout(0.1)
-    commands, done = [], threading.Event()
-
-    def serve():
-        while not done.is_set():
-            try:
-                conn, _ = server.accept()
-            except TimeoutError:
-                continue
-            with conn:
-                commands.append(json.loads(conn.makefile().readline())['cmd'])
-                conn.sendall(b'{"ok": true}\n')
-
-    thread = threading.Thread(target=serve, daemon=True)
-    thread.start()
-    env = {'HOME': root, 'PATH': str(bindir), 'XDG_RUNTIME_DIR': root, 'APEX_DOOM_WAD': str(wad),
-           'PYTHONWARNINGS': 'error::DeprecationWarning'}
+    env = {'HOME': root, 'PATH': str(bindir), 'APEX_DOOM_WAD': str(wad)}
     result = subprocess.run([os.path.join(_HERE, 'tools', 'doom', 'apex-doom')], env=env,
                             capture_output=True, text=True, timeout=30)
-    done.set()
-    thread.join(5)
-    server.close()
-    return result, commands
+    log = Path(root) / 'apex-oled.log'
+    return result, log.read_text().splitlines() if log.exists() else []
 
 
-@check('apex-doom hands the panel back and forth through apex-oled on PATH')
-def t_doom_ipc():
+@check('apex-doom has the daemon let go of the panel, and takes it back after')
+def t_doom_release():
     with tempfile.TemporaryDirectory() as root:
-        result, commands = _run_doom(root, {'apex-oled': os.path.join(_HERE, 'apex-oled')})
+        stand_in = Path(root) / 'apex-oled'
+        stand_in.write_text(f'#!/bin/sh\necho "$@" >> {root}/apex-oled.log\n')
+        stand_in.chmod(0o755)
+        result, calls = _run_doom(root, {'apex-oled': str(stand_in)})
         eq(result.returncode, 0, f'exit status ({result.stdout}{result.stderr})')
-        eq(commands, ['release', 'resume'], 'daemon commands')
+        eq(calls, ['release 3600', 'resume'], 'apex-oled calls')
 
 
 @check('apex-doom stops with a clear message when apex-oled is not on PATH')
 def t_doom_without_apex_oled():
     with tempfile.TemporaryDirectory() as root:
-        result, commands = _run_doom(root, {})
+        result, calls = _run_doom(root, {})
         eq((result.returncode, result.stdout.strip()), (1, "apex-oled isn't on PATH"), 'result')
-        eq(commands, [], 'daemon commands')
+        eq(calls, [], 'apex-oled calls')
 
 
 def main():

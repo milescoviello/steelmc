@@ -236,13 +236,15 @@ whatever writes that shape.
 Any video can be pre-packed into raw frames and played back:
 
 ```bash
-tools/video2fb clip.mp4 clip.fb --fit height   # or width / stretch
+apex-oled video2fb clip.mp4 clip.fb --fit height   # or width / stretch; needs ffmpeg
 apex-oled play clip.fb --loop
 ```
 
 `play` asks the daemon to stand down for the duration and hands the panel back
 afterwards, including on Ctrl-C. The lease is time-limited, so a player that
-dies cannot keep the screen.
+dies cannot keep the screen. A program that draws on the panel itself can do
+the same with `apex-oled release SECS` and `apex-oled resume`, as `apex-doom`
+does.
 
 The `video` source goes further: point it at a track title and it plays the
 frames *in sync with playback*, indexing them by the now-playing anchor rather
