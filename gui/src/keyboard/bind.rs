@@ -153,7 +153,7 @@ impl KeyboardPage {
     pub fn other_picked(&mut self) {
         self.bind_control = self.bind_other.value().cloned().flatten();
         if self.bind_control.is_some() {
-            self.picked.clear();
+            self.board.picked.clear();
         }
         self.selection_changed();
     }

@@ -697,6 +697,107 @@ KEYBOARD_CASES = [
 ]
 
 
+# ---- the controller window ----
+
+
+def pad_view(w):
+    return {
+        "state": w.state.text(), "run": [w.run_button.text(), w.run_button.isEnabled()], "picked": w.picked_label.text(),
+        "roles": [w.role_buttons[0].isEnabled(), w.own_axis.isEnabled(), w.shared_axis.isEnabled(), w.type_again.isEnabled()],
+        "caps": {name: [cap.detail, cap.marked, cap.isChecked(), cap.inert, cap.toolTip()] for name, cap in w.caps.items()},
+        "table": [[w.table.item(r, 0).text(), w.table.item(r, 1).text()] for r in range(w.table.rowCount())],
+        "toggle": w.toggle.currentIndex(), "colors": [w.on_color.color, w.off_color.color],
+        "numbers": [w.deadzone.value(), w.full.value(), w.curve.value()], "type_too": w.type_too.isChecked(),
+        "rules": w.rules.toPlainText(), "status": status(w.status),
+    }
+
+
+def controller_view(page):
+    w = page.controller_window
+    return {"open": w is not None, "window": pad_view(w) if w else None, "status": status(page.status),
+            "controller": [page.controller_on, plain(page.controller_config)]}
+
+
+def pad_pick(page, names):
+    for name, cap in page.controller_window.caps.items():
+        if not cap.inert:
+            cap.setChecked(name in names)
+    page.controller_window.selection_changed()
+
+
+def pad_role(page, out):
+    w = page.controller_window
+    button = next(b for b in w.role_buttons if b.toolTip().startswith(f"The picked keys act as {gui.controller_label(out)}"))
+    button.click()
+
+
+def pad_remove(page, key):
+    w = page.controller_window
+    row = next(r for r in range(w.table.rowCount()) if w.table.item(r, 0).data(Qt.UserRole) == key)
+    w.table.cellWidget(row, 2).click()
+
+
+def pad_button(page, text):
+    next(b for b in page.controller_window.findChildren(QPushButton) if b.text() == text).click()
+
+
+CONTROLLER_STEPS = {
+    "open": lambda p, r: p.open_controller(),
+    "data": lambda p, r, changes: change(r.keyboard, changes),
+    "refresh": lambda p, r: p.refresh(),
+    "fail": lambda p, r, message: setattr(r.keyboard, "fail", message),
+    "pick": lambda p, r, names: pad_pick(p, names),
+    "role": lambda p, r, out: pad_role(p, out),
+    "own_axis": lambda p, r: p.controller_window.own_axis.click(),
+    "shared_axis": lambda p, r: p.controller_window.shared_axis.click(),
+    "type_again": lambda p, r: p.controller_window.type_again.click(),
+    "remove": lambda p, r, key: pad_remove(p, key),
+    "quick": lambda p, r, name: pad_button(p, name),
+    "toggle": lambda p, r, key: pick_data(p.controller_window.toggle, key),
+    "on_color": lambda p, r, color: p.controller_window.on_color.set_color(color),
+    "off_color": lambda p, r, color: p.controller_window.off_color.set_color(color),
+    "deadzone": lambda p, r, v: p.controller_window.deadzone.setValue(v),
+    "full": lambda p, r, v: p.controller_window.full.setValue(v),
+    "curve": lambda p, r, v: p.controller_window.curve.setValue(v),
+    "type_too": lambda p, r, on: p.controller_window.type_too.setChecked(on),
+    "use_settings": lambda p, r: pad_button(p, "Use these settings"),
+    "rules": lambda p, r, text: p.controller_window.rules.setPlainText(text),
+    "apply_rules": lambda p, r: pad_button(p, "Use these rules"),
+    "run": lambda p, r: p.controller_window.run_button.click(),
+}
+RUNNING = [{"name": "input", "on": True, "command": "map", "age": "1 min"}]
+CONTROLLER_CASES = [
+    ("opens", [["open"]]),
+    ("a-key-as-a-stick", [["open"], ["pick", ["W"]], ["role", "ly-"], ["remove", "W"]]),
+    ("every-role", [["open"], ["pick", ["W", "A"]], ["role", "lt"], ["pick", ["Q"]], ["role", "a"], ["pick", ["E"]],
+                    ["role", "dpad-left"], ["pick", ["R"]], ["role", "guide"]]),
+    ("quick-setups", [["open"], ["quick", "W A S D as the left stick"], ["quick", "W A S D for driving"],
+                      ["quick", "Every key its own axis"], ["quick", "Clear all"]]),
+    ("every-key-with-a-toggle", [["open"], ["toggle", "G"], ["quick", "Every key its own axis"]]),
+    ("an-axis-each", [["open"], ["pick", ["J", "K"]], ["own_axis"], ["pick", ["L", "J"]], ["own_axis"]]),
+    ("two-keys-one-axis", [["open"], ["pick", ["LSHIFT"]], ["pick", ["LSHIFT", "LCTRL"]], ["shared_axis"]]),
+    ("type-again", [["open"], ["quick", "W A S D as the left stick"], ["pick", ["W", "J"]], ["type_again"]]),
+    ("settings-and-rules", [["open"], ["toggle", "G"], ["deadzone", 0.5], ["curve", 1.55], ["type_too", True],
+                            ["rules", "W=rt  # gas\nS=lt\nlshift=axis:3+\nLCTRL=axis:3-\n\n`=a"], ["apply_rules"]]),
+    ("bad-rules", [["open"], ["rules", "W=ly-\nQQ=lt"], ["apply_rules"], ["rules", "W=nonsense"], ["apply_rules"],
+                   ["rules", "W=axis:2\nS=axis:2+"], ["apply_rules"], ["rules", "W ly-"], ["apply_rules"],
+                   ["rules", "W=axis:65"], ["apply_rules"]]),
+    ("toggle-cant-be-on-the-controller", [["open"], ["quick", "W A S D as the left stick"], ["toggle", "W"],
+                                          ["use_settings"]]),
+    ("axes-must-reach-deeper", [["open"], ["quick", "W A S D as the left stick"], ["deadzone", 3.6], ["full", 3.5],
+                                ["use_settings"], ["full", 3.9], ["on_color", "123456"], ["use_settings"]]),
+    ("start-and-stop", [["open"], ["run"], ["quick", "W A S D as the left stick"], ["run"], ["data", {"jobs": RUNNING}],
+                        ["refresh"], ["refresh"], ["run"]]),
+    ("running-with-a-toggle", [["data", {"jobs": RUNNING, "controller": {**gui.CONTROLLER_DEFAULTS, "keys": {"W": "ly-"},
+                                                                         "toggle": "J"}}], ["refresh"], ["open"]]),
+    ("a-kept-setup", [["data", {"controller": {**gui.CONTROLLER_DEFAULTS, "keys": {"W": "ly-", "S": "axis:2-", ",": "a"},
+                                               "deadzone": 0.4, "type_too": True, "toggle_off": "0000ff"}}],
+                      ["refresh"], ["open"]]),
+    ("failures-are-messages", [["open"], ["fail", "apex-analog: keyboard not found"], ["quick", "Clear all"],
+                               ["data", {"jobs": RUNNING}]]),
+]
+
+
 # ---- apex-analog, as the app runs it ----
 
 LOG = 'printf \'%s\\037\' "$@" >> "$0.log"; printf \'\\n\' >> "$0.log"\n'
@@ -836,19 +937,20 @@ BAR_CASES = [
 
 
 def diff(before, after):
-    """What changed: whole values, except a table of the same entries (the keycaps), which keeps only its changed ones."""
+    """What changed: whole values, except tables of the same entries (the keycaps, the controller window), which keep
+    only their changed entries, and so on inside them."""
     out = {}
     for key, value in after.items():
         old = before.get(key)
         if old == value:
             continue
         if isinstance(old, dict) and isinstance(value, dict) and old.keys() == value.keys() and key in NESTED:
-            value = {k: v for k, v in value.items() if old[k] != v}
+            value = diff(old, value)
         out[key] = value
     return out
 
 
-NESTED = {"caps", "features"}
+NESTED = {"caps", "features", "window"}
 
 
 def record(cases, make, steps, view, calls, start=lambda page: page.refresh()):
@@ -883,6 +985,7 @@ if __name__ == "__main__":
     save("headset.json", record(HEADSET_CASES, headset_page, HEADSET_STEPS, headset_view, headset_calls))
     save("devices.json", record(DEVICES_CASES, devices_page, DEVICES_STEPS, devices_view, devices_calls))
     save("keyboard.json", record(KEYBOARD_CASES, keyboard_page, KEYBOARD_STEPS, keyboard_view, keyboard_calls))
+    save("controller.json", record(CONTROLLER_CASES, keyboard_page, CONTROLLER_STEPS, controller_view, keyboard_calls))
     with open(os.path.join(HERE, "tests", "commands.json"), "w") as f:
         json.dump({"scripts": SCRIPTS, "cases": [command_case(script, call) for script, call in COMMANDS]}, f, indent=1)
         f.write("\n")

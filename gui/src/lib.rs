@@ -160,6 +160,7 @@ impl eframe::App for App {
                 Tab::Other => self.other.show(ui),
             });
         });
+        self.keyboard.show_controller(ctx);
         self.other.pump();
         if self.update_bar.tick() {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));

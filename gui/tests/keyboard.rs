@@ -3,91 +3,16 @@
 
 mod support;
 
+use support::keys::{Shared, device_step};
+
 use serde_json::{Map, Value, json};
-use std::sync::{Arc, Mutex};
 use steelmc_app::ask::Confirm;
-use steelmc_app::keyboard::device::{Call, KeyboardDevice, KeyboardError, Reading};
 use steelmc_app::keyboard::plate::IRect;
-use steelmc_app::keyboard::screen::Screen;
 use steelmc_app::keyboard::{KeyboardPage, NameAsk};
 use steelmc_app::other::input::at;
-use steelmc_app::runner::Runner;
 use steelmc_app::widgets::number::Spin;
 use steelmc_common::Json;
 use support::{arg_bool, arg_i64, arg_str, choice};
-
-struct State {
-    data: Value,
-    bindings: Option<Json>,
-    oled: Value,
-    calls: Vec<Value>,
-    fail: Option<String>,
-    oled_fail: Option<String>,
-}
-
-type Shared = Arc<Mutex<State>>;
-
-/// record_fixtures.py's Keyboard: the tests' keyboard, reports, and failures on demand.
-struct FakeKeyboard(Shared);
-
-impl KeyboardDevice for FakeKeyboard {
-    fn read(&mut self) -> Result<Reading, KeyboardError> {
-        let state = self.0.lock().unwrap();
-        if let Some(fail) = &state.fail {
-            return Err(KeyboardError(fail.clone()));
-        }
-        Ok((state.data.clone(), state.bindings.clone()))
-    }
-
-    fn call(&mut self, call: &Call) -> Result<String, KeyboardError> {
-        let mut state = self.0.lock().unwrap();
-        // the recorder's report is noted before it fails; every other call fails first
-        if let Call::Report(name) = call {
-            state.calls.push(call.to_json());
-            return state.fail.clone().map_or_else(|| Ok(format!("The {name} report.")), |f| Err(KeyboardError(f)));
-        }
-        if let Some(fail) = &state.fail {
-            return Err(KeyboardError(fail.clone()));
-        }
-        state.calls.push(call.to_json());
-        Ok(String::new())
-    }
-
-    fn stream_command(&self) -> Option<Vec<String>> {
-        None
-    }
-}
-
-/// record_fixtures.py's Oled: apex-oledd's answers, and what it's asked.
-struct FakeScreen(Shared);
-
-impl FakeScreen {
-    fn note(&self, call: Value) {
-        self.0.lock().unwrap().calls.push(call);
-    }
-}
-
-impl Screen for FakeScreen {
-    fn frame(&mut self) -> Result<Value, KeyboardError> {
-        let state = self.0.lock().unwrap();
-        state.oled_fail.clone().map_or_else(|| Ok(state.oled.clone()), |f| Err(KeyboardError(f)))
-    }
-
-    fn set_mode(&mut self, mode: &str) -> Result<(), KeyboardError> {
-        self.note(json!(["oled", "mode", mode]));
-        Ok(())
-    }
-
-    fn toggle_power(&mut self) -> Result<(), KeyboardError> {
-        self.note(json!(["oled", "power"]));
-        Ok(())
-    }
-
-    fn show_message(&mut self, text: &str) -> Result<(), KeyboardError> {
-        self.note(json!(["oled", "message", text]));
-        Ok(())
-    }
-}
 
 fn enabled(p: &KeyboardPage, own: bool) -> bool {
     p.content && own
@@ -95,9 +20,9 @@ fn enabled(p: &KeyboardPage, own: bool) -> bool {
 
 fn caps(p: &KeyboardPage) -> Map<String, Value> {
     let cap = |name: &String, c: &steelmc_app::widgets::cap::Cap| {
-        json!([c.detail, c.fill, c.marked, p.picked.contains(name), c.inert, c.tip, c.live_mm, c.fires_at])
+        json!([c.detail, c.fill, c.marked, p.board.picked.contains(name), c.inert, c.tip, c.live_mm, c.fires_at])
     };
-    p.caps.iter().map(|(name, c)| (name.clone(), cap(name, c))).collect()
+    p.board.caps.iter().map(|(name, c)| (name.clone(), cap(name, c))).collect()
 }
 
 fn changed(p: &KeyboardPage) -> Vec<Value> {
@@ -147,8 +72,8 @@ fn view(p: &KeyboardPage) -> Value {
 fn point(p: &KeyboardPage, at: &Value) -> (i32, i32) {
     match at.as_str() {
         Some(name) => {
-            let i = p.caps.iter().position(|(n, _)| n == name).expect("a key");
-            let rect: IRect = p.geometry[i];
+            let i = p.board.caps.iter().position(|(n, _)| n == name).expect("a key");
+            let rect: IRect = p.board.geometry[i];
             rect.center()
         }
         None => (at[0].as_i64().unwrap() as i32, at[1].as_i64().unwrap() as i32),
@@ -194,38 +119,6 @@ fn step(p: &mut KeyboardPage, state: &Shared, s: &Value, ordered: &Json) {
         "report" => p.show_report(&arg_str(s, 1)),
         _ => step_panels(p, s),
     }
-}
-
-fn device_step(state: &Shared, s: &Value, ordered: &Json) {
-    let mut state = state.lock().unwrap();
-    match s[0].as_str().unwrap() {
-        "data" => {
-            for (key, value) in s[1].as_object().unwrap() {
-                if key == "bindings" {
-                    let kept = at(list_item(ordered, 1), "bindings").clone();
-                    state.bindings = Some(kept).filter(|b| *b != Json::Null);
-                } else {
-                    state.data[key] = value.clone();
-                }
-            }
-        }
-        "info" => {
-            for (key, value) in s[1].as_object().unwrap() {
-                state.data["info"][key] = value.clone();
-            }
-        }
-        "fail" => state.fail = s[1].as_str().map(str::to_owned),
-        "oled" => {
-            for (key, value) in s[1].as_object().unwrap() {
-                state.oled[key] = value.clone();
-            }
-        }
-        _ => state.oled_fail = s[1].as_str().map(str::to_owned),
-    }
-}
-
-fn list_item(list: &Json, i: usize) -> &Json {
-    list.as_list().and_then(|items| items.get(i)).expect("a step argument")
 }
 
 fn step_panels(p: &mut KeyboardPage, s: &Value) {
@@ -311,22 +204,7 @@ fn step_lighting(p: &mut KeyboardPage, s: &Value) {
 }
 
 fn run(device: &Json, start: &Map<String, Value>, case: &Value, ordered: &Json) -> Vec<String> {
-    let keyboard = at(device, "keyboard");
-    let mut data: Value = serde_json::from_str(&keyboard.dumps()).unwrap();
-    data.as_object_mut().unwrap().remove("bindings");
-    let state = Arc::new(Mutex::new(State {
-        data,
-        bindings: Some(at(keyboard, "bindings").clone()).filter(|b| *b != Json::Null),
-        oled: serde_json::from_str(&at(device, "oled").dumps()).unwrap(),
-        calls: Vec::new(),
-        fail: None,
-        oled_fail: None,
-    }));
-    let keys = Runner::inline(Box::new(FakeKeyboard(state.clone())) as Box<dyn KeyboardDevice>);
-    let screen = Runner::inline(Box::new(FakeScreen(state.clone())) as Box<dyn Screen>);
-    let mut page = KeyboardPage::new(keys, screen, Confirm::Always(true), None);
-    page.refresh();
-    page.pump();
+    let (mut page, state) = support::keys::page(device);
     let mut shown = start.clone();
     let mut problems = Vec::new();
     let steps = at(ordered, "steps").as_list().unwrap();
