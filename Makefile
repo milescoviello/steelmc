@@ -27,11 +27,11 @@ RULES = aerox/udev/70-aerox.rules arctis/udev/70-arctis.rules devices/udev/70-st
 # Tools in Rust, built into $(TARGETDIR)/release and installed into $(BINDIR)
 CARGO     ?= cargo
 TARGETDIR ?= $(or $(CARGO_TARGET_DIR),target)
-RUST_TOOLS = arctis apex-analog aerox steelmc-devices apex-oled
+RUST_TOOLS = arctis apex-analog aerox steelmc-devices apex-oled steelmc-update
 # the programs they build (apex-oled builds two)
-RUST_BINS = arctis apex-analog aerox steelmc-devices apex-oled apex-oledd
+RUST_BINS = arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update
 # command name -> file under $(LIBDIR)
-COMMANDS = steelmc:gui/gui.py apex-oledd-supervise:apex-oled/apex-oledd-supervise steelmc-update:update/steelmc_update.py
+COMMANDS = steelmc:gui/gui.py apex-oledd-supervise:apex-oled/apex-oledd-supervise
 
 .PHONY: all build install uninstall test
 
@@ -44,7 +44,7 @@ install:
 	@for tool in $(RUST_BINS); do [ -x "$(TARGETDIR)/release/$$tool" ] || { echo "Run make first: $(TARGETDIR)/release/$$tool isn't built."; exit 1; }; done
 	install -d "$(DESTDIR)$(LIBDIR)" "$(DESTDIR)$(LIBDIR)/devices" "$(DESTDIR)$(LIBDIR)/gui" "$(DESTDIR)$(LIBDIR)/aerox" "$(DESTDIR)$(LIBDIR)/arctis" \
 	           "$(DESTDIR)$(LIBDIR)/apex-oled" "$(DESTDIR)$(LIBDIR)/devices/families" "$(DESTDIR)$(LIBDIR)/update"
-	install -m 0755 update/steelmc_update.py "$(DESTDIR)$(LIBDIR)/update/"
+	install -m 0644 update/steelmc_update.py "$(DESTDIR)$(LIBDIR)/update/"  # the app's Update button, until #18
 	install -m 0755 gui/gui.py "$(DESTDIR)$(LIBDIR)/gui/"
 	install -m 0644 aerox/aerox.py "$(DESTDIR)$(LIBDIR)/aerox/"  # the app imports it until it moves to Rust (#18)
 	install -m 0644 arctis/arctis.py "$(DESTDIR)$(LIBDIR)/arctis/"  # the app imports it until it moves to Rust (#18)

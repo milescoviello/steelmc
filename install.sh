@@ -94,8 +94,12 @@ if ! has_qt && [ -x "$venv/bin/python" ]; then  # the app runs with the PySide6 
 else
     ln -sfn "$repo/gui/gui.py" "$bin/steelmc"
 fi
-chmod +x "$repo/update/steelmc_update.py"
-ln -sfn "$repo/update/steelmc_update.py" "$bin/steelmc-update"  # in a clone: git pull, then this script again
+# in a clone, steelmc-update pulls, then runs this script again
+if built=$(sh "$repo/build-rust.sh" steelmc-update); then
+    rm -f "$bin/steelmc-update"  # an older install linked steelmc_update.py here
+    install -m 0755 "$built" "$bin/steelmc-update"
+    echo "Installed $bin/steelmc-update"
+fi
 sed "s|^Exec=.*|Exec=$bin/steelmc|" "$repo/gui/net.local.steelmc.desktop" > "$apps/net.local.steelmc.desktop"
 echo "Linked $bin/steelmc and added SteelMC to the app menu"
 case ":$PATH:" in
