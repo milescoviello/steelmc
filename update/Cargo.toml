@@ -1,0 +1,24 @@
+[package]
+name = "steelmc-update"
+description = "Update steelmc the way it was installed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap.workspace = true
+# SHA-256, and the TLS crypto: lighter to build than rustls's default
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+steelmc-common.workspace = true
+steelmc-devices = { path = "../devices" }
+# HTTPS to GitHub, trusting the system's certificates as the Python's urllib did
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

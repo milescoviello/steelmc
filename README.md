@@ -27,7 +27,7 @@ It installs anything missing with the distro's own packages (Python, Rust's carg
 
 **Any distro, system-wide:** `make && sudo make install` builds the tools written in Rust and puts everything under `/usr/local`, and `sudo make uninstall` takes it out again. Packagers: `make && make DESTDIR="$pkgdir" PREFIX=/usr install`. `packaging/aur` has the Arch packages.
 
-The tools are moving to Rust one at a time (#20). `arctis`, `apex-analog`, `aerox`, `steelmc-devices`, `apex-oled` and `apex-oledd` are in Rust already and build with cargo, Rust 1.85 or newer. `steelmc-update` needs only Python 3.8 or newer, and the app needs PySide6. `apex-oled` loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs.
+The tools are moving to Rust one at a time (#20). `arctis`, `apex-analog`, `aerox`, `steelmc-devices`, `apex-oled`, `apex-oledd` and `steelmc-update` are in Rust already and build with cargo, Rust 1.85 or newer. The app needs Python with PySide6. `apex-oled` loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs.
 
 **Updating:** `steelmc-update` updates steelmc the way it was installed. In a clone, it pulls and runs `install.sh` again. With a package, it gets the newest release's package for the distro, checks it against the release's SHA256SUMS and installs it with the package manager. After `make install`, it gets the release's source, builds it with `make` and runs `make install` again. `steelmc-update --check` only says whether there's something new. When steelmc came from a package or `make install`, the app also shows a slim line at the top when a new release is out: Update runs `steelmc-update`, and Not now hides it until the next release. The app asks GitHub once a day at most, and `STEELMC_NO_UPDATE_CHECK=1` turns that off.
 
@@ -90,4 +90,5 @@ python3 devices/test_gear.py
 python3 gui/test_gui.py                # nothing on screen
 cargo test -p apex-analog               # creates virtual input devices if it's allowed to
 cargo test -p apex-oled
+cargo test -p steelmc-update
 ```
