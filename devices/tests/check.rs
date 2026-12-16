@@ -1,0 +1,239 @@
+//! The guided check: what it tries on each kind of setting, what it puts back, and how a run goes with an owner
+//! answering, against a stand-in device.
+
+use std::collections::VecDeque;
+use std::io;
+use std::time::Duration;
+use steelmc_common::Json;
+use steelmc_devices::System;
+use steelmc_devices::check::{Back, Outcome, Owner, Restored, Trial, plan, results_table, run};
+use steelmc_devices::definitions::Definitions;
+use steelmc_devices::encode::frames;
+use steelmc_devices::gear::Gear;
+use steelmc_hid::Transport;
+
+mod support;
+
+/// A device that takes every report and answers every question with zeros.
+#[derive(Default)]
+struct Device {
+    sent: Vec<Vec<u8>>,
+}
+
+impl Transport for Device {
+    fn write(&mut self, report: &[u8]) -> io::Result<()> {
+        self.sent.push(report.to_vec());
+        Ok(())
+    }
+
+    fn read(&mut self, len: usize, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
+        // nothing arrives unasked; an answer arrives when one is waited for
+        Ok((timeout > Duration::ZERO).then(|| vec![0; len]))
+    }
+
+    fn set_feature(&mut self, report: &[u8]) -> io::Result<()> {
+        self.sent.push(report.to_vec());
+        Ok(())
+    }
+
+    fn get_feature(&mut self, _id: u8, len: usize) -> io::Result<Vec<u8>> {
+        Ok(vec![0; len])
+    }
+}
+
+/// An owner who answers from a script, and whatever they were told.
+struct Scripted {
+    answers: VecDeque<&'static str>,
+    told: Vec<String>,
+}
+
+impl Owner for Scripted {
+    fn say(&mut self, text: &str) {
+        self.told.push(text.to_owned());
+    }
+
+    fn ask(&mut self, question: &str) -> Option<String> {
+        self.told.push(question.to_owned());
+        self.answers.pop_front().map(str::to_owned)
+    }
+}
+
+fn system(name: &str) -> System {
+    let base = std::env::temp_dir().join(format!("steelmc-devices-check-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    System {
+        usb: base.join("usb"),
+        hidraw: base.join("hidraw"),
+        os_release: base.join("os-release"),
+        kernel: String::new(),
+        remembered: base.join("devices.json"),
+    }
+}
+
+fn trials(pid: &str, last_set: &Json) -> Vec<(String, Result<Trial, String>)> {
+    let definitions = Definitions::load();
+    let covered = definitions.find(pid).expect("a covered product");
+    plan(covered, last_set)
+}
+
+fn value(name: &str, value: &str, back: Back) -> (String, Result<Trial, String>) {
+    (name.to_owned(), Ok(Trial { setting: name.to_owned(), label: String::new(), value: Some(value.into()), back }))
+}
+
+fn without_labels(plan: Vec<(String, Result<Trial, String>)>) -> Vec<(String, Result<Trial, String>)> {
+    plan.into_iter().map(|(n, t)| (n, t.map(|t| Trial { label: String::new(), ..t }))).collect()
+}
+
+#[test]
+fn each_setting_gets_a_small_change_and_what_was_there_goes_back() {
+    let default = |v: &str| Back::Value(v.to_owned(), "its default");
+    let want = vec![
+        value("color", "ff0000", Back::Lighting("color_reset".into())),
+        (
+            "color_reset".to_owned(),
+            Ok(Trial { setting: "color_reset".into(), label: String::new(), value: None, back: Back::Nothing }),
+        ),
+        value("idle_timeout", "5s", default("never")),
+        value("idle_brightness", "99", default("100")),
+        value("profile", "1", Back::Unknown),
+        value("rapid_tap", "on", default("off")),
+        value("ss_key", "a", default("ss")),
+    ];
+    assert_eq!(without_labels(trials("1612", &Json::obj::<String>([]))), want);
+}
+
+#[test]
+fn what_was_last_set_here_goes_back_rather_than_the_default() {
+    let last = Json::obj([("idle_brightness", Json::from(40)), ("color", Json::from("00ff00"))]);
+    let plan = without_labels(trials("1612", &last));
+    let here = |v: &str| Back::Value(v.to_owned(), "last set here");
+    assert_eq!(plan[0], value("color", "ff0000", here("00ff00")));
+    assert_eq!(plan[3], value("idle_brightness", "41", here("40")));
+}
+
+#[test]
+fn button_mappings_are_left_alone_and_dpi_moves_one_step() {
+    let plan = trials("1836", &Json::obj::<String>([]));
+    let find = |name: &str| plan.iter().find(|(n, _)| n == name).map(|(_, t)| t.clone()).unwrap();
+    assert_eq!(find("buttons_mapping"), Err("not tried: a test mapping could leave a button doing nothing".into()));
+    let dpi = find("sensitivity").unwrap();
+    assert_eq!((dpi.value.as_deref(), dpi.back), (Some("900, 1600"), Back::Value("800, 1600".into(), "its default")));
+}
+
+#[test]
+fn a_run_tries_what_the_owner_says_puts_it_back_and_stops_when_asked() {
+    let definitions = Definitions::load();
+    let covered = definitions.find("1612").unwrap();
+    let system = system("run");
+    let mut device = Device::default();
+    let mut gear = Gear::new(&mut device, "1612", covered, &system, |_| {});
+    let plan = plan(covered, &Json::obj::<String>([]));
+    // colour: yes, seen; its reset action: skipped; dimming: yes, not seen; brightness: stop
+    let mut owner = Scripted { answers: VecDeque::from(["\n", "y\n", "n\n", "\n", "n\n", "q\n"]), told: Vec::new() };
+    let outcomes = run(&mut gear, &plan, &mut owner);
+    drop(gear);
+    let took = |seen| Outcome::Sent { seen, back: Restored::Done };
+    let stopped = Outcome::NotTried("not tried: the check was stopped".into());
+    let want = vec![
+        ("color".to_owned(), took(Some(true))),
+        ("color_reset".to_owned(), Outcome::NotTried("not tried: skipped".into())),
+        ("idle_timeout".to_owned(), took(Some(false))),
+        ("idle_brightness".to_owned(), stopped.clone()),
+        ("profile".to_owned(), stopped.clone()),
+        ("rapid_tap".to_owned(), stopped.clone()),
+        ("ss_key".to_owned(), stopped),
+    ];
+    assert_eq!(outcomes, want);
+    assert!(!system.remembered.exists(), "a check never changes what was last set here");
+    // only what the owner said yes to, each put back: the colour by the saved lighting, the dimming by its default
+    let settings = covered.family.get("settings").unwrap();
+    let report =
+        |name: &str, value: Option<&str>| [&[0][..], &frames(settings.get(name).unwrap(), value).unwrap()[0]].concat();
+    let want_sent = vec![
+        report("color", Some("ff0000")),
+        report("color_reset", None),
+        report("idle_timeout", Some("5s")),
+        report("idle_timeout", Some("never")),
+    ];
+    assert_eq!(device.sent, want_sent);
+    assert!(owner.told.iter().any(|t| t.contains("then puts the saved lighting back")));
+}
+
+#[test]
+fn the_results_read_as_a_table() {
+    let plan = vec![
+        value("idle_timeout", "5s", Back::Value("never".into(), "its default")),
+        value("profile", "1", Back::Unknown),
+        ("buttons".to_owned(), Err("not tried: a test mapping could leave a button doing nothing".to_owned())),
+    ];
+    let outcomes = vec![
+        ("idle_timeout".to_owned(), Outcome::Sent { seen: Some(true), back: Restored::Done }),
+        ("profile".to_owned(), Outcome::Sent { seen: None, back: Restored::Unknown }),
+        (
+            "buttons".to_owned(),
+            Outcome::NotTried("not tried: a test mapping could leave a button doing nothing".into()),
+        ),
+    ];
+    assert_eq!(
+        results_table(&plan, &outcomes),
+        "| Setting | Tried | Took? | Put back |\n|---|---|---|---|\n\
+         | idle_timeout | 5s | yes | never (its default) |\n\
+         | profile | 1 | couldn't tell | nothing known to put back |\n\
+         | buttons |  | not tried: a test mapping could leave a button doing nothing |  |"
+    );
+}
+
+#[test]
+fn check_has_no_json() {
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let open = |_: &std::path::Path| -> Result<Device, steelmc_hid::OpenError> { Ok(Device::default()) };
+    let status = steelmc_devices::cli::main_with(
+        ["steelmc-devices", "check", "1612", "--json"],
+        &system("json"),
+        open,
+        |_| {},
+        &mut out,
+        &mut err,
+        &mut io::empty(),
+    );
+    assert_eq!(status, 2);
+    assert_eq!(String::from_utf8(err).unwrap(), "steelmc-devices: check asks as it goes, so it has no --json.\n");
+}
+
+/// The whole command on the made-up /sys the recordings use, with the owner stopping at the first setting.
+#[test]
+fn the_command_reads_tries_and_writes_a_report_with_a_link() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures.json");
+    let recorded: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut system = system("command");
+    let root = system.usb.parent().unwrap().join("sys");
+    support::build(&root, recorded["systems"]["gentoo"].as_array().unwrap());
+    (system.usb, system.hidraw) = (root.join("usb"), root.join("hidraw"));
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut device = Device::default();
+    let status = steelmc_devices::cli::main_with(
+        ["steelmc-devices", "check", "1824"],
+        &system,
+        |_: &std::path::Path| -> Result<&mut Device, steelmc_hid::OpenError> { Ok(&mut device) },
+        |_| {},
+        &mut out,
+        &mut err,
+        &mut &b"q\n"[..],
+    );
+    let (out, err) = (String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap());
+    assert_eq!((status, err.as_str()), (0, ""), "{out}");
+    assert!(out.starts_with("Checking the Rival 3 (1038:1824). Changing its settings is experimental"), "{out}");
+    assert!(out.contains("| Setting | Tried | Took? | Put back |"), "{out}");
+    assert!(out.contains("not tried: the check was stopped"), "{out}");
+    assert!(out.contains("https://github.com/milescoviello/steelmc/issues/new?template=device.yml"), "{out}");
+    assert!(out.contains("&tried=Guided+check"), "{out}");
+    // only the questions that read it went out: stopped before any setting was sent
+    let definitions = Definitions::load();
+    let covered = definitions.find("1824").unwrap();
+    let settings = covered.family.get("settings").unwrap();
+    for (name, trial) in plan(covered, &Json::obj::<String>([])) {
+        let Ok(trial) = trial else { continue };
+        let setting = [&[0][..], &frames(settings.get(&name).unwrap(), trial.value.as_deref()).unwrap()[0]].concat();
+        assert!(!device.sent.contains(&setting), "{name} was sent");
+    }
+}

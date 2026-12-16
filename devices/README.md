@@ -66,6 +66,14 @@ The Apex Pro boards, the Aerox 9 Wireless and the Arctis 9 have tools of their o
 
 A wireless headset shows up on USB as two devices when its headset is plugged in too. `steelmc-devices` names the headset half and points to its transmitter, where its settings are.
 
+## Checking a device
+
+```
+steelmc-devices check 1824
+```
+
+walks a device's owner through every setting its definition has. First it reads what the device reports (firmware, battery, status). Then, one setting at a time and only when they say yes, it sets a small change, asks whether it took, and puts it back: to the value last set here, the definition's default, or the device's own saved lighting. Where nothing is known to put back, it says so before asking. Button mappings are left alone, since a test mapping could leave a button doing nothing. Nothing is saved to the device, and what was last set here stays as it was. At the end it prints the results with the device report, and a link that opens an issue with both filled in.
+
 ## Changing a definition
 
 After changing anything in `families/` or `catalog.json`:

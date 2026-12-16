@@ -211,6 +211,14 @@ impl<'a, T: Transport> Gear<'a, T> {
 
     /// Sends a setting, remembers it, and returns its first report.
     pub fn set(&mut self, name: &str, value: Value<'_>) -> Result<Vec<u8>, Error> {
+        let sent = self.apply(name, value)?;
+        remember(&self.remembered, &self.pid, name, value)
+            .map_err(|e| Error::Message(format!("Sent, but couldn't keep it in {}: {e}", self.remembered.display())))?;
+        Ok(sent)
+    }
+
+    /// Sends a setting without remembering it, and returns its first report.
+    pub fn apply(&mut self, name: &str, value: Value<'_>) -> Result<Vec<u8>, Error> {
         let settings = self.family.get("settings").and_then(Json::as_obj).unwrap_or_default();
         let Some((_, spec)) = settings.iter().find(|(n, _)| n == name) else {
             let names: Vec<&str> = settings.iter().map(|(n, _)| n.as_str()).collect();
@@ -230,8 +238,6 @@ impl<'a, T: Transport> Gear<'a, T> {
             }
         }
         self.extras(spec, "then")?;
-        remember(&self.remembered, &self.pid, name, value)
-            .map_err(|e| Error::Message(format!("Sent, but couldn't keep it in {}: {e}", self.remembered.display())))?;
         Ok(reports.into_iter().next().unwrap_or_default())
     }
 
