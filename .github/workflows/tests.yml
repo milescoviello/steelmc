@@ -137,6 +137,8 @@ jobs:
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fontconfig
       - run: pip install PySide6
       - run: PYTHONWARNINGS=$TEST_WARNINGS python -X faulthandler test_gui.py
+      - name: the Rust app's recordings match gui.py
+        run: python record_fixtures.py && git diff --exit-code -- tests/
 
   install:
     # make install is what every package is built from: check each command and the app run from the installed tree, so
