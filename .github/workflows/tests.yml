@@ -12,28 +12,6 @@ env:
   TEST_WARNINGS: error::DeprecationWarning
 
 jobs:
-  apex-analog:
-    runs-on: ubuntu-latest
-    # The official Python images rather than setup-python: GitHub's Ubuntu 26.04
-    # runners have no 3.8, and 3.8 is the oldest version the tools promise.
-    container: python:${{ matrix.python-version }}-slim
-    defaults:
-      run:
-        working-directory: apex-analog
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.8", "3.11", "3.14", "3.15"]
-    steps:
-      - uses: actions/checkout@v4
-      - name: test suite, no keyboard needed
-        run: PYTHONWARNINGS=$TEST_WARNINGS python -m unittest
-      - name: installs and runs
-        run: |
-          pip install .
-          apex-analog --version
-          apex-analog help >/dev/null
-
   rust:
     runs-on: ubuntu-latest
     steps:
@@ -52,7 +30,6 @@ jobs:
       - name: the fixtures match the Python tools they were recorded from
         run: |
           python3 arctis/record_fixtures.py
-          python3 apex-analog/record_fixtures.py
           python3 aerox/record_fixtures.py
           python3 devices/record_fixtures.py
           python3 apex-oled/record_fixtures.py
@@ -69,21 +46,6 @@ jobs:
           msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
           rustup toolchain install "$msrv" --profile minimal
           cargo "+$msrv" build --workspace --all-targets --all-features --locked
-
-  grammar:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apex-analog
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-      - name: stays inside the 3.8 grammar
-        run: |
-          python -c "import ast; ast.parse(open('apex_analog.py').read(), feature_version=(3, 8))"
-          python -c "import ast; ast.parse(open('test_apex_analog.py').read(), feature_version=(3, 8))"
 
   aerox:
     runs-on: ubuntu-latest

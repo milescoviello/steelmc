@@ -88,6 +88,5 @@ python3 devices/test_devices.py
 python3 devices/test_gear.py
 python3 gui/test_gui.py                # nothing on screen
 python3 apex-oled/apex-oled-test
-cd apex-analog && python3 -m unittest  # creates virtual input devices if it's allowed to
-cargo test -p apex-analog               # so does tests/uinput.rs
+cargo test -p apex-analog               # creates virtual input devices if it's allowed to
 ```

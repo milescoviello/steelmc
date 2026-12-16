@@ -79,4 +79,3 @@ test:
 	cd aerox && python3 -m unittest -q
 	cd arctis && python3 -m unittest -q
 	cd devices && python3 -m unittest -q
-	cd apex-analog && python3 -m unittest -q

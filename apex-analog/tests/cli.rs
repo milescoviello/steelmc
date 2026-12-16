@@ -1,5 +1,5 @@
-//! Every command line recorded from apex_analog.py (record_fixtures.py) must send the same reports, print the same
-//! output, return the same status and leave the same files here.
+//! Every command line recorded from the Python version (before it was removed) must send the same reports, print the
+//! same output, return the same status and leave the same files here.
 
 use apex_analog::cli::{Context, main_with};
 use apex_analog::config::Paths;
@@ -45,7 +45,7 @@ struct ScriptedInputs {
     recorded: Option<Vec<Recorded>>,
 }
 
-/// The key codes the stand-in keyboard has, as record_fixtures.py's GRAB_KEYS.
+/// The key codes the stand-in keyboard had when the command lines were recorded.
 const GRAB_KEYS: [u16; 16] = [1, 2, 3, 4, 5, 15, 16, 17, 18, 19, 30, 31, 32, 42, 57, 119];
 
 struct FakeDevice {

@@ -1,5 +1,5 @@
-//! Every keyboard call recorded from apex_analog.py (record_fixtures.py) must send the same reports and give the same
-//! result or error here.
+//! Every keyboard call recorded from the Python version (before it was removed) must send the same reports and give the
+//! same result or error here; and every key name the app sends must be one this reads back as that key.
 
 use apex_analog::bindings::{Record, parse_binding};
 use apex_analog::keyboard::{Pair, Point, check_firmware};
@@ -268,4 +268,28 @@ fn every_recorded_call_matches_the_python_tool() {
         })
         .collect();
     assert!(failures.is_empty(), "{} of {} cases differ:\n\n{}", failures.len(), cases.len(), failures.join("\n\n"));
+}
+
+/// The keys the app draws (tests/app_keys.json, which the app's own test checks against its plate): the ones it sends,
+/// as it spells them, read back as themselves, one at a time and all together; the others aren't keys with a sensor.
+#[test]
+fn every_key_the_app_sends_reads_back_as_itself() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/app_keys.json");
+    let keys: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("app_keys.json")).expect("json");
+    let sends: Vec<(&str, &str)> = keys["sends"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| (pair[0].as_str().unwrap(), pair[1].as_str().unwrap()))
+        .collect();
+    assert_eq!(sends.len(), 61);
+    for (name, arg) in &sends {
+        assert_eq!(apex_analog::keys::key_names(&Keys::from(*arg)).unwrap(), Some(vec![*name]), "{arg}");
+    }
+    let all: Vec<&str> = sends.iter().map(|(_, arg)| *arg).collect();
+    let names: Vec<&str> = sends.iter().map(|(name, _)| *name).collect();
+    assert_eq!(apex_analog::keys::key_names(&Keys::from(all.join(",").as_str())).unwrap(), Some(names));
+    for skipped in keys["skips"].as_array().unwrap() {
+        assert!(apex_analog::keys::key_name(skipped.as_str().unwrap()).is_err(), "{skipped}");
+    }
 }

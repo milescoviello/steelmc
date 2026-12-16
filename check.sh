@@ -5,7 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 # An API on its way out fails here, before a Python release removes it.
 export PYTHONWARNINGS=error::DeprecationWarning
-(cd apex-analog && python3 -m unittest -q)
 (cd aerox && python3 test_aerox.py)
 (cd arctis && python3 test_arctis.py)
 (cd devices && python3 test_devices.py && python3 test_gear.py)

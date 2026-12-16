@@ -320,30 +320,6 @@ It compares how deep, how fast and how long each key is pressed, and the gaps be
 
 ## Wire it into another program
 
-**Python.** `apex_analog.py`, the Python version this tool was ported from, works as a module: copy it next to the script, or `pip install "git+https://github.com/milescoviello/steelmc#subdirectory=apex-analog"`.
-
-```python
-import apex_analog
-
-for keys in apex_analog.stream(keys="WASD"):
-    print(keys["W"])                    # millimetres, 0.0 to 4.0
-```
-
-```python
-for e in apex_analog.events():
-    print(e.key, e.kind, e.velocity)    # "W down 212.4": press and release, with speed in mm/s
-```
-
-```python
-from apex_analog import Keyboard, Gamepad, Mouse, VirtualKeys
-
-with Keyboard() as kb, Gamepad() as pad:
-    for keys in kb.stream(keys="WS"):
-        pad.set(ly=(keys["S"] - keys["W"]) / 4)
-```
-
-`Keyboard` also has `read()`, `raw()`, `actuation()`, `actuation_icon()` and `keys`. `Mouse` and `VirtualKeys` work the same way as `Gamepad`.
-
 **Any language, through a pipe.** One JSON object per line, holding every key currently pressed:
 
 ```
@@ -404,8 +380,8 @@ Python programs go through the daemon automatically if it's running, and talk to
 
 Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland.
 
-- The test suites (`cargo test -p apex-analog`, and `python3 -m unittest` for the Python version) need no keyboard.
-- apex-analog is written in Rust, ported from `apex_analog.py`, which stays as the reference until the Python tools go (#19). Every keyboard call and command line recorded from the Python (`record_fixtures.py` into `tests/keyboard.json` and `tests/cli.json`) gives the same reports, output, status and files in Rust, and the same virtual device, MIDI and command events.
+- The test suite (`cargo test -p apex-analog`) needs no keyboard.
+- apex-analog is written in Rust, ported from a Python version that was removed once the port was complete. Every keyboard call and command line recorded from the Python (`tests/keyboard.json` and `tests/cli.json`) gives the same reports, output, status and files in Rust, and the same virtual device, MIDI and command events; the recordings stay as the reference.
 - The Rust version on real hardware: every read gave the same output as the Python, `stream`, `health` and `profile` the same results, and the virtual controller and the MIDI port appeared to Linux. Holding back keys was checked on keyboards made through uinput.
 - With the Python version, checked on real hardware: sensor reads, the virtual controller as seen by Linux, holding back keys, and UDP, OSC, WebSocket and HTTP clients.
 - A real drive: BeamNG.drive 0.40.4 through Proton saw it as `XBox Controller 1` with no setup, and it drove well on W, S, A and D. That's one person and one short session.
@@ -478,7 +454,7 @@ Reports go to the vendor interface (usage page `0xFFC0`) as 64 bytes. Replies ar
 position = (filtered - rest) / (bottom - rest)
 ```
 
-Hall sensors aren't linear, so position isn't distance: half the sensor range is already 3.0 mm. `CURVE` in `apex_analog.py` holds the firmware's table for converting between them.
+Hall sensors aren't linear, so position isn't distance: half the sensor range is already 3.0 mm. `src/curve.rs` holds the firmware's table for converting between them.
 
 ## Credits
 
