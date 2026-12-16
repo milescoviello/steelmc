@@ -6,6 +6,7 @@ pub mod config;
 pub mod draw;
 pub mod game;
 pub mod idle;
+pub mod input;
 pub mod layout;
 pub mod nowplaying;
 pub mod qwen;

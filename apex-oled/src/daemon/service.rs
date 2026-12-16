@@ -4,15 +4,16 @@
 use super::config;
 use super::draw::compose;
 use super::game::mangohud_dir;
+use super::input::{self, Presence, Seen};
 use super::layout::Fonts;
-use super::qwen::Servers;
+use super::qwen::{Qwen, Servers};
 use super::run::{Absence, Daemon, Kind, Panel, Views, Wait, actives, sources};
 use super::sensors::{Host, SLOW_INTERVAL, Sensors, Slow};
-use super::state::{Frame, State, Tools, handle, packed};
+use super::state::{Afk, Frame, State, Tools, act, handle, packed};
 use crate::client::socket_path;
 use crate::panel::{HEIGHT, WIDTH, unpack};
 use crate::process::run;
-use crate::text::{Canvas, FONT_DIRS};
+use crate::text::{Canvas, FONT_DIRS, FontConfig};
 use clap::Parser;
 use std::io::{Read, Write};
 use std::os::unix::fs::MetadataExt;
@@ -196,14 +197,7 @@ pub fn main_with(command_line: impl IntoIterator<Item = std::ffi::OsString>) -> 
         return 1;
     };
     let fontconfig = |argv: &[&str]| run(argv, Duration::from_secs(15));
-    let fonts_config = config.get("fonts");
-    let family = fonts_config.and_then(|f| f.get("family")).map_or_else(|| "condensed".to_owned(), Json::py_str);
-    let fallbacks: Vec<String> = fonts_config.and_then(|f| f.get("fallback")).and_then(Json::as_list).map_or_else(
-        || crate::text::FALLBACK_FAMILIES.map(str::to_owned).to_vec(),
-        |l| l.iter().map(Json::py_str).collect(),
-    );
-    let dirs: Vec<PathBuf> = FONT_DIRS.iter().map(PathBuf::from).collect();
-    let Some(fonts) = Fonts::new(&text, &dirs, &family, &fallbacks, &fontconfig) else {
+    let Some(fonts) = daemon_fonts(&text, &config, &fontconfig) else {
         eprintln!("apex-oledd: no DejaVu Sans font found: install your distro's DejaVu fonts");
         return 1;
     };
@@ -247,32 +241,80 @@ pub fn main_with(command_line: impl IntoIterator<Item = std::ffi::OsString>) -> 
     }
     let qwen = std::sync::Arc::clone(&views.qwen);
     let polls_models = wants_models(&kinds, &config);
+    let input::Start { hotkeys, presence, mut lines } = input::start(&config, &host);
+    log(args.verbose, &mut lines);
+    let (send, actions) = std::sync::mpsc::channel::<String>();
+    let seen = Mutex::new(presence.as_ref().map(Presence::seen).unwrap_or_default());
+    let inputs = Inputs {
+        seen: &seen,
+        timeout: presence.as_ref().map(|p| p.timeout),
+        woken: &AtomicBool::new(false),
+        actions: &actions,
+    };
     std::thread::scope(|scope| {
-        scope.spawn(|| {
-            while !stop.load(Ordering::Relaxed) {
-                slow.lock().expect("the slow reads").poll(&host);
-                pause(&stop, SLOW_INTERVAL);
-            }
-        });
-        if polls_models {
-            // a subprocess and HTTP: on a thread of its own, so the panel never waits on them
-            scope.spawn(|| {
-                let mut servers = Servers::default();
-                while !stop.load(Ordering::Relaxed) {
-                    let view = servers.poll(&host, &config);
-                    let mut shown = qwen.lock().expect("the model view");
-                    shown.set(view, host.now());
-                    let wait = shown.next_poll();
-                    drop(shown);
-                    pause(&stop, wait);
-                }
-            });
+        let (stopped, here) = (|| stop.load(Ordering::Relaxed), &host);
+        if let Some(mut keys) = hotkeys {
+            scope.spawn(move || keys.watch(here, &stopped, &|action| drop(send.send(action))));
         }
-        let looped = Looped { server: &server, stop: &stop, verbose: args.verbose, device: args.device.as_deref() };
+        if let Some(mut presence) = presence {
+            let (shared, woken) = (inputs.seen, inputs.woken);
+            let report = move |seen: Seen, input: bool| {
+                *shared.lock().expect("what presence has seen") = seen;
+                if input {
+                    woken.store(true, Ordering::Relaxed);
+                }
+            };
+            let verbose = args.verbose;
+            scope.spawn(move || presence.watch(here, &stopped, &report, &|mut lines| log(verbose, &mut lines)));
+        }
+        scope.spawn(|| polls(&stop, &host, &slow, polls_models.then_some((&*qwen, &config))));
+        let looped = Looped {
+            server: &server,
+            stop: &stop,
+            verbose: args.verbose,
+            device: args.device.as_deref(),
+            inputs: &inputs,
+        };
         looped.run(&mut state, &mut views, &config, &fonts, &mut sensors, &kinds, &host, &slow);
         stop.store(true, Ordering::Relaxed);
     });
     0
+}
+
+/// The slow reads every few seconds, and (`models`) the model servers on a thread of their own: a subprocess and HTTP,
+/// which the panel mustn't wait on.
+fn polls(stop: &AtomicBool, host: &RealHost, slow: &Mutex<Slow>, models: Option<(&Mutex<Qwen>, &Json)>) {
+    std::thread::scope(|scope| {
+        if let Some((qwen, config)) = models {
+            scope.spawn(move || {
+                let mut servers = Servers::default();
+                while !stop.load(Ordering::Relaxed) {
+                    let view = servers.poll(host, config);
+                    let mut shown = qwen.lock().expect("the model view");
+                    shown.set(view, host.now());
+                    let wait = shown.next_poll();
+                    drop(shown);
+                    pause(stop, wait);
+                }
+            });
+        }
+        while !stop.load(Ordering::Relaxed) {
+            slow.lock().expect("the slow reads").poll(host);
+            pause(stop, SLOW_INTERVAL);
+        }
+    });
+}
+
+/// The configured family and fallbacks, from the first font folder that has the family.
+fn daemon_fonts<'t, 'f>(text: &'t Text, config: &Json, fontconfig: &'f FontConfig<'f>) -> Option<Fonts<'t, 'f>> {
+    let fonts_config = config.get("fonts");
+    let family = fonts_config.and_then(|f| f.get("family")).map_or_else(|| "condensed".to_owned(), Json::py_str);
+    let fallbacks: Vec<String> = fonts_config.and_then(|f| f.get("fallback")).and_then(Json::as_list).map_or_else(
+        || crate::text::FALLBACK_FAMILIES.map(str::to_owned).to_vec(),
+        |l| l.iter().map(Json::py_str).collect(),
+    );
+    let dirs: Vec<PathBuf> = FONT_DIRS.iter().map(PathBuf::from).collect();
+    Fonts::new(text, &dirs, &family, &fallbacks, fontconfig)
 }
 
 /// Whether the model view is in use, so its servers are worth polling.
@@ -318,6 +360,28 @@ struct Looped<'a> {
     stop: &'a AtomicBool,
     verbose: bool,
     device: Option<&'a Path>,
+    inputs: &'a Inputs<'a>,
+}
+
+/// What the input threads hand the loop: what presence has seen (with its timeout, when it runs), whether a person
+/// just did something, and the hotkeys' actions.
+struct Inputs<'a> {
+    seen: &'a Mutex<Seen>,
+    timeout: Option<f64>,
+    woken: &'a AtomicBool,
+    actions: &'a std::sync::mpsc::Receiver<String>,
+}
+
+impl Inputs<'_> {
+    /// For `status`: how long since input, the timeout, and how many devices are watched.
+    fn afk(&self, monotonic: f64) -> Option<Afk> {
+        let seen = *self.seen.lock().expect("what presence has seen");
+        self.timeout.map(|after| Afk { idle_for: monotonic - seen.last_input, after, watching: seen.watching })
+    }
+
+    fn away(&self, monotonic: f64) -> bool {
+        self.afk(monotonic).is_some_and(|a| a.watching > 0 && a.idle_for >= a.after)
+    }
 }
 
 impl Looped<'_> {
@@ -340,7 +404,8 @@ impl Looped<'_> {
         while !self.stop.load(Ordering::Relaxed) {
             let now = host.now();
             let session = slow.lock().expect("the slow reads").session().unwrap_or_default();
-            let absence = Absence { locked: session.locked, idle: session.idle, away: false };
+            let absence =
+                Absence { locked: session.locked, idle: session.idle, away: self.inputs.away(host.monotonic()) };
             let mut daemon = Daemon { state, config, fonts, sensors, sources: kinds, views, absence };
             let wait = daemon.step(&mut panel, now, &mut open, self.device, &hidraw, &mut lines);
             log(self.verbose, &mut lines);
@@ -373,6 +438,15 @@ impl Looped<'_> {
         let until = Instant::now() + Duration::from_secs_f64(secs.max(0.0));
         let mut lines = Vec::new();
         while !(self.stop.load(Ordering::Relaxed) || woken && state.wake) {
+            if self.inputs.woken.swap(false, Ordering::Relaxed) {
+                state.wake = true; // someone's here: light a dark panel now
+            }
+            while let Ok(action) = self.inputs.actions.try_recv() {
+                if let Ok(line) = act(state, tools, &action, host.now()) {
+                    lines.push(line);
+                }
+            }
+            log(self.verbose, &mut lines);
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 break;
@@ -382,7 +456,7 @@ impl Looped<'_> {
             let reply = match message {
                 Ok(message) => {
                     let mut names = |s: &mut State, at: f64| actives(kinds, s, views, sensors, tools.config, at);
-                    match handle(state, &message, tools, now, None, &mut names) {
+                    match handle(state, &message, tools, now, self.inputs.afk(host.monotonic()), &mut names) {
                         Ok((reply, line)) => {
                             lines.extend(line);
                             reply

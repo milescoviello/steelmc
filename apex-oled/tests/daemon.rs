@@ -5,6 +5,7 @@ use apex_oled::daemon::config;
 use apex_oled::daemon::draw::{compose, draw_bar, otsu_threshold, tile_score};
 use apex_oled::daemon::game::{Game, MangoHud};
 use apex_oled::daemon::idle;
+use apex_oled::daemon::input::{Caps, Hotkeys, Presence, SYSFS_INPUT, is_input, wanted};
 use apex_oled::daemon::layout::{
     Align, Fonts, break_units, draw_centered, draw_right, fit, layout_text, line_height, render_lines, row_steps,
     text_width, wrap,
@@ -58,6 +59,119 @@ fn write_state(path: &Path, state: &Value, modified: f64) {
 fn epoch_seconds(secs: f64) -> std::time::SystemTime {
     let span = std::time::Duration::from_secs_f64(secs.abs());
     if secs < 0.0 { std::time::UNIX_EPOCH - span } else { std::time::UNIX_EPOCH + span }
+}
+
+/// A made-up computer with these files.
+fn host_with(files: &Value) -> TestHost {
+    let host = TestHost::default();
+    place(&host, files);
+    host
+}
+
+/// The calls about input devices: capability bitmaps, which devices count, hotkeys, and absence.
+fn input(call: &str, a: &Value) -> Value {
+    let node = || format!("{SYSFS_INPUT}/{}", a["node"].as_str().unwrap());
+    match call {
+        "evdev_caps" => {
+            let caps = Caps::read(&host_with(&a["files"]), &node(), a["what"].as_str().unwrap());
+            json!((0..1024).filter(|n| caps.has(*n)).collect::<Vec<_>>())
+        }
+        "presence_wanted" => {
+            let ignore: Vec<String> = a["ignore"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|s| s.as_str().unwrap().to_lowercase())
+                .filter(|s| !s.is_empty())
+                .collect();
+            json!(wanted(&host_with(&a["files"]), &node(), &ignore))
+        }
+        "hotkeys" => {
+            let mut config = config::defaults();
+            let pairs = a["bindings"].as_array().unwrap().iter();
+            let bindings = pairs
+                .map(|p| (p[0].as_str().unwrap().to_owned(), steelmc_common::Json::parse(&p[1].to_string()).unwrap()));
+            let mut hotkeys = config.get("hotkeys").cloned().unwrap();
+            hotkeys.insert("modifier", steelmc_common::Json::parse(&a["modifier"].to_string()).unwrap());
+            hotkeys.insert("bindings", steelmc_common::Json::Obj(bindings.collect()));
+            config.insert("hotkeys", hotkeys);
+            let mut keys = Hotkeys::new(&config);
+            let fired = keys.feed(&unhex(a["stream"].as_str().unwrap()).unwrap());
+            json!({"modifier": keys.modifier, "bindings": keys.bindings, "fired": fired})
+        }
+        "find_keyboard" => json!(Hotkeys::find_keyboard(&host_with(&a["files"]))),
+        "is_input" => json!(is_input(&unhex(a["data"].as_str().unwrap()).unwrap())),
+        _ => presence(&host_with(&a["files"])),
+    }
+}
+
+/// Absence over the recorded run of scans and reads, with FIFOs standing in for the device nodes.
+fn presence(host: &TestHost) -> Value {
+    use rustix::fs::{CWD, FileType, Mode, OFlags};
+    let dev = scratch("dev");
+    let shown = dev.to_string_lossy().into_owned();
+    let mut p = Presence::new(
+        5.0,
+        &["ydotoold".to_owned(), "passthrough".to_owned(), "sunshine".to_owned()],
+        100.0,
+        SYSFS_INPUT,
+        &dev,
+    );
+    let (mut logs, mut results, mut writers) = (Vec::new(), Vec::new(), BTreeMap::new());
+    let mut note = |p: &Presence, logs: &mut Vec<String>, now: f64, step: &str, input: Option<bool>| {
+        let mut done = json!({
+            "step": step,
+            "watching": p.nodes().iter().map(|n| n.replace(&shown, "$DEV")).collect::<Vec<_>>(),
+            "logs": logs.iter().map(|l| l.replace(&shown, "$DEV")).collect::<Vec<_>>(),
+            "away": p.away(now),
+            "idle_for": steelmc_common::py_round(now - p.last_input, 3),
+        });
+        if let Some(input) = input {
+            done["input"] = json!(input);
+        }
+        results.push(done);
+        logs.clear();
+    };
+    let mut writer = |node: &str| {
+        let fd = rustix::fs::open(dev.join(node), OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()).unwrap();
+        writers.insert(node.to_owned(), fd);
+    };
+    let event = |kind: u16, code: u16, value: i32| {
+        let mut e = vec![0u8; 16];
+        e.extend(kind.to_ne_bytes());
+        e.extend(code.to_ne_bytes());
+        e.extend(value.to_ne_bytes());
+        e
+    };
+    let syn = event(0, 0, 0);
+    p.scan(host, 100.0, &mut logs);
+    note(&p, &mut logs, 100.0, "scan, no nodes", None);
+    for name in host.children(SYSFS_INPUT) {
+        rustix::fs::mknodat(CWD, dev.join(&name), FileType::Fifo, Mode::from(0o600), 0).unwrap();
+    }
+    p.scan(host, 103.0, &mut logs);
+    for node in ["event3", "event17", "event26"] {
+        writer(node);
+    }
+    note(&p, &mut logs, 103.0, "scan, nodes made", None);
+    p.scan(host, 150.0, &mut logs);
+    note(&p, &mut logs, 150.0, "scan again", None);
+    rustix::io::write(&writers["event26"], &[event(1, 30, 1), syn.clone()].concat()).unwrap();
+    let hit = p.drain(&mut logs);
+    note(&p, &mut logs, 150.0, "drain a keypress", Some(hit));
+    rustix::io::write(&writers["event17"], &[event(1, 30, 2), syn].concat()).unwrap();
+    let hit = p.drain(&mut logs);
+    note(&p, &mut logs, 150.0, "drain autorepeat", Some(hit));
+    note(&p, &mut logs, 403.0, "five minutes on", None);
+    writers.remove("event26");
+    rustix::io::write(&writers["event3"], &event(2, 0, 4)).unwrap();
+    let hit = p.drain(&mut logs);
+    note(&p, &mut logs, 403.0, "unplug and motion", Some(hit));
+    p.scan(host, 404.0, &mut logs);
+    note(&p, &mut logs, 404.0, "rescan finds it again", None);
+    drop(writers);
+    let _ = std::fs::remove_dir_all(&dev);
+    json!(results)
 }
 
 /// Every number as a float, since the Python keeps whole ones as ints.
@@ -342,6 +456,7 @@ fn run(call: &str, a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError>
         "unsharp_mask" | "autocontrast" | "equalize" | "thumbnail" | "lyrics" | "in_gap" | "lyrics_active"
         | "video" => music(call, a, fonts)?,
         "qwen" => qwen(a, fonts)?,
+        "evdev_caps" | "presence_wanted" | "hotkeys" | "find_keyboard" | "is_input" | "presence" => input(call, a),
         "si_k" => json!(si_k(a["n"].as_f64().unwrap())),
         "short_secs" => json!(short_secs(a["secs"].as_f64().unwrap())),
         "mangohud" => {
@@ -506,6 +621,14 @@ struct TestHost {
     pages: RefCell<BTreeMap<String, Option<String>>>,
     now: Cell<f64>,
     monotonic: Cell<f64>,
+}
+
+impl TestHost {
+    /// The loop's clocks: wall time, and the monotonic one 900 s behind it.
+    fn set_clock(&self, now: f64) {
+        self.now.set(now);
+        self.monotonic.set(now - 900.0);
+    }
 }
 
 impl Host for TestHost {
@@ -706,6 +829,23 @@ fn set_session(host: &TestHost, slow: &std::sync::Mutex<Slow>, locked: &Value, i
     slow.lock().unwrap().poll_session(host);
 }
 
+/// An event from outside the daemon: the session, gamemode, a MangoHud log or the music player's state.
+fn outside(event: &Value, host: &TestHost, slow: &std::sync::Mutex<Slow>, folder: &Path) {
+    let now = host.now();
+    match event[1].as_str().unwrap() {
+        "session" => set_session(host, slow, &event[2], &event[3]),
+        "nowplaying" => write_state(&folder.join("state.json"), &event[2], now),
+        "gamemode" => {
+            let words = ["gamemoded", "-s"].map(str::to_owned).to_vec();
+            let out = if event[2].as_bool().unwrap() { "active" } else { "inactive" };
+            host.commands.borrow_mut().push((words, Some(format!("gamemode is {out}\n"))));
+            slow.lock().unwrap().poll_gamemode(host);
+        }
+        "mangohud" => write_logs(&folder.join("mangohud"), &json!({event[2].as_str().unwrap(): [event[3], now]})),
+        other => panic!("no such event {other}"),
+    }
+}
+
 /// The loop's folder: a made-up hidraw tree with the panel, the config ($DIR in it being the folder), and a.fb, 10
 /// frames of video.
 fn loop_folder(config: &str) -> (PathBuf, PathBuf) {
@@ -727,14 +867,19 @@ fn loop_folder(config: &str) -> (PathBuf, PathBuf) {
 /// and the music player's state at their times, the clock moved only by the loop's waits.
 fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
     use apex_oled::daemon::run::{Absence, Daemon, Panel, Views, Wait, actives, sources};
-    use apex_oled::daemon::state::{State, Tools, handle};
+    use apex_oled::daemon::state::{Afk, State, Tools, handle};
     let (folder, hidraw) = loop_folder(args["config"].as_str().unwrap());
     let nowplaying = folder.join("state.json");
     let mut views = Views::new(&nowplaying, &folder.join("mangohud"));
     let config = config::load(&folder.join("config.toml"));
     let host = TestHost::default();
     place(&host, &args["base"]);
-    host.now.set(1000.0);
+    host.set_clock(1000.0);
+    let started = apex_oled::daemon::input::start(&config, &host);
+    let seen = started.presence.as_ref().map(|p| (p.timeout, p.seen()));
+    let afk = |host: &TestHost| {
+        seen.map(|(after, s)| Afk { idle_for: host.monotonic() - s.last_input, after, watching: s.watching })
+    };
     let slow = std::sync::Mutex::new(Slow::default());
     let mut sensors = Sensors::new(&host, &slow);
     let kinds = sources(&config, args["only"].as_str()).expect("sources");
@@ -747,7 +892,7 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
     };
     let mut events: std::collections::VecDeque<Value> = args["events"].as_array().unwrap().iter().cloned().collect();
     events.push_back(json!([args["end"], "stop"]));
-    let (mut lines, mut replies, mut stopped) = (Vec::new(), Vec::new(), false);
+    let (mut lines, mut replies, mut stopped) = (started.lines, Vec::new(), false);
     let mut panel = Panel::default();
     let tools = Tools { fonts, config: &config };
     loop {
@@ -755,9 +900,10 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
             break;
         }
         let now = clock.get();
-        host.now.set(now);
+        host.set_clock(now);
         let session = slow.lock().unwrap().session().unwrap_or_default();
-        let absence = Absence { locked: session.locked, idle: session.idle, away: false };
+        let away = afk(&host).is_some_and(|a| a.watching > 0 && a.idle_for >= a.after);
+        let absence = Absence { locked: session.locked, idle: session.idle, away };
         let root = if plugged.get() { hidraw.clone() } else { folder.join("unplugged") };
         let mut daemon = Daemon {
             state: &mut state,
@@ -779,30 +925,19 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
             while events.front().is_some_and(|e| e[0].as_f64().unwrap() <= until) {
                 let event = events.pop_front().unwrap();
                 clock.set(clock.get().max(event[0].as_f64().unwrap()));
-                host.now.set(clock.get());
+                host.set_clock(clock.get());
                 match event[1].as_str().unwrap() {
                     "stop" => (stopped, state.wake) = (true, true),
                     "cmd" => {
                         let names = |s: &mut State, at: f64| actives(&kinds, s, &mut views, &sensors, &config, at);
                         let message = steelmc_common::Json::parse(&event[2].to_string()).unwrap();
-                        let (reply, line) = handle(&mut state, &message, &tools, clock.get(), None, &mut { names })?;
+                        let (reply, line) =
+                            handle(&mut state, &message, &tools, clock.get(), afk(&host), &mut { names })?;
                         lines.extend(line);
                         replies.push(json!([clock.get(), serde_json::from_str::<Value>(&reply.dumps()).unwrap()]));
                     }
                     "plug" => plugged.set(event[2].as_bool().unwrap()),
-                    "session" => set_session(&host, &slow, &event[2], &event[3]),
-                    "nowplaying" => write_state(&nowplaying, &event[2], clock.get()),
-                    "gamemode" => {
-                        let words = ["gamemoded", "-s"].map(str::to_owned).to_vec();
-                        let out = if event[2].as_bool().unwrap() { "active" } else { "inactive" };
-                        host.commands.borrow_mut().push((words, Some(format!("gamemode is {out}\n"))));
-                        slow.lock().unwrap().poll_gamemode(&host);
-                    }
-                    "mangohud" => write_logs(
-                        &folder.join("mangohud"),
-                        &json!({event[2].as_str().unwrap(): [event[3], clock.get()]}),
-                    ),
-                    other => panic!("no such event {other}"),
+                    _ => outside(&event, &host, &slow, &folder),
                 }
                 if (woken && state.wake) || (!woken && stopped) {
                     break;
