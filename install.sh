@@ -77,10 +77,14 @@ for program in steelmc steelmc-update; do
 done
 sed "s|^Exec=.*|Exec=$bin/steelmc|" "$repo/gui/net.local.steelmc.desktop" > "$apps/net.local.steelmc.desktop"
 echo "Added SteelMC to the app menu"
-# the window needs these at run time; any desktop has them, a minimal install may not
-for lib in libEGL.so.1 libxkbcommon.so.0; do
-    has_lib "$lib" || echo "The app needs $lib (EGL and xkbcommon come with any desktop): install it to open SteelMC."
+# the window loads these when it opens: xkbcommon always, EGL and Wayland's on Wayland, GLX and X11's on X11. Any
+# desktop has them; a minimal install may not.
+absent=""
+for lib in libxkbcommon.so.0 libEGL.so.1 libwayland-client.so.0 libwayland-egl.so.1 libwayland-cursor.so.0 \
+           libGL.so.1 libX11.so.6 libX11-xcb.so.1 libxcb.so.1 libXcursor.so.1 libXi.so.6 libxkbcommon-x11.so.0; do
+    has_lib "$lib" || absent="$absent $lib"
 done
+[ -z "$absent" ] || echo "SteelMC's window loads these, which aren't installed:$absent. Install them if it doesn't open."
 command -v fc-match >/dev/null 2>&1 || echo "The app finds the desktop's font with fontconfig's fc-match: install fontconfig."
 case ":$PATH:" in
     *":$bin:"*) ;;

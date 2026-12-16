@@ -43,7 +43,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: a display, and the libraries the app's window needs
-        run: sudo apt-get update && sudo apt-get install -y xvfb libegl1 libegl-mesa0 libgl1 libglx-mesa0 libgl1-mesa-dri libxkbcommon0 fontconfig
+        # the deb's dependencies for the window, and Mesa's drivers to draw with
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxkbcommon0 fontconfig libegl1 libwayland-client0 libwayland-egl1 \
+            libwayland-cursor0 libgl1 libx11-6 libx11-xcb1 libxcb1 libxcursor1 libxi6 libxkbcommon-x11-0 \
+            libegl-mesa0 libglx-mesa0 libgl1-mesa-dri
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: make install into a folder
         run: make && make DESTDIR="$PWD/root" PREFIX=/usr install

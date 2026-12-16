@@ -27,7 +27,7 @@ It installs anything missing with the distro's own packages (Rust's cargo, which
 
 **Any distro, system-wide:** `make && sudo make install` builds the app and the tools and puts them under `/usr/local`, and `sudo make uninstall` takes them out again. Packagers: `make && make DESTDIR="$pkgdir" PREFIX=/usr install`. `packaging/aur` has the Arch packages.
 
-Everything here is written in Rust and builds with cargo, Rust 1.85 or newer. The app opens on any Wayland or X11 desktop: it draws with OpenGL through EGL and finds the desktop's font with fontconfig. `apex-oled` loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs.
+Everything here is written in Rust and builds with cargo, Rust 1.85 or newer. The app opens on any Wayland or X11 desktop: it draws with OpenGL (EGL on Wayland, GLX on X11) and finds the desktop's font with fontconfig. `apex-oled` loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs.
 
 **Updating:** `steelmc-update` updates steelmc the way it was installed. In a clone, it pulls and runs `install.sh` again. With a package, it gets the newest release's package for the distro, checks it against the release's SHA256SUMS and installs it with the package manager. After `make install`, it gets the release's source, builds it with `make` and runs `make install` again. `steelmc-update --check` only says whether there's something new. When steelmc came from a package or `make install`, the app also shows a slim line at the top when a new release is out: Update runs `steelmc-update`, and Not now hides it until the next release. The app asks GitHub once a day at most, and `STEELMC_NO_UPDATE_CHECK=1` turns that off.
 
