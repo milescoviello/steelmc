@@ -74,7 +74,9 @@ fn typing(ui: &mut Ui, id: Id, rect: Rect, value: &mut f64, spec: &Spin, enabled
         .text_color(if enabled { TEXT } else { OFF_TEXT })
         .desired_width(rect.width())
         .vertical_align(eframe::egui::Align::Center);
-    let response = ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| ui.add_enabled(enabled, edit)).inner;
+    let salt = ui.next_auto_id();
+    ui.skip_ahead_auto_ids(1);
+    let response = ui.new_child(UiBuilder::new().id_salt(salt).max_rect(rect)).add_enabled(enabled, edit);
     if response.has_focus() {
         ui.data_mut(|d| d.insert_temp(id, text));
     } else {

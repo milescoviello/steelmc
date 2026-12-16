@@ -60,6 +60,7 @@ impl KeyboardPage {
         self.shortcuts = data["shortcuts"].as_object().cloned().unwrap_or_default();
         self.controller_config =
             if truthy(&data["controller"]) { data["controller"].clone() } else { controller::defaults() };
+        self.show_pad();
         let jobs = jobs_of(&data["jobs"]);
         self.controller_on = jobs.iter().any(|j| j.on && j.name == "input" && j.command == "map");
         self.bindings = bindings.filter(|b| *b != Json::Null);
@@ -139,13 +140,6 @@ impl KeyboardPage {
         self.status.say(error.to_string(), "bad");
     }
 
-    fn set_cap_live(&mut self, name: &str, live: bool) {
-        self.cap_mut(name).inert = !live;
-        if !live {
-            self.picked.remove(name);
-        }
-    }
-
     pub(super) fn show_caps(&mut self) {
         if self.mode == "bindings" && self.bindings.as_ref().is_some_and(Json::truthy) {
             self.show_binding_caps();
@@ -155,12 +149,11 @@ impl KeyboardPage {
     }
 
     fn show_actuation_caps(&mut self) {
-        let names: Vec<String> = self.caps.iter().map(|(n, _)| n.clone()).collect();
-        for name in names {
+        for name in self.board.names() {
             let key = self.settings.get(&name).cloned().filter(truthy);
-            self.set_cap_live(&name, key.is_some());
+            self.board.set_live(&name, key.is_some());
             let Some(key) = key else {
-                let cap = self.cap_mut(&name);
+                let cap = self.board.cap_mut(&name);
                 cap.set_detail("", None, false);
                 cap.tip.clear();
                 continue;
@@ -173,7 +166,7 @@ impl KeyboardPage {
                 .filter(|d| truthy(d))
                 .map(|d| format!(" at {} mm", py_g(d.as_f64().unwrap_or(0.0))));
             let press = key["press"].as_f64().unwrap_or(0.0);
-            let cap = self.cap_mut(&name);
+            let cap = self.board.cap_mut(&name);
             cap.fires_at = Some(press);
             cap.set_detail(
                 format!("{mm:.1}{}", if rapid { " R" } else { "" }),
@@ -203,11 +196,10 @@ impl KeyboardPage {
     fn show_binding_caps(&mut self) {
         let layer = self.bind_layer_name();
         let when = BIND_LAYERS[self.bind_layer.index.unwrap_or(0)].0;
-        let names: Vec<String> = self.caps.iter().map(|(n, _)| n.clone()).collect();
-        for name in names {
+        for name in self.board.names() {
             let entry = self.binding_entry(&name, Some(&layer));
-            self.set_cap_live(&name, entry.is_some());
-            let cap = self.cap_mut(&name);
+            self.board.set_live(&name, entry.is_some());
+            let cap = self.board.cap_mut(&name);
             if let Some(entry) = entry.filter(Json::truthy) {
                 let default = at(&entry, "default").truthy();
                 cap.set_detail(binding_label(&entry, &layer), None, !default);
@@ -230,7 +222,7 @@ impl KeyboardPage {
             "actuation"
         };
         self.mode = mode;
-        self.picked.clear();
+        self.board.picked.clear();
         self.bind_control = None;
         self.bind_other.index = Some(0);
         self.show_caps();

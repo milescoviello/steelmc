@@ -43,6 +43,12 @@ impl KeyboardPage {
             if clicked.clicked() {
                 self.set_mode("bindings");
             }
+            ui.with_layout(eframe::egui::Layout::right_to_left(eframe::egui::Align::Center), |ui| {
+                let tip = "Keys as a game controller, axes and buttons, in a window of its own";
+                if Button::new("Controller\u{2026}").show(ui).on_hover_text(tip).clicked() {
+                    self.open_controller();
+                }
+            });
         });
         let rest = Rect::from_min_size(ui.cursor().min + vec2(0.0, 6.0), vec2(size.x, size.y - 36.0));
         at(ui, rest, |ui| {

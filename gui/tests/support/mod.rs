@@ -2,6 +2,8 @@
 // Each test file uses its own part of this.
 #![allow(dead_code)]
 
+pub mod keys;
+
 use serde_json::{Map, Value};
 
 pub struct Recording {
@@ -24,11 +26,7 @@ pub fn load(name: &str) -> Recording {
 pub fn update(shown: &mut Map<String, Value>, changes: &Value) {
     for (key, value) in changes.as_object().expect("a view") {
         match (shown.get_mut(key), value) {
-            (Some(Value::Object(table)), Value::Object(entries)) if NESTED.contains(&key.as_str()) => {
-                for (entry, v) in entries {
-                    table.insert(entry.clone(), v.clone());
-                }
-            }
+            (Some(Value::Object(table)), Value::Object(_)) if NESTED.contains(&key.as_str()) => update(table, value),
             _ => {
                 shown.insert(key.clone(), value.clone());
             }
@@ -36,15 +34,23 @@ pub fn update(shown: &mut Map<String, Value>, changes: &Value) {
     }
 }
 
-const NESTED: [&str; 2] = ["caps", "features"];
+const NESTED: [&str; 3] = ["caps", "features", "window"];
 
-/// Every key where the page shows something other than the recording, with both.
+/// Every key where the page shows something other than the recording, with both; inside the keycap tables and the
+/// controller window, every entry.
 pub fn differences(want: &Map<String, Value>, got: &Value) -> Vec<String> {
     let got = got.as_object().expect("a view");
     let mut out = Vec::new();
     for (key, value) in want {
-        if got.get(key) != Some(value) {
-            out.push(format!("  {key}: shows {}\n  {key}: recorded {value}", got.get(key).unwrap_or(&Value::Null)));
+        match (got.get(key), value) {
+            (Some(Value::Object(inner)), Value::Object(wanted)) if NESTED.contains(&key.as_str()) => {
+                let inner = Value::Object(inner.clone());
+                out.extend(differences(wanted, &inner).into_iter().map(|d| format!("  {key}.{}", d.trim_start())));
+            }
+            (shown, _) if shown != Some(value) => {
+                out.push(format!("  {key}: shows {}\n  {key}: recorded {value}", shown.unwrap_or(&Value::Null)));
+            }
+            _ => {}
         }
     }
     for key in got.keys().filter(|k| !want.contains_key(*k)) {

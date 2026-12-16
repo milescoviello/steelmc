@@ -129,8 +129,8 @@ impl Screen for SampleScreen {
 }
 
 fn key_center(app: &App, name: &str) -> (i32, i32) {
-    let i = app.keyboard.caps.iter().position(|(n, _)| n == name).expect("a key");
-    app.keyboard.geometry[i].center()
+    let i = app.keyboard.board.caps.iter().position(|(n, _)| n == name).expect("a key");
+    app.keyboard.board.geometry[i].center()
 }
 
 /// A check that finds nothing new, so no screenshot looks online.
@@ -158,7 +158,7 @@ fn recorded_device(name: &str) -> Value {
 /// Each shot: its file name, and what to set up before taking it.
 type Shot = (&'static str, fn(&mut App));
 
-const SHOTS: [Shot; 9] = [
+const SHOTS: [Shot; 10] = [
     ("sample-mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -184,6 +184,15 @@ const SHOTS: [Shot; 9] = [
         app.keyboard.set_mode("bindings");
         app.keyboard.pick(Some(&["CAPS"]));
     }),
+    ("sample-controller.png", |app| {
+        app.keyboard.set_mode("actuation");
+        app.keyboard.open_controller();
+        if let Some(pad) = app.keyboard.pad.as_mut() {
+            pad.board.pick_only(&["W".to_owned(), "A".to_owned(), "S".to_owned(), "D".to_owned()]);
+            pad.selection_changed();
+            pad.shown = false;
+        }
+    }),
     ("sample-headset.png", |app| app.tab = Tab::Headset),
     ("sample-devices.png", |app| app.tab = Tab::Other),
     ("sample-devices-rival.png", |app| {
@@ -206,7 +215,14 @@ impl eframe::App for Shooter {
             ctx.send_viewport_cmd(ViewportCommand::Close);
             return;
         }
-        self.app.update(ctx, frame);
+        if SHOTS[self.shot].0 == "sample-controller.png" {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(steelmc_app::theme::CHASSIS)).show(ctx, |ui| {
+                let pad = self.app.keyboard.pad.as_mut().expect("the window was opened");
+                steelmc_app::keyboard::pad_view::window(ui, pad, &mut Vec::new());
+            });
+        } else {
+            self.app.update(ctx, frame);
+        }
         self.frames += 1;
         if self.frames == 5 {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(UserData::default()));

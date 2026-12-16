@@ -119,6 +119,9 @@ fn style(style: &mut egui::Style) {
     v.widgets.open = v.widgets.active;
 }
 
+/// The characters the app shows beyond the usual letters: arrows and the ellipsis, as hex for fontconfig.
+const SYMBOLS: &str = "2026 2190 2191 2192 2193";
+
 /// The desktop's font, regular and semibold, ahead of egui's own fonts (which still cover any glyph they lack).
 fn fonts(desktop: &str) -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
@@ -134,8 +137,17 @@ fn fonts(desktop: &str) -> FontDefinitions {
         }
         list
     };
-    let regular = family("sans", desktop);
-    let bold = family("sans-bold", &format!("{desktop}:weight=demibold"));
+    let mut regular = family("sans", desktop);
+    let mut bold = family("sans-bold", &format!("{desktop}:weight=demibold"));
+    // what the desktop's font lacks (arrows, say) comes from the font fontconfig offers for it, as Qt takes it
+    match crate::font::file(&format!("{desktop}:charset={SYMBOLS}")) {
+        Ok(bytes) => {
+            fonts.font_data.insert("symbols".to_owned(), Arc::new(FontData::from_owned(bytes)));
+            regular.insert(1, "symbols".to_owned());
+            bold.insert(1, "symbols".to_owned());
+        }
+        Err(why) => eprintln!("steelmc: {why}; arrows may not show"),
+    }
     fonts.families.insert(FontFamily::Proportional, regular);
     fonts.families.insert(FontFamily::Name("bold".into()), bold);
     fonts

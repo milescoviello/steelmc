@@ -1,6 +1,7 @@
 //! The Apex Pro: the whole keyboard to scale, its keys' actuation and rapid trigger, bindings, lighting, setups and
 //! shortcuts, its screen, and every key filling as it's pressed. Everything goes through apex-analog and apex-oledd.
 
+pub mod board;
 pub mod controller;
 pub mod device;
 pub mod plate;
@@ -11,6 +12,8 @@ pub mod words;
 mod act;
 mod bind;
 mod load;
+pub mod pad;
+pub mod pad_view;
 mod pick;
 mod show_screen;
 pub mod view;
@@ -23,8 +26,9 @@ use crate::runner::{Apply, Runner};
 use crate::widgets::cap::Cap;
 use crate::widgets::choice::Choice;
 use crate::widgets::panel::Status;
+use board::Board;
 use device::KeyboardDevice;
-use plate::{DEPTHS, IRect, area, key_label, layout};
+use plate::DEPTHS;
 use screen::Screen;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
@@ -46,13 +50,6 @@ pub enum Then {
 pub enum NameAsk {
     Ask,
     Always(String, bool),
-}
-
-/// A drag across the plate: painting keys on (or off) as it goes, or a box from an empty spot.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Drag {
-    Paint { to: bool, last: (i32, i32) },
-    Box { from: (i32, i32), before: HashSet<String> },
 }
 
 /// One line of the changed-bindings list: its text, and the key, label and layer its Remove puts back.
@@ -81,11 +78,7 @@ pub struct KeyboardPage {
     pub screen_fb: Option<String>,
     pub screen_image: Option<Vec<u8>>,
     pub settings: Map<String, Value>,
-    pub caps: Vec<(String, Cap)>,
-    pub geometry: Vec<IRect>,
-    pub picked: HashSet<String>,
-    pub drag: Option<Drag>,
-    pub band: Option<IRect>,
+    pub board: Board,
     pressed: HashSet<String>,
     pub shortcuts: Map<String, Value>,
     pub mode: &'static str,
@@ -93,6 +86,8 @@ pub struct KeyboardPage {
     bindings_original: Option<steelmc_common::Json>,
     pub controller_config: Value,
     pub controller_on: bool,
+    /// The Controller window, once it has been opened.
+    pub pad: Option<pad::Pad>,
     bind_control: Option<String>,
     pub connection: String,
     pub firmware: String,
@@ -155,9 +150,6 @@ fn choice_of(items: &[(&str, &str)]) -> Choice<String> {
 
 impl KeyboardPage {
     pub fn new(runner: Job, screen_runner: ScreenJob, confirm: Confirm, stream_command: Option<Vec<String>>) -> Self {
-        let keys = layout();
-        let caps =
-            keys.iter().map(|(name, ..)| ((*name).to_owned(), Cap { inert: true, ..Cap::new(&key_label(name)) }));
         let mut deep_depth = Choice::new(std::iter::once(("the bottom (off)".to_owned(), 0.0)));
         deep_depth.items.extend(DEPTHS.iter().map(|mm| (format!("{mm:.1} mm"), *mm)));
         let mut other = Choice::new(std::iter::once(("Or pick another control".to_owned(), None)));
@@ -176,11 +168,7 @@ impl KeyboardPage {
             screen_fb: None,
             screen_image: None,
             settings: Map::new(),
-            caps: caps.collect(),
-            geometry: keys.iter().map(|&(_, x, y, w, h)| area(x, y, w, h)).collect(),
-            picked: HashSet::new(),
-            drag: None,
-            band: None,
+            board: Board::new(),
             pressed: HashSet::new(),
             shortcuts: Map::new(),
             mode: "actuation",
@@ -188,6 +176,7 @@ impl KeyboardPage {
             bindings_original: None,
             controller_config: controller::defaults(),
             controller_on: false,
+            pad: None,
             bind_control: None,
             connection: "Looking for the keyboard".to_owned(),
             firmware: String::new(),
@@ -267,16 +256,12 @@ impl KeyboardPage {
     }
 
     pub fn cap(&self, name: &str) -> &Cap {
-        &self.caps.iter().find(|(n, _)| n == name).expect("a key on the plate").1
-    }
-
-    fn cap_mut(&mut self, name: &str) -> &mut Cap {
-        &mut self.caps.iter_mut().find(|(n, _)| n == name).expect("a key on the plate").1
+        self.board.cap(name)
     }
 
     /// The keys picked on the plate, in the plate's order.
     pub fn selected_keys(&self) -> Vec<String> {
-        self.caps.iter().filter(|(n, _)| self.picked.contains(n)).map(|(n, _)| n.clone()).collect()
+        self.board.selected()
     }
 
     /// The stream, the screen poll and finished calls, while the page is on screen. When to look again.
@@ -313,7 +298,7 @@ impl KeyboardPage {
     pub fn show_depths(&mut self, depths: &Map<String, Value>) {
         let names: Vec<String> = self.pressed.iter().cloned().chain(depths.keys().cloned()).collect();
         for name in names {
-            if let Some((_, cap)) = self.caps.iter_mut().find(|(n, _)| *n == name).filter(|(_, c)| !c.inert) {
+            if let Some((_, cap)) = self.board.caps.iter_mut().find(|(n, _)| *n == name).filter(|(_, c)| !c.inert) {
                 cap.live_mm = depths.get(&name).and_then(Value::as_f64).unwrap_or(0.0);
             }
         }

@@ -33,7 +33,10 @@ pub fn bare_field(ui: &mut Ui, rect: Rect, text: &mut String, placeholder: &str,
         .text_color(if enabled { TEXT } else { OFF_TEXT })
         .desired_width(rect.width())
         .vertical_align(eframe::egui::Align::Center);
-    ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| ui.add_enabled(enabled, edit)).inner
+    // a child of its own, so the row's cursor stays where the whole field ends
+    let salt = ui.next_auto_id();
+    ui.skip_ahead_auto_ids(1);
+    ui.new_child(UiBuilder::new().id_salt(salt).max_rect(rect)).add_enabled(enabled, edit)
 }
 
 /// Enter was pressed in this field.
