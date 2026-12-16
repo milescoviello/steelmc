@@ -4,6 +4,7 @@
 pub mod art;
 pub mod config;
 pub mod draw;
+pub mod game;
 pub mod idle;
 pub mod layout;
 pub mod nowplaying;

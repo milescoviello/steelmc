@@ -138,6 +138,7 @@ def cases():
     out += art_cases()
     out += lyrics_cases(cfg, fonts)
     out += video_cases(cfg)
+    out.append(mangohud_case())
     for name, text in CONFIGS.items():
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "config.toml")
@@ -270,6 +271,52 @@ def lyrics_cases(cfg, fonts):
     out.append({"call": "lyrics_active", "args": {"steps": [[n, s, 1e9 + m] for n, s, m in steps], "pause_hold": 4.0},
                 "result": results})
     return out
+
+
+HEADER = "os,cpu,gpu\nfps,frametime,cpu_load\n"
+MANY = "".join(f"{60 + i % 7}.5,16.{i % 10},3{i % 9}\n" for i in range(100))
+# (now, logs written: name -> [text, modified] or None to remove one)
+MANGOHUD_STEPS = [
+    (1000.0, {}),
+    (1000.5, {"game.csv": [HEADER, 1000.0]}),
+    (1002.0, {}),
+    (1002.5, {"game.csv": [HEADER + "60.4,16.5,30\n", 1002.0]}),
+    (1003.0, {"game.csv": [HEADER + "60.4,16.5,30\n61.2,16", 1003.0]}),
+    (1004.0, {"game_summary.csv": ["fps\n1,2\n", 1004.0], "notes.txt": ["5\n", 1004.0],
+              "old.csv": ["9\n", 1004.0 - 2 * 86400 - 10]}),
+    (1006.5, {}),
+    (1007.0, {"game2.csv": ["-1,0\n", 1007.0]}),
+    (1008.5, {}),
+    (1009.0, {"game2.csv": ["-1,0\n1_44.0,7\n", 1009.0]}),
+    (1009.5, {"game2.csv": ["-1,0\nnan,1\n", 1009.5]}),
+    (1010.0, {"game2.csv": ["-1,0\né9,1\n", 1010.0]}),
+    (1010.5, {"game2.csv": ["-1,0\n 90 ,5\r\n", 1010.5]}),
+    (1011.0, {"game2.csv": [HEADER + MANY + "77.5,1,1\n", 1011.0]}),
+    (1011.5, {"game2.csv": None}),
+    (1013.0, {}),
+]
+
+
+def write_logs(folder, logs):
+    for name, entry in logs.items():
+        path = os.path.join(folder, name)
+        if entry is None:
+            os.remove(path)
+            continue
+        with open(path, "w") as f:
+            f.write(entry[0])
+        os.utime(path, (entry[1], entry[1]))
+
+
+def mangohud_case():
+    """MangoHud's frame rate over a run of logs written, rescanned, cut off, gone stale and pruned."""
+    with tempfile.TemporaryDirectory() as folder:
+        mango = oledd.MangoHudFps({"game": {"mangohud_logs": folder}})
+        results = []
+        for now, logs in MANGOHUD_STEPS:
+            write_logs(folder, logs)
+            results.append([mango.read(now), sorted(os.listdir(folder))])
+    return {"call": "mangohud", "args": {"steps": MANGOHUD_STEPS}, "result": results}
 
 
 def frames_file(path, count, seed):
@@ -427,8 +474,30 @@ def place(root, changes):
             f.write(text)
 
 
-def sensors_case(fonts, idle):
-    """The steps above against a made-up /proc and /sys, with the cfg's idle settings for each frame."""
+GAME_STEPS = [
+    ({}, {}, 1000.0, 1.0, "new"),
+    ({}, {}, 1000.0, 1.0, "game_new"),
+    ({}, {}, 1000.0, 1.0, "game_active"),
+    ({}, {GAMEMODE: "gamemode is active\n"}, 1000.5, 1.5, "poll_gamemode"),
+    ({}, {}, 1000.5, 1.5, "game_active"),
+    ({"/proc/stat": STAT.format(160, 70, 1100, 30)}, {}, 1001.0, 2.0, "render_game"),
+    ({"/proc/vmstat": "pswpin 5000\npswpout 50\n"}, {}, 1001.5, 2.5, "render_game"),
+    (AWAKE, {SMI: "62, 120.5, 97, 6000, 8192\n"}, 1002.0, 3.0, "poll_gpu"),
+    ({}, {}, 1002.2, 3.2, "render_game", {"game_1.csv": [HEADER + "143.6,6.9,40\n", 1002.0]}),
+    ({}, {}, 1002.6, 3.6, "render_game", {"game_1.csv": [HEADER + "143.6,6.9,40\n59.5,16.8,30\n", 1002.5]}),
+    ({}, {}, 1003.0, 4.0, "render_game", {"game_1.csv": [HEADER + "1440.2,0.7,10\n", 1003.0]}),
+    ({}, {}, 1012.0, 13.0, "render_game", {"game_1.csv": [HEADER + "99.9,10,10\n", 1012.0]}),
+    ({}, {GAMEMODE: "gamemode is inactive\n"}, 1012.0, 13.0, "poll_gamemode"),
+    ({}, {}, 1016.0, 17.0, "game_active"),
+    ({"/proc/meminfo": "MemTotal: 1000 kB\n"}, {}, 1018.5, 19.5, "render_game",
+     {"game_2.csv": ["fps\n75,13\n", 1016.0]}),
+    ({}, {}, 1018.5, 19.5, "game_active"),
+]
+
+
+def sensors_case(fonts, idle, script=None):
+    """The steps above against a made-up /proc and /sys, with the cfg's idle settings for each frame; a step's sixth
+    item writes MangoHud logs (name -> [text, modified], or None to remove one)."""
     root = tempfile.mkdtemp(prefix="apex-oledd-sys-")
     commands, clock = {}, {"time": 0.0, "monotonic": 0.0}
 
@@ -441,7 +510,9 @@ def sensors_case(fonts, idle):
     cfg = oledd.load_config("/nonexistent")
     for section, values in (idle or {}).items():
         cfg[section].update(values)
-    results, sensors = [], None
+    logs_dir = os.path.join(root, "mangohud")
+    cfg["game"]["mangohud_logs"] = logs_dir
+    results, sensors, game = [], None, None
     patches = made_up_system(root) + [
         mock.patch("subprocess.run", run),
         mock.patch("time.time", lambda: clock["time"]), mock.patch("time.monotonic", lambda: clock["monotonic"]),
@@ -452,13 +523,22 @@ def sensors_case(fonts, idle):
     try:
         place(root, BASE)
         steps = []
-        for changes, outputs, now, mono, call in STEPS:
+        for changes, outputs, now, mono, call, *logs in script or STEPS:
             place(root, changes)
             commands.update(outputs)
             clock.update(time=now, monotonic=mono)
+            logs = logs[0] if logs else {}
+            write_logs(logs_dir, logs)
             if call == "new":
                 sensors = oledd.Sensors()
                 result = None
+            elif call == "game_new":
+                game = oledd.GameSource(types.SimpleNamespace(s=sensors, fonts=fonts, cfg=cfg))
+                result = None
+            elif call == "game_active":
+                result = game.active(now)
+            elif call == "render_game":
+                result = frame(game.render(now))
             elif call == "render_idle":
                 ctx = types.SimpleNamespace(s=sensors, fonts=fonts, cfg=cfg)
                 source = oledd.IdleSource.__new__(oledd.IdleSource)
@@ -471,7 +551,7 @@ def sensors_case(fonts, idle):
             else:
                 result = getattr(sensors, call)()
             steps.append({"files": changes, "commands": [[list(k), v] for k, v in outputs.items()],
-                          "time": now, "monotonic": mono, "call": call})
+                          "time": now, "monotonic": mono, "call": call, "logs": logs})
             results.append(result)
     finally:
         for patch in reversed(patches):
@@ -519,7 +599,7 @@ class FakeEvent:
 
 PANEL = bytes([0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x09, 0xF2, 0x96, 0x82, 0x02, 0xB1, 0x02, 0xC0])
 # hotkeys and absence detection off (they read real input devices), and the views not in Rust yet
-LOOP_CONFIG = {"display": {"afk_minutes": 0}, "hotkeys": {"enabled": False}, "game": {"enabled": False},
+LOOP_CONFIG = {"display": {"afk_minutes": 0}, "hotkeys": {"enabled": False}, "game": {"mangohud_logs": "$DIR/mangohud"},
                "qwen": {"enabled": False}}
 
 
@@ -537,8 +617,8 @@ SESSION = ("loginctl", "show-session", "2", "-p", "LockedHint", "-p", "IdleHint"
 
 def loop_case(name, events, end, extra=None, only=None):
     """apex-oledd's own loop, from start to a stop at `end`, with `events` (time, kind, ...) along the way: a socket
-    command, the keyboard unplugged or back, the session locked or not, or the music player's state written. $DIR in
-    the config is the loop's folder, which holds a.fb, 10 frames of video."""
+    command, the keyboard unplugged or back, the session locked or not, gamemode on or off, a MangoHud log or the
+    music player's state written. $DIR in the config is the loop's folder, which holds a.fb, 10 frames of video."""
     folder = tempfile.mkdtemp(prefix="apex-oledd-loop-")
     hidraw = os.path.join(folder, "hidraw")
     os.makedirs(os.path.join(hidraw, "hidraw2", "device"))
@@ -575,6 +655,11 @@ def loop_case(name, events, end, extra=None, only=None):
             commands[USER] = "2\n"
             commands[SESSION] = f"LockedHint={event[1]}\nIdleHint={event[2]}\n"
             holder["ctx"].s._poll_session()
+        elif kind == "gamemode":
+            commands[GAMEMODE] = f"gamemode is {'active' if event[1] else 'inactive'}\n"
+            holder["ctx"].s._poll_gamemode()
+        elif kind == "mangohud":
+            write_logs(os.path.join(folder, "mangohud"), {event[1]: [event[2], timeline.now]})
         elif kind == "nowplaying":
             with open(nowplaying, "w") as f:
                 f.write(state_text(event[1]))
@@ -684,6 +769,12 @@ LOOPS = [
                      (1001.5, "nowplaying", {"title": "Song A", "artist": "", "playing": False, "anchor_pos": 1.3,
                                              "written_at": 1001.5})], 1002.5,
      {"video": {"tracks": {"Song A": "$DIR/a.fb"}}}),
+    ("game-fps", [(1000.5, "mangohud", "game.csv", HEADER + "120.2,8,40\n"),
+                  (1001.4, "mangohud", "game.csv", HEADER + "120.2,8,40\n118.7,8,41\n"),
+                  (1002.3, "mangohud", "game.csv", HEADER + "120.2,8,40\n118.7,8,41\n59.9,16,70\n"),
+                  (1003.0, "cmd", {"cmd": "status"})], 1008.0),
+    ("gamemode", [(1000.5, "gamemode", True), (1002.0, "cmd", {"cmd": "status"}), (1003.0, "gamemode", False)],
+     1005.0),
 ]
 
 
@@ -694,6 +785,7 @@ if __name__ == "__main__":
         for size in (10, 12):
             fonts.get(size)  # opened while fontconfig is the stand-in
     found += [sensors_case(fonts, idle) for idle in IDLE_CONFIGS]
+    found.append(sensors_case(fonts, None, GAME_STEPS))
     found += [loop_case(*loop) for loop in LOOPS]
     with open(os.path.join(HERE, "tests", "daemon.json"), "w") as f:
         json.dump(found, f, indent=1, ensure_ascii=False)

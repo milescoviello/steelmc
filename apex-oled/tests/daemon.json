@@ -13552,6 +13552,262 @@
   }
  },
  {
+  "call": "mangohud",
+  "args": {
+   "steps": [
+    [
+     1000.0,
+     {}
+    ],
+    [
+     1000.5,
+     {
+      "game.csv": [
+       "os,cpu,gpu\nfps,frametime,cpu_load\n",
+       1000.0
+      ]
+     }
+    ],
+    [
+     1002.0,
+     {}
+    ],
+    [
+     1002.5,
+     {
+      "game.csv": [
+       "os,cpu,gpu\nfps,frametime,cpu_load\n60.4,16.5,30\n",
+       1002.0
+      ]
+     }
+    ],
+    [
+     1003.0,
+     {
+      "game.csv": [
+       "os,cpu,gpu\nfps,frametime,cpu_load\n60.4,16.5,30\n61.2,16",
+       1003.0
+      ]
+     }
+    ],
+    [
+     1004.0,
+     {
+      "game_summary.csv": [
+       "fps\n1,2\n",
+       1004.0
+      ],
+      "notes.txt": [
+       "5\n",
+       1004.0
+      ],
+      "old.csv": [
+       "9\n",
+       -171806.0
+      ]
+     }
+    ],
+    [
+     1006.5,
+     {}
+    ],
+    [
+     1007.0,
+     {
+      "game2.csv": [
+       "-1,0\n",
+       1007.0
+      ]
+     }
+    ],
+    [
+     1008.5,
+     {}
+    ],
+    [
+     1009.0,
+     {
+      "game2.csv": [
+       "-1,0\n1_44.0,7\n",
+       1009.0
+      ]
+     }
+    ],
+    [
+     1009.5,
+     {
+      "game2.csv": [
+       "-1,0\nnan,1\n",
+       1009.5
+      ]
+     }
+    ],
+    [
+     1010.0,
+     {
+      "game2.csv": [
+       "-1,0\né9,1\n",
+       1010.0
+      ]
+     }
+    ],
+    [
+     1010.5,
+     {
+      "game2.csv": [
+       "-1,0\n 90 ,5\r\n",
+       1010.5
+      ]
+     }
+    ],
+    [
+     1011.0,
+     {
+      "game2.csv": [
+       "os,cpu,gpu\nfps,frametime,cpu_load\n60.5,16.0,30\n61.5,16.1,31\n62.5,16.2,32\n63.5,16.3,33\n64.5,16.4,34\n65.5,16.5,35\n66.5,16.6,36\n60.5,16.7,37\n61.5,16.8,38\n62.5,16.9,30\n63.5,16.0,31\n64.5,16.1,32\n65.5,16.2,33\n66.5,16.3,34\n60.5,16.4,35\n61.5,16.5,36\n62.5,16.6,37\n63.5,16.7,38\n64.5,16.8,30\n65.5,16.9,31\n66.5,16.0,32\n60.5,16.1,33\n61.5,16.2,34\n62.5,16.3,35\n63.5,16.4,36\n64.5,16.5,37\n65.5,16.6,38\n66.5,16.7,30\n60.5,16.8,31\n61.5,16.9,32\n62.5,16.0,33\n63.5,16.1,34\n64.5,16.2,35\n65.5,16.3,36\n66.5,16.4,37\n60.5,16.5,38\n61.5,16.6,30\n62.5,16.7,31\n63.5,16.8,32\n64.5,16.9,33\n65.5,16.0,34\n66.5,16.1,35\n60.5,16.2,36\n61.5,16.3,37\n62.5,16.4,38\n63.5,16.5,30\n64.5,16.6,31\n65.5,16.7,32\n66.5,16.8,33\n60.5,16.9,34\n61.5,16.0,35\n62.5,16.1,36\n63.5,16.2,37\n64.5,16.3,38\n65.5,16.4,30\n66.5,16.5,31\n60.5,16.6,32\n61.5,16.7,33\n62.5,16.8,34\n63.5,16.9,35\n64.5,16.0,36\n65.5,16.1,37\n66.5,16.2,38\n60.5,16.3,30\n61.5,16.4,31\n62.5,16.5,32\n63.5,16.6,33\n64.5,16.7,34\n65.5,16.8,35\n66.5,16.9,36\n60.5,16.0,37\n61.5,16.1,38\n62.5,16.2,30\n63.5,16.3,31\n64.5,16.4,32\n65.5,16.5,33\n66.5,16.6,34\n60.5,16.7,35\n61.5,16.8,36\n62.5,16.9,37\n63.5,16.0,38\n64.5,16.1,30\n65.5,16.2,31\n66.5,16.3,32\n60.5,16.4,33\n61.5,16.5,34\n62.5,16.6,35\n63.5,16.7,36\n64.5,16.8,37\n65.5,16.9,38\n66.5,16.0,30\n60.5,16.1,31\n61.5,16.2,32\n62.5,16.3,33\n63.5,16.4,34\n64.5,16.5,35\n65.5,16.6,36\n66.5,16.7,37\n60.5,16.8,38\n61.5,16.9,30\n77.5,1,1\n",
+       1011.0
+      ]
+     }
+    ],
+    [
+     1011.5,
+     {
+      "game2.csv": null
+     }
+    ],
+    [
+     1013.0,
+     {}
+    ]
+   ]
+  },
+  "result": [
+   [
+    null,
+    []
+   ],
+   [
+    null,
+    [
+     "game.csv"
+    ]
+   ],
+   [
+    null,
+    [
+     "game.csv"
+    ]
+   ],
+   [
+    60.4,
+    [
+     "game.csv"
+    ]
+   ],
+   [
+    60.4,
+    [
+     "game.csv"
+    ]
+   ],
+   [
+    60.4,
+    [
+     "game.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    null,
+    [
+     "game.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    null,
+    [
+     "game.csv",
+     "game2.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    null,
+    [
+     "game.csv",
+     "game2.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    144.0,
+    [
+     "game.csv",
+     "game2.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    null,
+    [
+     "game.csv",
+     "game2.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    null,
+    [
+     "game.csv",
+     "game2.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    90.0,
+    [
+     "game.csv",
+     "game2.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    77.5,
+    [
+     "game.csv",
+     "game2.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    null,
+    [
+     "game.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ],
+   [
+    null,
+    [
+     "game.csv",
+     "game_summary.csv",
+     "notes.txt"
+    ]
+   ]
+  ]
+ },
+ {
   "call": "load_config",
   "args": {
    "name": "missing",
@@ -14005,7 +14261,8 @@
      "commands": [],
      "time": 1000.0,
      "monotonic": 1.0,
-     "call": "new"
+     "call": "new",
+     "logs": {}
     },
     {
      "files": {
@@ -14016,49 +14273,56 @@
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_watts"
+     "call": "cpu_watts",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "mem"
+     "call": "mem",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "swap"
+     "call": "swap",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "gpu_awake"
+     "call": "gpu_awake",
+     "logs": {}
     },
     {
      "files": {},
@@ -14074,14 +14338,16 @@
      ],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1003.0,
      "monotonic": 4.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {
@@ -14099,7 +14365,8 @@
      ],
      "time": 1004.0,
      "monotonic": 10.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14115,7 +14382,8 @@
      ],
      "time": 1005.0,
      "monotonic": 20.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14131,7 +14399,8 @@
      ],
      "time": 1006.0,
      "monotonic": 30.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {
@@ -14140,7 +14409,8 @@
      "commands": [],
      "time": 1007.0,
      "monotonic": 31.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {},
@@ -14156,7 +14426,8 @@
      ],
      "time": 1008.0,
      "monotonic": 81.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14172,7 +14443,8 @@
      ],
      "time": 1009.0,
      "monotonic": 150.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14188,7 +14460,8 @@
      ],
      "time": 1010.0,
      "monotonic": 220.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14204,7 +14477,8 @@
      ],
      "time": 1011.0,
      "monotonic": 290.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {
@@ -14214,7 +14488,8 @@
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {},
@@ -14245,7 +14520,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -14284,7 +14560,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -14311,7 +14588,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -14330,7 +14608,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -14345,7 +14624,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
@@ -14360,7 +14640,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
@@ -14375,21 +14656,24 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {
@@ -14398,14 +14682,16 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "swap"
+     "call": "swap",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "mem"
+     "call": "mem",
+     "logs": {}
     },
     {
      "files": {
@@ -14415,7 +14701,8 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {
@@ -14424,7 +14711,8 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {
@@ -14434,21 +14722,24 @@
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     }
    ],
    "idle": null
@@ -14563,7 +14854,8 @@
      "commands": [],
      "time": 1000.0,
      "monotonic": 1.0,
-     "call": "new"
+     "call": "new",
+     "logs": {}
     },
     {
      "files": {
@@ -14574,49 +14866,56 @@
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_watts"
+     "call": "cpu_watts",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "mem"
+     "call": "mem",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "swap"
+     "call": "swap",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "gpu_awake"
+     "call": "gpu_awake",
+     "logs": {}
     },
     {
      "files": {},
@@ -14632,14 +14931,16 @@
      ],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1003.0,
      "monotonic": 4.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {
@@ -14657,7 +14958,8 @@
      ],
      "time": 1004.0,
      "monotonic": 10.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14673,7 +14975,8 @@
      ],
      "time": 1005.0,
      "monotonic": 20.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14689,7 +14992,8 @@
      ],
      "time": 1006.0,
      "monotonic": 30.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {
@@ -14698,7 +15002,8 @@
      "commands": [],
      "time": 1007.0,
      "monotonic": 31.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {},
@@ -14714,7 +15019,8 @@
      ],
      "time": 1008.0,
      "monotonic": 81.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14730,7 +15036,8 @@
      ],
      "time": 1009.0,
      "monotonic": 150.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14746,7 +15053,8 @@
      ],
      "time": 1010.0,
      "monotonic": 220.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -14762,7 +15070,8 @@
      ],
      "time": 1011.0,
      "monotonic": 290.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {
@@ -14772,7 +15081,8 @@
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {},
@@ -14803,7 +15113,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -14842,7 +15153,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -14869,7 +15181,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -14888,7 +15201,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -14903,7 +15217,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
@@ -14918,7 +15233,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
@@ -14933,21 +15249,24 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {
@@ -14956,14 +15275,16 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "swap"
+     "call": "swap",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "mem"
+     "call": "mem",
+     "logs": {}
     },
     {
      "files": {
@@ -14973,7 +15294,8 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {
@@ -14982,7 +15304,8 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {
@@ -14992,21 +15315,24 @@
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     }
    ],
    "idle": {
@@ -15128,7 +15454,8 @@
      "commands": [],
      "time": 1000.0,
      "monotonic": 1.0,
-     "call": "new"
+     "call": "new",
+     "logs": {}
     },
     {
      "files": {
@@ -15139,49 +15466,56 @@
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_watts"
+     "call": "cpu_watts",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "mem"
+     "call": "mem",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "swap"
+     "call": "swap",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "gpu_awake"
+     "call": "gpu_awake",
+     "logs": {}
     },
     {
      "files": {},
@@ -15197,14 +15531,16 @@
      ],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1003.0,
      "monotonic": 4.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {
@@ -15222,7 +15558,8 @@
      ],
      "time": 1004.0,
      "monotonic": 10.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15238,7 +15575,8 @@
      ],
      "time": 1005.0,
      "monotonic": 20.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15254,7 +15592,8 @@
      ],
      "time": 1006.0,
      "monotonic": 30.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {
@@ -15263,7 +15602,8 @@
      "commands": [],
      "time": 1007.0,
      "monotonic": 31.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {},
@@ -15279,7 +15619,8 @@
      ],
      "time": 1008.0,
      "monotonic": 81.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15295,7 +15636,8 @@
      ],
      "time": 1009.0,
      "monotonic": 150.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15311,7 +15653,8 @@
      ],
      "time": 1010.0,
      "monotonic": 220.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15327,7 +15670,8 @@
      ],
      "time": 1011.0,
      "monotonic": 290.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {
@@ -15337,7 +15681,8 @@
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {},
@@ -15368,7 +15713,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -15407,7 +15753,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -15434,7 +15781,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -15453,7 +15801,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -15468,7 +15817,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
@@ -15483,7 +15833,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
@@ -15498,21 +15849,24 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {
@@ -15521,14 +15875,16 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "swap"
+     "call": "swap",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "mem"
+     "call": "mem",
+     "logs": {}
     },
     {
      "files": {
@@ -15538,7 +15894,8 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {
@@ -15547,7 +15904,8 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {
@@ -15557,21 +15915,24 @@
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     }
    ],
    "idle": {
@@ -15692,7 +16053,8 @@
      "commands": [],
      "time": 1000.0,
      "monotonic": 1.0,
-     "call": "new"
+     "call": "new",
+     "logs": {}
     },
     {
      "files": {
@@ -15703,49 +16065,56 @@
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_watts"
+     "call": "cpu_watts",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "mem"
+     "call": "mem",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "swap"
+     "call": "swap",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "gpu_awake"
+     "call": "gpu_awake",
+     "logs": {}
     },
     {
      "files": {},
@@ -15761,14 +16130,16 @@
      ],
      "time": 1002.5,
      "monotonic": 3.5,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1003.0,
      "monotonic": 4.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {
@@ -15786,7 +16157,8 @@
      ],
      "time": 1004.0,
      "monotonic": 10.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15802,7 +16174,8 @@
      ],
      "time": 1005.0,
      "monotonic": 20.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15818,7 +16191,8 @@
      ],
      "time": 1006.0,
      "monotonic": 30.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {
@@ -15827,7 +16201,8 @@
      "commands": [],
      "time": 1007.0,
      "monotonic": 31.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {},
@@ -15843,7 +16218,8 @@
      ],
      "time": 1008.0,
      "monotonic": 81.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15859,7 +16235,8 @@
      ],
      "time": 1009.0,
      "monotonic": 150.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15875,7 +16252,8 @@
      ],
      "time": 1010.0,
      "monotonic": 220.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {},
@@ -15891,7 +16269,8 @@
      ],
      "time": 1011.0,
      "monotonic": 290.0,
-     "call": "poll_gpu"
+     "call": "poll_gpu",
+     "logs": {}
     },
     {
      "files": {
@@ -15901,7 +16280,8 @@
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     },
     {
      "files": {},
@@ -15932,7 +16312,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -15971,7 +16352,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -15998,7 +16380,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -16017,7 +16400,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_session"
+     "call": "poll_session",
+     "logs": {}
     },
     {
      "files": {},
@@ -16032,7 +16416,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
@@ -16047,7 +16432,8 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
@@ -16062,21 +16448,24 @@
      ],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "poll_gamemode"
+     "call": "poll_gamemode",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1012.0,
      "monotonic": 291.0,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {
@@ -16085,14 +16474,16 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "swap"
+     "call": "swap",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "mem"
+     "call": "mem",
+     "logs": {}
     },
     {
      "files": {
@@ -16102,7 +16493,8 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {
@@ -16111,7 +16503,8 @@
      "commands": [],
      "time": 1013.0,
      "monotonic": 292.0,
-     "call": "cpu_temp"
+     "call": "cpu_temp",
+     "logs": {}
     },
     {
      "files": {
@@ -16121,21 +16514,24 @@
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "cpu_util"
+     "call": "cpu_util",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "swap_rate"
+     "call": "swap_rate",
+     "logs": {}
     },
     {
      "files": {},
      "commands": [],
      "time": 1014.0,
      "monotonic": 293.0,
-     "call": "render_idle"
+     "call": "render_idle",
+     "logs": {}
     }
    ],
    "idle": {
@@ -16235,6 +16631,242 @@
   ]
  },
  {
+  "call": "sensors",
+  "args": {
+   "base": {
+    "/proc/stat": "cpu  100 0 50 1000 20 0 5 0 0 0\ncpu0 1 2 3 4 5 6 7 8 9 10\n",
+    "/proc/meminfo": "MemTotal:       32000000 kB\nMemFree:         1000000 kB\nMemAvailable:   20000000 kB\nSwapCached:          0 kB\nSwapTotal:       8000000 kB\nSwapFree:        7000000 kB\n",
+    "/proc/vmstat": "nr_free_pages 5\npswpin 100\npswpout 50\n",
+    "/sys/class/hwmon/hwmon0/name": "acpitz\n",
+    "/sys/class/hwmon/hwmon0/temp1_input": "30000\n",
+    "/sys/class/hwmon/hwmon1/name": "coretemp\n",
+    "/sys/class/hwmon/hwmon1/temp1_label": "Package id 0\n",
+    "/sys/class/hwmon/hwmon1/temp1_input": "45500\n",
+    "/sys/class/hwmon/hwmon1/temp2_label": "Core 0\n",
+    "/sys/class/hwmon/hwmon1/temp2_input": "43000\n",
+    "/sys/class/powercap/intel-rapl:0/energy_uj": "1000000\n",
+    "/sys/bus/pci/devices/0000:00:02.0/vendor": "0x8086\n",
+    "/sys/bus/pci/devices/0000:00:02.0/class": "0x030000\n",
+    "/sys/bus/pci/devices/0000:01:00.0/vendor": "0x10de\n",
+    "/sys/bus/pci/devices/0000:01:00.0/class": "0x030200\n",
+    "/sys/bus/pci/devices/0000:01:00.0/power/runtime_status": "suspended\n"
+   },
+   "steps": [
+    {
+     "files": {},
+     "commands": [],
+     "time": 1000.0,
+     "monotonic": 1.0,
+     "call": "new",
+     "logs": {}
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1000.0,
+     "monotonic": 1.0,
+     "call": "game_new",
+     "logs": {}
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1000.0,
+     "monotonic": 1.0,
+     "call": "game_active",
+     "logs": {}
+    },
+    {
+     "files": {},
+     "commands": [
+      [
+       [
+        "gamemoded",
+        "-s"
+       ],
+       "gamemode is active\n"
+      ]
+     ],
+     "time": 1000.5,
+     "monotonic": 1.5,
+     "call": "poll_gamemode",
+     "logs": {}
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1000.5,
+     "monotonic": 1.5,
+     "call": "game_active",
+     "logs": {}
+    },
+    {
+     "files": {
+      "/proc/stat": "cpu  160 0 70 1100 30 0 5 0 0 0\ncpu0 1 2 3 4 5 6 7 8 9 10\n"
+     },
+     "commands": [],
+     "time": 1001.0,
+     "monotonic": 2.0,
+     "call": "render_game",
+     "logs": {}
+    },
+    {
+     "files": {
+      "/proc/vmstat": "pswpin 5000\npswpout 50\n"
+     },
+     "commands": [],
+     "time": 1001.5,
+     "monotonic": 2.5,
+     "call": "render_game",
+     "logs": {}
+    },
+    {
+     "files": {
+      "/sys/bus/pci/devices/0000:01:00.0/power/runtime_status": "active\n"
+     },
+     "commands": [
+      [
+       [
+        "nvidia-smi",
+        "--query-gpu=temperature.gpu,power.draw,utilization.gpu,memory.used,memory.total",
+        "--format=csv,noheader,nounits"
+       ],
+       "62, 120.5, 97, 6000, 8192\n"
+      ]
+     ],
+     "time": 1002.0,
+     "monotonic": 3.0,
+     "call": "poll_gpu",
+     "logs": {}
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1002.2,
+     "monotonic": 3.2,
+     "call": "render_game",
+     "logs": {
+      "game_1.csv": [
+       "os,cpu,gpu\nfps,frametime,cpu_load\n143.6,6.9,40\n",
+       1002.0
+      ]
+     }
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1002.6,
+     "monotonic": 3.6,
+     "call": "render_game",
+     "logs": {
+      "game_1.csv": [
+       "os,cpu,gpu\nfps,frametime,cpu_load\n143.6,6.9,40\n59.5,16.8,30\n",
+       1002.5
+      ]
+     }
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1003.0,
+     "monotonic": 4.0,
+     "call": "render_game",
+     "logs": {
+      "game_1.csv": [
+       "os,cpu,gpu\nfps,frametime,cpu_load\n1440.2,0.7,10\n",
+       1003.0
+      ]
+     }
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1012.0,
+     "monotonic": 13.0,
+     "call": "render_game",
+     "logs": {
+      "game_1.csv": [
+       "os,cpu,gpu\nfps,frametime,cpu_load\n99.9,10,10\n",
+       1012.0
+      ]
+     }
+    },
+    {
+     "files": {},
+     "commands": [
+      [
+       [
+        "gamemoded",
+        "-s"
+       ],
+       "gamemode is inactive\n"
+      ]
+     ],
+     "time": 1012.0,
+     "monotonic": 13.0,
+     "call": "poll_gamemode",
+     "logs": {}
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1016.0,
+     "monotonic": 17.0,
+     "call": "game_active",
+     "logs": {}
+    },
+    {
+     "files": {
+      "/proc/meminfo": "MemTotal: 1000 kB\n"
+     },
+     "commands": [],
+     "time": 1018.5,
+     "monotonic": 19.5,
+     "call": "render_game",
+     "logs": {
+      "game_2.csv": [
+       "fps\n75,13\n",
+       1016.0
+      ]
+     }
+    },
+    {
+     "files": {},
+     "commands": [],
+     "time": 1018.5,
+     "monotonic": 19.5,
+     "call": "game_active",
+     "logs": {}
+    }
+   ],
+   "idle": null
+  },
+  "result": [
+   null,
+   null,
+   false,
+   true,
+   true,
+   "00000000fc040424e40000fc24243c00fc000000fc00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000040404040404000000000000000000000000000000000000000000000000000000000000000000000000000000000004040404040400000000000000080818181810080818080000081010101800000000000000000000000000000000000000000000000000000000000000000000000000000000000800000008080800080808000008000000000000000000000000000000000000000000000000000000000000000000000000080000000808080000000000000000000000000001f20202020003f04040700003f2020201f0000000000000000000000000000000000000000000000000000000000000000000000000000080e093f08000030282423030432090639243800000000000000000000000000000000000000000000000000000000000000080e093f0800002322221c0c3221210000000000000000f09090700000c03030c00000f0e000c030f0000000000000000000000000f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010f000000000000007000003040601010101060007000301000700000000000000000000000007070707070707070707070707070707070707070707070707070707070707070707040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404070000",
+   "00000000fc040424e40000fc24243c00fc000000fc00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000040404040404000000000000000000000000000000000000000000000000000000000000000000000000000000000004040404040400000000000000080818181810080818080000081010101800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000080000000808080000000000000000000000000001f20202020003f04040700003f2020201f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008080808080800000000000000000000000000000000000000000000000000000000000000080e093f0800002322221c0c3221210000000000000000709090900010e000e030c000f000c03030c00000f09090f000000000000000000000000000000000000000000000000000000000000000000000000000008080408000008040408000804080000000f0008080000000002020a0e00000e02020e000000000e0c0008060e00000e02020e000008060808040000000000000000004040407000003060100010601060101010106000700000000000000000000000000000000000000000000000000000000000000000000000000000000003f08080f00030e0a0a09000e0a0a0f00000f030408000000000809090600000f09090f000000000f010603000f00000f09090f001c030008090a0e000000",
+   {
+    "temp": 62,
+    "watts": 120.5,
+    "util": 97,
+    "vram_used": 5.859375,
+    "vram_total": 8.0
+   },
+   "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fc040424e40000fc24243c00fc000000fc00000000000000000000000000000000000000003c4444f8000004c43c041c24944830cc20c000000000000000000000fc1414e400008444241860900808000000000000000c060606fefe000000000000000080e0381cfefe00000000000080e0381cfefe00000000000000000000808181818100808180800000810101018000000000000000000000000000000000000000000101010000000001000000000100000101010000000000000000000001018101000081818101000101010000000000000080808080ffff8080800000001c1e1b181818ffff181800001c1e1b181818ffff181800000000000000001f20202020003f04040700003f2020201f0000000000000000000000000000000000000000000000000000000000000000080808080808000000000000000000080e093f0800002322221c0c322121000000000000000101010101010101010000e0900080804080018180400000000000000000010100000000000000000000709090900010e000e030c000f000c03030c00000f09090f0000000000000000000000000000000000000000000000000000000000000001090d0700000f09090f000f0e000c030f00000c03040c0200000000000000000000000000000000000000f00003f08080f0008090a0e00000000000000000000000000000000000000040404070000030601000106010601010101060007000000000000000000000000000000000000000000000000000000000000000000000404040300000704040700070003010007000e010004040507000000",
+   "000000000000000080c0c060606060606000000000000080c0e0606060e0c08000000000000000000000000000fc040424e40000fc24243c00fc000000fc00000000000000000000000000000000000000003c4444f8000004c43c041c24944830cc20c000000000000000000000fc1414e4000084442418609008080000000000000000000000feffe3303038383070e0c000000000ffff01000000000003fffe0000000000000000000000008081818181008081808000008101010180000000000000000000000000000000000000000001010100000000010000000001000001010100000000000000000000010181010000818181010001010100000000000000000000000f3f78e0c0c0c0c0e07f3f000000001f7ff0e0c0c0c0e0783f0f0000000000000000000000001f20202020003f04040700003f2020201f0000000000000000000000000000000000000000000000000000000000000000080808080808000000000000000000080e093f0800002322221c0c322121000000000000000000000000000000000000e0900080804080008080400000000000000000000000000000000000000000709090900010e000e030c000f000c03030c00000f09090f0000000000000000000000000000000000000000000000000000000000000001090d0700000f09090f000f0e000c030f00000c03040c0200000000000000000000000000000000000000f00003f08080f0008090a0e00000000000000000000000000000000000000040404070000030601000106010601010101060007000000000000000000000000000000000000000000000000000000000000000000000404040300000704040700070003010007000e010004040507000000",
+   "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fc040424e40000fc24243c00fc000000fc00000000000000000000000000000000000000003c4444f8000004c43c041c24944830cc20c000000000000000000000fc1414e4000084442418609008080000000000000000406020e0000000000000008060e000000000008060e00000000080e0202060c0000000000000000000808181818100808180800000810101018000000000000000000000000000000000000000000101010000000001000000000100000101010000000000000000000001018101000081818101000101010000000000000000008080ff808000000018161110ff10100018161110ff101000003fe08080c07f1f00000000000000001f20202020003f04040700003f2020201f0000000000000000000000000000000000000000000000000000000000000000080808080808000000000000000000080e093f0800002322221c0c322121000000000000000000000000000000000000e0900080804080008080400000000000000000000000000000000000000000709090900010e000e030c000f000c03030c00000f09090f0000000000000000000000000000000000000000000000000000000000000001090d0700000f09090f000f0e000c030f00000c03040c0200000000000000000000000000000000000000f00003f08080f0008090a0e00000000000000000000000000000000000000040404070000030601000106010601010101060007000000000000000000000000000000000000000000000000000000000000000000000404040300000704040700070003010007000e010004040507000000",
+   "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fc040424e40000fc24243c00fc000000fc00000000000000000000000000000000000000003c4444f8000004c43c041c24944830cc20c000000000000000000000fc1414e4000084442418609008080000000000000006030303ffff000000000000e0fc1e0303010307fef80000e0fc1e0303010307fef800000000000000008081818181008081808000008101010180000000000000000000000000000000000000000001010100000000010000000001000001010100000000000000000000010181010000818181010001010100000000000000c0c0c0c0ffffc0c0c0000000073f78c0c080c0e07f1f0000073f78c0c080c0e07f1f00000000000000001f20202020003f04040700003f2020201f0000000000000000000000000000000000000000000000000000000000000000080808080808000000000000000000080e093f0800002322221c0c322121000000000000000000000000000000000000e0900080804080008080400000000000000000000000000000000000000000f09090700000c03030c00000f0e000c030f000000000000000f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f010101010101010101010101010101010101010101010101010101010101010101010f0000000000000000000000000000000000f00003f08080f0008090a0e000000000000000000000000000000000000000700000304060101010106000700030100070000000000000007070707070707070707070707070707070707070704040404040404040404040404040404040404040404040404040404040404040404070000",
+   false,
+   false,
+   "00000000000000c0c0c0c0c0c0c0c0c0c0c00000000000c0c0c0c0c0c0c0c0c000000000000000000000000000fc040424e40000fc24243c00fc000000fc00000000000000000000000000000000000000003c4444f8000004c43c041c24944830cc20c000000000000000000000fc1414e4000084442418609008080000000000000000000000000000000000e0fc3f070000000000007f7f60707060e0c08000000000000000000000000000808181818100808180800000810101018000000000000000000000000000000000000000000101010000000001000000000100000101010000000000000000000001018101000081818101000101010000000000000000000000000000e0f87f0f0100000000000000c0808080808080c0ff7f1f0000000000000000000000001f20202020003f04040700003f2020201f0000000000000000000000000000000000000000000000000000000000000000080808080808000000000000000000080e093f0800002322221c0c322121000000000000000000000000000101010000e0900080804080008181410101010101000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f00003f08080f0008090a0e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   true
+  ]
+ },
+ {
   "call": "loop",
   "args": {
    "name": "idle-only",
@@ -16258,7 +16890,7 @@
    },
    "events": [],
    "end": 1004.5,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -16317,7 +16949,7 @@
     ]
    ],
    "end": 1005.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -16394,7 +17026,7 @@
     ]
    ],
    "end": 1004.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -16471,7 +17103,7 @@
     ]
    ],
    "end": 1003.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -16557,7 +17189,7 @@
     ]
    ],
    "end": 1001.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -16665,7 +17297,7 @@
     ]
    ],
    "end": 1008.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -16825,7 +17457,7 @@
     ]
    ],
    "end": 1011.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -17000,7 +17632,7 @@
     ]
    ],
    "end": 1008.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -17095,7 +17727,7 @@
     ]
    ],
    "end": 1006.0,
-   "config": "[display]\nafk_minutes = 0\nblank_on_idle = true\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\nblank_on_idle = true\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -17178,7 +17810,7 @@
     ]
    ],
    "end": 1075.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -17259,7 +17891,7 @@
     ]
    ],
    "end": 1003.0,
-   "config": "[display]\nafk_minutes = 0\nburnin_shift = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\nburnin_shift = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -17324,7 +17956,7 @@
     ]
    ],
    "end": 1005.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": "notify"
   },
   "result": {
@@ -17373,7 +18005,7 @@
    },
    "events": [],
    "end": 1002.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n[fonts]\nui_size = 11\n[idle]\nbars = [\"swap\", \"ram\"]\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n[fonts]\nui_size = 11\n[idle]\nbars = [\"swap\", \"ram\"]\n",
    "only": null
   },
   "result": {
@@ -17532,7 +18164,7 @@
     ]
    ],
    "end": 1007.0,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n[lyrics]\npause_hold = 2.0\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n[lyrics]\npause_hold = 2.0\n",
    "only": null
   },
   "result": {
@@ -17647,7 +18279,7 @@
     ]
    ],
    "end": 1003.5,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
    "only": null
   },
   "result": {
@@ -17752,7 +18384,7 @@
     ]
    ],
    "end": 1002.5,
-   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nenabled = false\n[qwen]\nenabled = false\n[video]\ntracks = {\"Song A\" = \"$DIR/a.fb\"}\n",
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n[video]\ntracks = {\"Song A\" = \"$DIR/a.fb\"}\n",
    "only": null
   },
   "result": {
@@ -17820,6 +18452,192 @@
       "sources": [
        "video",
        "lyrics",
+       "idle"
+      ],
+      "blanked": false,
+      "blank_reason": null,
+      "afk": null,
+      "device_error": null,
+      "forced_mode": null
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "call": "loop",
+  "args": {
+   "name": "game-fps",
+   "base": {
+    "/proc/stat": "cpu  100 0 50 1000 20 0 5 0 0 0\ncpu0 1 2 3 4 5 6 7 8 9 10\n",
+    "/proc/meminfo": "MemTotal:       32000000 kB\nMemFree:         1000000 kB\nMemAvailable:   20000000 kB\nSwapCached:          0 kB\nSwapTotal:       8000000 kB\nSwapFree:        7000000 kB\n",
+    "/proc/vmstat": "nr_free_pages 5\npswpin 100\npswpout 50\n",
+    "/sys/class/hwmon/hwmon0/name": "acpitz\n",
+    "/sys/class/hwmon/hwmon0/temp1_input": "30000\n",
+    "/sys/class/hwmon/hwmon1/name": "coretemp\n",
+    "/sys/class/hwmon/hwmon1/temp1_label": "Package id 0\n",
+    "/sys/class/hwmon/hwmon1/temp1_input": "45500\n",
+    "/sys/class/hwmon/hwmon1/temp2_label": "Core 0\n",
+    "/sys/class/hwmon/hwmon1/temp2_input": "43000\n",
+    "/sys/class/powercap/intel-rapl:0/energy_uj": "1000000\n",
+    "/sys/bus/pci/devices/0000:00:02.0/vendor": "0x8086\n",
+    "/sys/bus/pci/devices/0000:00:02.0/class": "0x030000\n",
+    "/sys/bus/pci/devices/0000:01:00.0/vendor": "0x10de\n",
+    "/sys/bus/pci/devices/0000:01:00.0/class": "0x030200\n",
+    "/sys/bus/pci/devices/0000:01:00.0/power/runtime_status": "suspended\n"
+   },
+   "events": [
+    [
+     1000.5,
+     "mangohud",
+     "game.csv",
+     "os,cpu,gpu\nfps,frametime,cpu_load\n120.2,8,40\n"
+    ],
+    [
+     1001.4,
+     "mangohud",
+     "game.csv",
+     "os,cpu,gpu\nfps,frametime,cpu_load\n120.2,8,40\n118.7,8,41\n"
+    ],
+    [
+     1002.3,
+     "mangohud",
+     "game.csv",
+     "os,cpu,gpu\nfps,frametime,cpu_load\n120.2,8,40\n118.7,8,41\n59.9,16,70\n"
+    ],
+    [
+     1003.0,
+     "cmd",
+     {
+      "cmd": "status"
+     }
+    ]
+   ],
+   "end": 1008.0,
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
+   "only": null
+  },
+  "result": {
+   "log": "opened /dev/hidraw2\nsource -> idle\nsource -> game\nsource -> idle\n",
+   "sent": [
+    [
+     1000.0,
+     "000000f84848b80000e09898e00000f87080e018f8000000f8f8f8f8f8f8f8f8f8f8f8f8f8f808080808080808080808080808080808080808080808f8000000000008708080700800f84848b80000f87080e018f800000000f808080808080808080808080808080808080808080808080808080808080808080808f800000000000003000001020300000000030003000100000300000003030303030303030303030303030202020202020202020202020202020202020202020203000000000000000303000000030000010200030001000003000000000302020202020202020202020202020202020202020202020202020202020202020202030000000000003f41414141007f09090f00007f4040403f0000000000000000000000000000000000000000101c127f100000474545381864424200000000000000000000000000000000000000000000000000000000001010101010100000000000000000000000000000000000000000000000000000000010101010101000000000000000e0202020200000e02020e000e0000000e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000070808090f00000f010101000f08080807000000000000000000000000000000000000000000000000000000000000020202020202000000000000000000000000000000000000000000000000000000000202020202020000000000000000000000000000000000000000000000000000000002020202020200000000"
+    ],
+    [
+     1001.0,
+     "000000f84848b80000e09898e00000f87080e018f8000000f8f8f8f8f8f8f8f8f8f8f8f8f8f808080808080808080808080808080808080808080808f8000000000008708080700800f84848b80000f87080e018f800000000f808080808080808080808080808080808080808080808080808080808080808080808f800000000000003000001020300000000030003000100000300000003030303030303030303030303030202020202020202020202020202020202020202020203000000000000000303000000030000010200030001000003000000000302020202020202020202020202020202020202020202020202020202020202020202030000000000003f41414141007f09090f00007f4040403f0000000000000000000000000000000000000000101c127f100000474545381864424200000000000000000000000000000000000000000000000000000000001010101010100000000000000000000000000000000000000000007f41413f00013e601e031c601f00000000000000e0202020200000e02020e000e0000000e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000070808090f00000f010101000f08080807000000000000000000000000000000000000000000000000000000000000020202020202000000000000000000000000000000000000000000000000000000000202020202020000000000000000000000000000000000000000000000000000000002020202020200000000"
+    ],
+    [
+     1002.0,
+     "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f8080848c80000f848487800f8000000f80000000000000000000000000000000000000000000000000000000000000000808080808080000000000000000000000000000000000000008080808080800000000000000c060606fefe000000000000000c060606fefe0000000000f0fc0e060202060efcf00000000000000000010202020300000300000000030202020100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000080808080ffff8080800000000080808080ffff8080800000008387868c8c86e77f1f00000000000000003f41414141007f09090f00007f4040403f0000000000000000000000000000000000000000000000000000000000000000101010101010000000000000000000101c127f1000004745453818644242000000000000000101010101010101010000c0200101018101010101810000000101010101010000000000000000000000e02020e00000806060800000e0c0008060e000000000000000e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e020202020202020202020202020202020202020202020202020202020202020202020e0000000000000000000000000000000001f01007f11101f001113141c000000000000000000000000000000000000000f010106080c030202030c000f010603000f000000000000000f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f080808080808080808080808080808080808080808080808080808080808080808080f000000"
+    ],
+    [
+     1002.5,
+     "00000000000000008080c0c0c0c0c0c00000000000000080c0c0c0c0c0800000000000000000000000000000f8080848c80000f848487800f8000000f800000000000000000000000000000000000000000000000000000000000000008080808080800000000000000000000000000000000000000080808080808000000000000000000000fcffc76160707060e0c08000000000feff03010000000107fffc0000000000000000000000000102020203000003000000000302020201000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001f7ff1c080808080c0ff7f000000003fffe0c0808080c0f07f1f0000000000000000000000003f41414141007f09090f00007f4040403f0000000000000000000000000000000000000000000000000000000000000000101010101010000000000000000000101c127f1000004745453818644242000000000000000000000000000001010101c1210000008000000000810101010101000000000000000000000000000000e02020e00000806060800000e0c0008060e000000000000000e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e020202020202020202020202020202020202020202020202020202020202020202020e0000000000000000000000000000000001f01007f11101f001113141c000000000000000000000000000000000000000f010106080c030202030c000f010603000f000000000000000f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f080808080808080808080808080808080808080808080808080808080808080808080f000000"
+    ],
+    [
+     1005.5,
+     "000000f84848b80000e09898e00000f87080e018f8000000f8f8f8f8f8f8f8f8f8f8f8f8f8f808080808080808080808080808080808080808080808f8000000000008708080700800f84848b80000f87080e018f800000000f808080808080808080808080808080808080808080808080808080808080808080808f800000000000003000001020300000000030003000100000300000003030303030303030303030303030202020202020202020202020202020202020202020203000000000000000303000000030000010200030001000003000000000302020202020202020202020202020202020202020202020202020202020202020202030000000000003f41414141007f09090f00007f4040403f0000000000000000000000000000000000000000101c127f100000474545381864424200000000000000000000000000000000000000000000000000000000001010101010100000000000000000000000000000000000000000007f41413f00013e601e031c601f00000000000000e0202020200000e02020e000e0000000e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000070808090f00000f010101000f08080807000000000000000000000000000000000000000000000000000000000000020202020202000000000000000000000000000000000000000000000000000000000202020202020000000000000000000000000000000000000000000000000000000002020202020200000000"
+    ],
+    [
+     1008.0,
+     "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   ],
+   "replies": [
+    [
+     1003.0,
+     {
+      "ok": true,
+      "source": "game",
+      "sources": [
+       "game",
+       "idle"
+      ],
+      "blanked": false,
+      "blank_reason": null,
+      "afk": null,
+      "device_error": null,
+      "forced_mode": null
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "call": "loop",
+  "args": {
+   "name": "gamemode",
+   "base": {
+    "/proc/stat": "cpu  100 0 50 1000 20 0 5 0 0 0\ncpu0 1 2 3 4 5 6 7 8 9 10\n",
+    "/proc/meminfo": "MemTotal:       32000000 kB\nMemFree:         1000000 kB\nMemAvailable:   20000000 kB\nSwapCached:          0 kB\nSwapTotal:       8000000 kB\nSwapFree:        7000000 kB\n",
+    "/proc/vmstat": "nr_free_pages 5\npswpin 100\npswpout 50\n",
+    "/sys/class/hwmon/hwmon0/name": "acpitz\n",
+    "/sys/class/hwmon/hwmon0/temp1_input": "30000\n",
+    "/sys/class/hwmon/hwmon1/name": "coretemp\n",
+    "/sys/class/hwmon/hwmon1/temp1_label": "Package id 0\n",
+    "/sys/class/hwmon/hwmon1/temp1_input": "45500\n",
+    "/sys/class/hwmon/hwmon1/temp2_label": "Core 0\n",
+    "/sys/class/hwmon/hwmon1/temp2_input": "43000\n",
+    "/sys/class/powercap/intel-rapl:0/energy_uj": "1000000\n",
+    "/sys/bus/pci/devices/0000:00:02.0/vendor": "0x8086\n",
+    "/sys/bus/pci/devices/0000:00:02.0/class": "0x030000\n",
+    "/sys/bus/pci/devices/0000:01:00.0/vendor": "0x10de\n",
+    "/sys/bus/pci/devices/0000:01:00.0/class": "0x030200\n",
+    "/sys/bus/pci/devices/0000:01:00.0/power/runtime_status": "suspended\n"
+   },
+   "events": [
+    [
+     1000.5,
+     "gamemode",
+     true
+    ],
+    [
+     1002.0,
+     "cmd",
+     {
+      "cmd": "status"
+     }
+    ],
+    [
+     1003.0,
+     "gamemode",
+     false
+    ]
+   ],
+   "end": 1005.0,
+   "config": "[display]\nafk_minutes = 0\n[hotkeys]\nenabled = false\n[game]\nmangohud_logs = \"$DIR/mangohud\"\n[qwen]\nenabled = false\n",
+   "only": null
+  },
+  "result": {
+   "log": "opened /dev/hidraw2\nsource -> idle\nsource -> game\nsource -> idle\n",
+   "sent": [
+    [
+     1000.0,
+     "000000f84848b80000e09898e00000f87080e018f8000000f8f8f8f8f8f8f8f8f8f8f8f8f8f808080808080808080808080808080808080808080808f8000000000008708080700800f84848b80000f87080e018f800000000f808080808080808080808080808080808080808080808080808080808080808080808f800000000000003000001020300000000030003000100000300000003030303030303030303030303030202020202020202020202020202020202020202020203000000000000000303000000030000010200030001000003000000000302020202020202020202020202020202020202020202020202020202020202020202030000000000003f41414141007f09090f00007f4040403f0000000000000000000000000000000000000000101c127f100000474545381864424200000000000000000000000000000000000000000000000000000000001010101010100000000000000000000000000000000000000000000000000000000010101010101000000000000000e0202020200000e02020e000e0000000e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000070808090f00000f010101000f08080807000000000000000000000000000000000000000000000000000000000000020202020202000000000000000000000000000000000000000000000000000000000202020202020000000000000000000000000000000000000000000000000000000002020202020200000000"
+    ],
+    [
+     1001.0,
+     "000000f8080848c80000f848487800f8000000f800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000080808080808000000000000000000000000000000000000000000000000000000000000000000000000000000000008080808080800000000000000001020202030000030000000003020202010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003f41414141007f09090f00007f4040403f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010101010101000000000000000000000000000000000000000000000000000000000000000101c127f10000047454538186442420000000000000000e02020e00000806060800000e0c0008060e0000000000000000000000000e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020e00000000000000f010106080c030202030c000f010603000f0000000000000000000000000f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080f000000"
+    ],
+    [
+     1003.0,
+     "000000f84848b80000e09898e00000f87080e018f8000000f8f8f8f8f8f8f8f8f8f8f8f8f8f808080808080808080808080808080808080808080808f8000000000008708080700800f84848b80000f87080e018f800000000f808080808080808080808080808080808080808080808080808080808080808080808f800000000000003000001020300000000030003000100000300000003030303030303030303030303030202020202020202020202020202020202020202020203000000000000000303000000030000010200030001000003000000000302020202020202020202020202020202020202020202020202020202020202020202030000000000003f41414141007f09090f00007f4040403f0000000000000000000000000000000000000000101c127f100000474545381864424200000000000000000000000000000000000000000000000000000000001010101010100000000000000000000000000000000000000000007f41413f00013e601e031c601f00000000000000e0202020200000e02020e000e0000000e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000070808090f00000f010101000f08080807000000000000000000000000000000000000000000000000000000000000020202020202000000000000000000000000000000000000000000000000000000000202020202020000000000000000000000000000000000000000000000000000000002020202020200000000"
+    ],
+    [
+     1005.0,
+     "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   ],
+   "replies": [
+    [
+     1002.0,
+     {
+      "ok": true,
+      "source": "game",
+      "sources": [
+       "game",
        "idle"
       ],
       "blanked": false,

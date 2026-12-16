@@ -3,6 +3,7 @@
 use apex_oled::daemon::art::{self, Grey};
 use apex_oled::daemon::config;
 use apex_oled::daemon::draw::{compose, draw_bar, otsu_threshold, tile_score};
+use apex_oled::daemon::game::{Game, MangoHud};
 use apex_oled::daemon::idle;
 use apex_oled::daemon::layout::{
     Align, Fonts, break_units, draw_centered, draw_right, fit, layout_text, line_height, render_lines, row_steps,
@@ -48,7 +49,27 @@ fn write_state(path: &Path, state: &Value, modified: f64) {
     }
     if path.exists() {
         let file = std::fs::File::options().write(true).open(path).unwrap();
-        file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(modified)).unwrap();
+        file.set_modified(epoch_seconds(modified)).unwrap();
+    }
+}
+
+/// A time `secs` from the epoch, before it when negative.
+fn epoch_seconds(secs: f64) -> std::time::SystemTime {
+    let span = std::time::Duration::from_secs_f64(secs.abs());
+    if secs < 0.0 { std::time::UNIX_EPOCH - span } else { std::time::UNIX_EPOCH + span }
+}
+
+/// Writes MangoHud logs into `folder`: name -> [text, modified], or null to remove one.
+fn write_logs(folder: &Path, logs: &Value) {
+    for (name, entry) in logs.as_object().into_iter().flatten() {
+        let path = folder.join(name);
+        if entry.is_null() {
+            std::fs::remove_file(path).unwrap();
+            continue;
+        }
+        std::fs::write(&path, entry[0].as_str().unwrap()).unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(epoch_seconds(entry[1].as_f64().unwrap())).unwrap();
     }
 }
 
@@ -246,6 +267,26 @@ fn run(call: &str, a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError>
         }
         "unsharp_mask" | "autocontrast" | "equalize" | "thumbnail" | "lyrics" | "in_gap" | "lyrics_active"
         | "video" => music(call, a, fonts)?,
+        "mangohud" => {
+            let folder = scratch("mangohud");
+            let mut mangohud = MangoHud::new(folder.clone());
+            let steps = a["steps"].as_array().unwrap();
+            json!(
+                steps
+                    .iter()
+                    .map(|step| {
+                        write_logs(&folder, &step[1]);
+                        let fps = mangohud.read(step[0].as_f64().unwrap());
+                        let mut names: Vec<String> = std::fs::read_dir(&folder)
+                            .unwrap()
+                            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                            .collect();
+                        names.sort();
+                        json!([fps, names])
+                    })
+                    .collect::<Vec<_>>()
+            )
+        }
         "sensors" => sensors(a, fonts)?,
         "loop" => run_loop(a, fonts)?,
         "load_config" => {
@@ -451,11 +492,19 @@ fn sensors(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
             }
         }
     }
+    let logs = scratch("game-logs");
+    config.insert("game", {
+        let mut game = config.get("game").cloned().unwrap();
+        game.insert("mangohud_logs", logs.to_string_lossy().into_owned().into());
+        game
+    });
     let mut results = Vec::new();
     let slow = std::sync::Mutex::new(Slow::default());
     let mut sensors: Option<Sensors<'_>> = None;
+    let mut game: Option<Game> = None;
     for step in args["steps"].as_array().unwrap() {
         place(&host, &step["files"]);
+        write_logs(&logs, &step["logs"]);
         for c in step["commands"].as_array().unwrap() {
             let words = c[0].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_owned()).collect();
             host.commands.borrow_mut().push((words, c[1].as_str().map(str::to_owned)));
@@ -468,8 +517,15 @@ fn sensors(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
             results.push(Value::Null);
             continue;
         }
+        if call == "game_new" {
+            game = Some(Game::new(MangoHud::new(logs.clone())));
+            results.push(Value::Null);
+            continue;
+        }
         let s = sensors.as_mut().expect("made first");
         results.push(match call {
+            "game_active" => json!(game.as_mut().unwrap().active(host.now.get(), &config, s)),
+            "render_game" => frame(&game.as_mut().unwrap().render(host.now.get(), &config, fonts, s)?),
             "cpu_util" => json!(s.cpu_util()),
             "cpu_watts" => json!(s.cpu_watts()),
             "cpu_temp" => json!(s.cpu_temp()),
@@ -566,13 +622,10 @@ fn set_session(host: &TestHost, slow: &std::sync::Mutex<Slow>, locked: &Value, i
     slow.lock().unwrap().poll_session(host);
 }
 
-/// apex-oledd's loop over the recorded timeline: socket commands, unplugging and session changes at their times,
-/// the clock moved only by the loop's waits.
-fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
-    use apex_oled::daemon::run::{Absence, Daemon, Panel, Views, Wait, actives, sources};
-    use apex_oled::daemon::state::{State, Tools, handle};
-    let folder = std::env::temp_dir().join(format!("apex-oledd-loop-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
+/// The loop's folder: a made-up hidraw tree with the panel, the config ($DIR in it being the folder), and a.fb, 10
+/// frames of video.
+fn loop_folder(config: &str) -> (PathBuf, PathBuf) {
+    let folder = scratch("loop");
     let hidraw = folder.join("hidraw");
     std::fs::create_dir_all(hidraw.join("hidraw2/device")).unwrap();
     std::fs::write(hidraw.join("hidraw2/device/uevent"), "HID_ID=0003:00001038:00001640\n").unwrap();
@@ -581,11 +634,19 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
         [0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x09, 0xF2, 0x96, 0x82, 0x02, 0xB1, 0x02, 0xC0],
     )
     .unwrap();
-    let config_text = args["config"].as_str().unwrap().replace("$DIR", &folder.to_string_lossy());
-    std::fs::write(folder.join("config.toml"), config_text).unwrap();
+    std::fs::write(folder.join("config.toml"), config.replace("$DIR", &folder.to_string_lossy())).unwrap();
     std::fs::write(folder.join("a.fb"), frames(10, 40).concat()).unwrap();
+    (folder, hidraw)
+}
+
+/// apex-oledd's loop over the recorded timeline: socket commands, unplugging, the session, gamemode, MangoHud logs
+/// and the music player's state at their times, the clock moved only by the loop's waits.
+fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
+    use apex_oled::daemon::run::{Absence, Daemon, Panel, Views, Wait, actives, sources};
+    use apex_oled::daemon::state::{State, Tools, handle};
+    let (folder, hidraw) = loop_folder(args["config"].as_str().unwrap());
     let nowplaying = folder.join("state.json");
-    let mut views = Views::new(&nowplaying);
+    let mut views = Views::new(&nowplaying, &folder.join("mangohud"));
     let config = config::load(&folder.join("config.toml"));
     let host = TestHost::default();
     place(&host, &args["base"]);
@@ -638,7 +699,7 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
                 match event[1].as_str().unwrap() {
                     "stop" => (stopped, state.wake) = (true, true),
                     "cmd" => {
-                        let names = |s: &mut State, at: f64| actives(&kinds, s, &mut views, &config, at);
+                        let names = |s: &mut State, at: f64| actives(&kinds, s, &mut views, &sensors, &config, at);
                         let message = steelmc_common::Json::parse(&event[2].to_string()).unwrap();
                         let (reply, line) = handle(&mut state, &message, &tools, clock.get(), None, &mut { names })?;
                         lines.extend(line);
@@ -647,6 +708,16 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
                     "plug" => plugged.set(event[2].as_bool().unwrap()),
                     "session" => set_session(&host, &slow, &event[2], &event[3]),
                     "nowplaying" => write_state(&nowplaying, &event[2], clock.get()),
+                    "gamemode" => {
+                        let words = ["gamemoded", "-s"].map(str::to_owned).to_vec();
+                        let out = if event[2].as_bool().unwrap() { "active" } else { "inactive" };
+                        host.commands.borrow_mut().push((words, Some(format!("gamemode is {out}\n"))));
+                        slow.lock().unwrap().poll_gamemode(&host);
+                    }
+                    "mangohud" => write_logs(
+                        &folder.join("mangohud"),
+                        &json!({event[2].as_str().unwrap(): [event[3], clock.get()]}),
+                    ),
                     other => panic!("no such event {other}"),
                 }
                 if (woken && state.wake) || (!woken && stopped) {

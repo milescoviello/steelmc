@@ -317,18 +317,19 @@ fontconfig says about them. `make_unicode_tables.py` writes the Unicode
 properties the layout reads, from Python's `unicodedata`.
 
 `apex-oledd` follows in parts; the Rust one so far has the socket,
-notifications, the idle, lyrics and video views, blanking and releasing the
-panel, but not yet the game and model views, the hotkeys or absence detection.
+notifications, the idle, game, lyrics and video views, blanking and releasing
+the panel, but not yet the model view, the hotkeys or absence detection.
 `cargo test -p apex-oled --test daemon` checks it against what
 `record_daemon_fixtures.py` recorded from the Python daemon: wrapping and
 fitting text, rows, bars, the burn-in shift, cover art from every test picture
 in every mode (and Pillow's sharpening, autocontrast and equalizing on their
 own), the lyrics view for music states from intro to outro, the video view's
-frame for each position, the config, the sensors and idle view (against a
+frame for each position, MangoHud's frame rate over logs written, cut off,
+gone stale and pruned, the config, the sensors, idle and game views (against a
 made-up `/proc` and `/sys` with stand-ins for nvidia-smi, loginctl and
 gamemoded), and the daemon's own loop on a scripted timeline: socket commands,
-a locked session, an unplugged keyboard and the music player's state at set
-times, and every frame it sends, when.
+a locked session, an unplugged keyboard, gamemode, MangoHud logs and the music
+player's state at set times, and every frame it sends, when.
 
 ## Prior art
 

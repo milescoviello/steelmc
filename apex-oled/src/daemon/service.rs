@@ -3,6 +3,7 @@
 
 use super::config;
 use super::draw::compose;
+use super::game::mangohud_dir;
 use super::layout::Fonts;
 use super::run::{Absence, Daemon, Kind, Panel, Views, Wait, actives, sources};
 use super::sensors::{Host, SLOW_INTERVAL, Sensors, Slow};
@@ -213,7 +214,8 @@ pub fn main_with(command_line: impl IntoIterator<Item = std::ffi::OsString>) -> 
         }
     };
     let mut state = State { sources: kinds.iter().map(|k| k.name().to_owned()).collect(), ..State::default() };
-    let mut views = Views::new(&home().join(".cache/nowplaying/state.json"));
+    let mangohud = mangohud_dir(&config, host.uid());
+    let mut views = Views::new(&home().join(".cache/nowplaying/state.json"), &mangohud);
     if let Some(path) = &args.preview {
         let mut daemon = Daemon {
             state: &mut state,
@@ -312,7 +314,7 @@ impl Looped<'_> {
                 Wait::Ticks(t) => (t, false),
                 Wait::Woken(t) => (t, true),
             };
-            self.wait(secs, woken, state, views, &Tools { fonts, config }, kinds, host);
+            self.wait(secs, woken, state, views, sensors, &Tools { fonts, config }, kinds, host);
             if woken {
                 state.wake = false;
             }
@@ -329,6 +331,7 @@ impl Looped<'_> {
         woken: bool,
         state: &mut State,
         views: &mut Views,
+        sensors: &Sensors<'_>,
         tools: &Tools<'_, '_, '_>,
         kinds: &[Kind],
         host: &dyn Host,
@@ -344,7 +347,7 @@ impl Looped<'_> {
             let now = host.now();
             let reply = match message {
                 Ok(message) => {
-                    let mut names = |s: &mut State, at: f64| actives(kinds, s, views, tools.config, at);
+                    let mut names = |s: &mut State, at: f64| actives(kinds, s, views, sensors, tools.config, at);
                     match handle(state, &message, tools, now, None, &mut names) {
                         Ok((reply, line)) => {
                             lines.extend(line);
