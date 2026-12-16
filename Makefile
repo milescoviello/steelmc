@@ -1,9 +1,9 @@
 # Install steelmc system-wide, the way a distro package would: make && sudo make install
 # Packagers: make && make DESTDIR="$pkgdir" PREFIX=/usr install
 #
-# make builds the tools written in Rust (cargo, Rust 1.85 or newer); install copies them, so it never runs cargo as root.
+# make builds the app and the tools (cargo, Rust 1.85 or newer); install copies them, so it never runs cargo as root.
 #
-# Everything lives in $(LIBDIR), laid out as in this repo, with commands linked into $(BINDIR). The udev rules let the
+# The programs go in $(BINDIR); apex-oled's daemon supervisor and example config go in $(LIBDIR). The udev rules let the
 # logged-in user reach the devices without sudo; uinput is loaded at boot for apex-analog's virtual controllers.
 
 PREFIX  ?= /usr/local
@@ -27,11 +27,11 @@ RULES = aerox/udev/70-aerox.rules arctis/udev/70-arctis.rules devices/udev/70-st
 # Tools in Rust, built into $(TARGETDIR)/release and installed into $(BINDIR)
 CARGO     ?= cargo
 TARGETDIR ?= $(or $(CARGO_TARGET_DIR),target)
-RUST_TOOLS = arctis apex-analog aerox steelmc-devices apex-oled steelmc-update
+RUST_TOOLS = steelmc arctis apex-analog aerox steelmc-devices apex-oled steelmc-update
 # the programs they build (apex-oled builds two)
-RUST_BINS = arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update
+RUST_BINS = steelmc arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update
 # command name -> file under $(LIBDIR)
-COMMANDS = steelmc:gui/gui.py apex-oledd-supervise:apex-oled/apex-oledd-supervise
+COMMANDS = apex-oledd-supervise:apex-oled/apex-oledd-supervise
 
 .PHONY: all build install uninstall test
 
@@ -42,16 +42,9 @@ build:
 
 install:
 	@for tool in $(RUST_BINS); do [ -x "$(TARGETDIR)/release/$$tool" ] || { echo "Run make first: $(TARGETDIR)/release/$$tool isn't built."; exit 1; }; done
-	install -d "$(DESTDIR)$(LIBDIR)" "$(DESTDIR)$(LIBDIR)/devices" "$(DESTDIR)$(LIBDIR)/gui" "$(DESTDIR)$(LIBDIR)/aerox" "$(DESTDIR)$(LIBDIR)/arctis" \
-	           "$(DESTDIR)$(LIBDIR)/apex-oled" "$(DESTDIR)$(LIBDIR)/devices/families" "$(DESTDIR)$(LIBDIR)/update"
-	install -m 0644 update/steelmc_update.py "$(DESTDIR)$(LIBDIR)/update/"  # the app's Update button, until #18
-	install -m 0755 gui/gui.py "$(DESTDIR)$(LIBDIR)/gui/"
-	install -m 0644 aerox/aerox.py "$(DESTDIR)$(LIBDIR)/aerox/"  # the app imports it until it moves to Rust (#18)
-	install -m 0644 arctis/arctis.py "$(DESTDIR)$(LIBDIR)/arctis/"  # the app imports it until it moves to Rust (#18)
+	install -d "$(DESTDIR)$(LIBDIR)/apex-oled"
 	install -m 0755 apex-oled/apex-oledd-supervise "$(DESTDIR)$(LIBDIR)/apex-oled/"
 	install -m 0644 apex-oled/config.example.toml apex-oled/apex-oledd.desktop "$(DESTDIR)$(LIBDIR)/apex-oled/"
-	install -m 0644 devices/steelmc_devices.py devices/gear.py devices/catalog.json "$(DESTDIR)$(LIBDIR)/devices/"  # the app's, until #18
-	install -m 0644 devices/families/*.json "$(DESTDIR)$(LIBDIR)/devices/families/"
 	install -d "$(DESTDIR)$(BINDIR)"
 	for pair in $(COMMANDS); do ln -sfn "$(LIBDIR)/$${pair#*:}" "$(DESTDIR)$(BINDIR)/$${pair%%:*}"; done
 	for tool in $(RUST_BINS); do install -m 0755 "$(TARGETDIR)/release/$$tool" "$(DESTDIR)$(BINDIR)/$$tool"; done
@@ -75,7 +68,4 @@ uninstall:
 	rm -f "$(DESTDIR)$(MODLOADDIR)/steelmc.conf" "$(DESTDIR)$(APPDIR)/net.local.steelmc.desktop"
 
 test:
-	cd update && python3 -m unittest -q
-	cd aerox && python3 -m unittest -q
-	cd arctis && python3 -m unittest -q
-	cd devices && python3 -m unittest -q
+	$(CARGO) test --workspace --locked

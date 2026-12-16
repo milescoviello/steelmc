@@ -1,8 +1,9 @@
 //! `steelmc`: the app's window.
 
 use eframe::egui::ViewportBuilder;
+use std::process::ExitCode;
 
-fn main() -> eframe::Result {
+fn main() -> ExitCode {
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_title("SteelMC")
@@ -11,9 +12,16 @@ fn main() -> eframe::Result {
             .with_min_inner_size([1100.0, 800.0]),
         ..Default::default()
     };
-    eframe::run_native(
+    let opened = eframe::run_native(
         "SteelMC",
         options,
         Box::new(|cc| Ok(Box::new(steelmc_app::App::new(&cc.egui_ctx, steelmc_app::Devices::real())))),
-    )
+    );
+    match opened {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("steelmc: can't open the window: {why}");
+            ExitCode::FAILURE
+        }
+    }
 }

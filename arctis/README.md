@@ -37,7 +37,7 @@ Never sent: the reset command, which can also wipe every setting and save that; 
 
 ## What's been tested
 
-Arctis 9 Wireless, transmitter firmware 1.1, Gentoo Linux. The tests need no headset: `cargo test -p arctis` replays every case recorded from the earlier Python version (`record_fixtures.py`, into `tests/fixtures.json`), so both send the same reports and print the same output. `arctis.py` stays for the app, which imports it until the app moves to Rust too, and `python3 test_arctis.py` tests it.
+Arctis 9 Wireless, transmitter firmware 1.1, Gentoo Linux. The tests need no headset: `cargo test -p arctis` replays every case recorded from the earlier Python version (`tests/fixtures.json`), so both send the same reports and print the same output.
 
 - Every read works on a real transmitter: status, versions, sidetone, mic, surround, EQ and sleep.
 - Sidetone, mic gain, surround, EQ preset, EQ bands and sleep were each changed on a real transmitter, read back correctly, and put back. The headset was off at the time, so how they sound hasn't been checked yet, and nor has `save`.

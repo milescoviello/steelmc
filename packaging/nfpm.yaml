@@ -31,17 +31,16 @@ contents:
     type: tree
 scripts:
   postinstall: packaging/scripts/postinstall.sh
-  preremove: packaging/scripts/preremove.sh
   postremove: packaging/scripts/postremove.sh
-# apex-oled loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs, for pictures and text
+# apex-oled loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs, for pictures and text; the app's window
+# loads EGL and xkbcommon, and finds the desktop's font with fontconfig's fc-match
 overrides:
   deb:
-    depends: [python3, libturbojpeg0, libfreetype6, libraqm0]
-    # Ubuntu 24.04 has no PySide6 package; there the app says how to get it from PyPI
-    recommends: [python3-pyside6.qtwidgets]
+    depends: [libturbojpeg0, libfreetype6, libraqm0, libegl1, libxkbcommon0, fontconfig]
   rpm:
-    # Fedora's names; openSUSE calls them libturbojpeg0, libfreetype6 and libraqm0
-    depends: [python3, "(turbojpeg or libturbojpeg0)", "(freetype or libfreetype6)", "(libraqm or libraqm0)"]
-    recommends: [python3-pyside6]
+    # Fedora's names; openSUSE calls them libturbojpeg0, libfreetype6 and libraqm0. The window's needs by file, which
+    # each distro's package provides under its own name.
+    depends: ["(turbojpeg or libturbojpeg0)", "(freetype or libfreetype6)", "(libraqm or libraqm0)",
+              "libEGL.so.1()(64bit)", "libxkbcommon.so.0()(64bit)", /usr/bin/fc-match]
   archlinux:
-    depends: [python, pyside6, bash, libjpeg-turbo, freetype2, libraqm]
+    depends: [bash, libjpeg-turbo, freetype2, libraqm, libglvnd, libxkbcommon, fontconfig]

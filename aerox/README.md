@@ -62,7 +62,5 @@ Changing the polling rate makes the dongle re-sync its radio, so the mouse drops
 On real hardware, through the dongle: every setting round-tripped in RAM, one save to flash, which the mouse accepted, and Alt+Tab pressed on a side button. Not tested yet: a saved setting surviving a power cycle, the mouse plugged in by cable, and a RAM change surviving the mouse sleeping.
 
 ```
-cargo test -p aerox                     # no hardware: every case recorded from aerox.py, the Python version
-python3 test_aerox.py                   # no hardware
-AEROX_HARDWARE=1 python3 test_hardware.py   # the real mouse, never saves
+cargo test -p aerox                     # no hardware: every case recorded from the earlier Python version
 ```

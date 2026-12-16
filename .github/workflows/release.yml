@@ -19,17 +19,14 @@ jobs:
       - name: version
         id: version
         run: |
-          code=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' devices/steelmc_devices.py)
-          rust=$(sed -n 's/^version = "\(.*\)"/\1/p' devices/Cargo.toml)
-          [ "$rust" = "$code" ] || { echo "devices/Cargo.toml says $rust but steelmc_devices.py says $code."; exit 1; }
+          # the version every program reports (steelmc-update compares releases with it)
+          code=$(sed -n 's/^version = "\(.*\)"/\1/p' devices/Cargo.toml)
           if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME#v}" != "$code" ]; then
-            echo "The tag says ${GITHUB_REF_NAME#v} but the code says $code. Bump __version__ everywhere first."; exit 1
+            echo "The tag says ${GITHUB_REF_NAME#v} but devices/Cargo.toml says $code. Bump it first."; exit 1
           fi
           echo "version=$code" >> "$GITHUB_OUTPUT"
       - name: tests
-        run: |
-          for dir in update aerox arctis devices; do (cd "$dir" && python3 -m unittest -q); done
-          cargo test --workspace --locked --quiet
+        run: cargo test --workspace --locked --quiet
       - name: install tree
         run: make && make DESTDIR="$PWD/build/root" PREFIX=/usr install
       - name: nfpm

@@ -1,5 +1,5 @@
 [package]
-name = "steelmc-app"
+name = "steelmc"
 description = "The steelmc app: the settings of every supported SteelSeries device in one window"
 version.workspace = true
 edition.workspace = true

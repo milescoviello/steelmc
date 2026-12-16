@@ -23,11 +23,11 @@ cd steelmc
 ./install.sh
 ```
 
-It installs anything missing with the distro's own packages (Python, Rust's cargo for the tools written in Rust, PySide6 for the app, libjpeg-turbo, FreeType and raqm for the keyboard's screen) on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo and Alpine. Where the distro has no PySide6 (Ubuntu 24.04, say), it offers to get it from PyPI just for the app. It asks for the password once for the udev rules, so the devices open without sudo, and it puts SteelMC in the app menu. The Python commands point into the clone, and the Rust ones are built from it, so `git pull` and `./install.sh` update them. `./install.sh --yes` doesn't ask anything. To install just some tools, run the `install.sh` in their folders.
+It installs anything missing with the distro's own packages (Rust's cargo, which builds everything here, and libjpeg-turbo, FreeType and raqm for the keyboard's screen) on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo, Void and Alpine. It asks for the password once for the udev rules, so the devices open without sudo, and it puts SteelMC in the app menu. Everything is built from the clone, so `git pull` and `./install.sh` update it. `./install.sh --yes` doesn't ask anything. To install just some tools, run the `install.sh` in their folders.
 
-**Any distro, system-wide:** `make && sudo make install` builds the tools written in Rust and puts everything under `/usr/local`, and `sudo make uninstall` takes it out again. Packagers: `make && make DESTDIR="$pkgdir" PREFIX=/usr install`. `packaging/aur` has the Arch packages.
+**Any distro, system-wide:** `make && sudo make install` builds the app and the tools and puts them under `/usr/local`, and `sudo make uninstall` takes them out again. Packagers: `make && make DESTDIR="$pkgdir" PREFIX=/usr install`. `packaging/aur` has the Arch packages.
 
-The tools are moving to Rust one at a time (#20). `arctis`, `apex-analog`, `aerox`, `steelmc-devices`, `apex-oled`, `apex-oledd` and `steelmc-update` are in Rust already and build with cargo, Rust 1.85 or newer. The app needs Python with PySide6. `apex-oled` loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs.
+Everything here is written in Rust and builds with cargo, Rust 1.85 or newer. The app opens on any Wayland or X11 desktop: it draws with OpenGL through EGL and finds the desktop's font with fontconfig. `apex-oled` loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs.
 
 **Updating:** `steelmc-update` updates steelmc the way it was installed. In a clone, it pulls and runs `install.sh` again. With a package, it gets the newest release's package for the distro, checks it against the release's SHA256SUMS and installs it with the package manager. After `make install`, it gets the release's source, builds it with `make` and runs `make install` again. `steelmc-update --check` only says whether there's something new. When steelmc came from a package or `make install`, the app also shows a slim line at the top when a new release is out: Update runs `steelmc-update`, and Not now hides it until the next release. The app asks GitHub once a day at most, and `STEELMC_NO_UPDATE_CHECK=1` turns that off.
 
@@ -77,18 +77,13 @@ These tools come from reading each device's firmware, because commands aren't wh
 
 ## Tests
 
-`./check.sh` runs everything below and the Rust workspace's formatting, lints and tests (`cargo test`). The tools are
-moving to Rust one at a time (#20): each Rust tool is tested against fixtures recorded from its Python tool, so both
-send the same reports and print the same output. Once a Rust tool replaces its Python one, the Python goes and the
-recordings stay.
+`./check.sh` runs the Rust workspace's formatting, lints and tests, with no device attached and nothing on screen.
+The tools and the app were ported from Python (#20): each one's tests replay every case recorded from its Python
+version, so the Rust sends the same reports and shows the same output. The Python is gone, and the recordings stay as
+the reference.
 
 ```
-python3 aerox/test_aerox.py
-python3 arctis/test_arctis.py
-python3 devices/test_devices.py
-python3 devices/test_gear.py
-python3 gui/test_gui.py                # nothing on screen
+cargo test --workspace                  # everything
+cargo test -p steelmc                   # the app: every page, step by step
 cargo test -p apex-analog               # creates virtual input devices if it's allowed to
-cargo test -p apex-oled
-cargo test -p steelmc-update
 ```

@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-# An API on its way out fails the tests here, before a Python release removes it.
-env:
-  TEST_WARNINGS: error::DeprecationWarning
-
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -25,14 +21,10 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo test --workspace --all-features --locked
-      - name: the fixtures match the Python tools they were recorded from
+      - name: apex-oled's Unicode tables match the Python they're generated with
         run: |
-          python3 arctis/record_fixtures.py
-          python3 aerox/record_fixtures.py
-          python3 devices/record_fixtures.py
-          python3 update/record_fixtures.py
           python3 apex-oled/make_unicode_tables.py
-          git diff --exit-code -- '*/tests/*.json' apex-oled/src/unicode.rs
+          git diff --exit-code -- apex-oled/src/unicode.rs
 
   rust-msrv:
     runs-on: ubuntu-latest
@@ -44,146 +36,30 @@ jobs:
           rustup toolchain install "$msrv" --profile minimal
           cargo "+$msrv" build --workspace --all-targets --all-features --locked
 
-  aerox:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14", "3.15"]
-    defaults:
-      run:
-        working-directory: aerox
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_aerox.py
-
-  arctis:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14", "3.15"]
-    defaults:
-      run:
-        working-directory: arctis
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_arctis.py
-
-  devices:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14", "3.15"]
-    defaults:
-      run:
-        working-directory: devices
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_devices.py
-      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_gear.py
-
-  update:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14", "3.15"]
-    defaults:
-      run:
-        working-directory: update
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: PYTHONWARNINGS=$TEST_WARNINGS python test_update.py
-
-  gui:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14", "3.15"]
-    defaults:
-      run:
-        working-directory: gui
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: the libraries Qt needs
-        run: |
-          sudo apt-get update
-          if ! apt-cache show libegl1 >/dev/null 2>&1; then  # some runner images come without the Ubuntu archive
-            codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
-            printf 'deb http://archive.ubuntu.com/ubuntu %s main universe\n' "$codename" "$codename-updates" \
-              | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
-            printf 'deb http://security.ubuntu.com/ubuntu %s-security main universe\n' "$codename" \
-              | sudo tee -a /etc/apt/sources.list.d/ubuntu-archive.list
-            sudo apt-get update
-          fi
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fontconfig
-      - run: pip install PySide6
-      - run: PYTHONWARNINGS=$TEST_WARNINGS python -X faulthandler test_gui.py
-      - name: the Rust app's recordings match gui.py
-        run: python record_fixtures.py && git diff --exit-code -- tests/
-
   install:
     # make install is what every package is built from: check each command and the app run from the installed tree, so
     # a file the Makefile leaves out shows up here and not in a release
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14", "3.15"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: the libraries Qt needs
-        run: |
-          sudo apt-get update
-          if ! apt-cache show libegl1 >/dev/null 2>&1; then  # some runner images come without the Ubuntu archive
-            codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
-            printf 'deb http://archive.ubuntu.com/ubuntu %s main universe\n' "$codename" "$codename-updates" \
-              | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
-            printf 'deb http://security.ubuntu.com/ubuntu %s-security main universe\n' "$codename" \
-              | sudo tee -a /etc/apt/sources.list.d/ubuntu-archive.list
-            sudo apt-get update
-          fi
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fontconfig
-      - run: pip install PySide6
+      - name: a display, and the libraries the app's window needs
+        run: sudo apt-get update && sudo apt-get install -y xvfb libegl1 libegl-mesa0 libgl1 libglx-mesa0 libgl1-mesa-dri libxkbcommon0 fontconfig
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: make install into a folder
         run: make && make DESTDIR="$PWD/root" PREFIX=/usr install
       - name: every command runs from there
         run: |
           for link in root/usr/bin/*; do
-            [ -L "$link" ] || continue  # the tools in Rust are files, not links
+            [ -L "$link" ] || continue  # the programs are files; only apex-oledd-supervise is a link
             target="root$(readlink "$link")"
             [ -e "$target" ] || { echo "$link points at a file that wasn't installed"; exit 1; }
           done
-          # the app's Update button runs this one with Python, until #18
-          PYTHONWARNINGS=$TEST_WARNINGS python root/usr/lib/steelmc/update/steelmc_update.py --help >/dev/null \
-            || { echo "steelmc_update.py doesn't start"; exit 1; }
           for c in arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update; do
             "root/usr/bin/$c" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
           done
           ls root/usr/lib/udev/rules.d/ root/usr/lib/modules-load.d/steelmc.conf root/usr/share/applications/net.local.steelmc.desktop
-      - name: the app opens from there
+      - name: the app opens from there, and stays open
         run: |
           code=0
-          PYTHONWARNINGS=$TEST_WARNINGS QT_QPA_PLATFORM=offscreen STEELMC_NO_UPDATE_CHECK=1 timeout 10 python root/usr/lib/steelmc/gui/gui.py || code=$?
+          STEELMC_NO_UPDATE_CHECK=1 timeout 10 xvfb-run -a root/usr/bin/steelmc || code=$?
           [ "$code" = 124 ] || { echo "the app exited with $code"; exit 1; }
