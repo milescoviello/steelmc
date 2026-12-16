@@ -75,6 +75,12 @@ The last three are from a slightly older build, where the enlarged screen view w
 
 These tools come from reading each device's firmware, because commands aren't what they look like: on the mouse, some with the "read" bit set restore defaults and save to flash. Each tool only sends commands whose handlers have been read, and stops on firmware it hasn't seen. Writing to flash always takes an explicit save.
 
+## Size and speed
+
+The release build of the app is 12.4 MB, and each tool 0.8 to 2.5 MB (x86_64; aarch64's are a little smaller). A package with all of them is 10 to 12 MB. They need glibc 2.28 or newer.
+
+At rest, with GPU rendering on Wayland, the app uses under 0.1% of a CPU core on the mouse, headset and Other devices pages. On the keyboard page it uses 0.8%: it asks for the keyboard's screen every 400 ms to mirror it. It takes 110 to 175 MB of memory. apex-analog's daemon uses 1.8% of a core with the heatmap lighting and typing recording on ([apex-analog's README](apex-analog/README.md#whats-been-tested)).
+
 ## Tests
 
 `./check.sh` runs the Rust workspace's formatting, lints and tests, with no device attached and nothing on screen.
