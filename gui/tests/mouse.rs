@@ -165,12 +165,12 @@ fn step_more(p: &mut MousePage, s: &Value) {
     }
 }
 
-fn run(device: &Value, case: &Value) -> Vec<String> {
+fn run(device: &Value, start: &Map<String, Value>, case: &Value) -> Vec<String> {
     let state = Arc::new(Mutex::new(State { data: device.clone(), ..State::default() }));
     let mut page = MousePage::new(Runner::inline(Box::new(FakeMouse(state.clone()))), Confirm::Always(true));
     page.refresh();
     page.pump();
-    let mut shown = Map::new();
+    let mut shown = start.clone();
     let mut problems = Vec::new();
     for (i, recorded) in case["steps"].as_array().unwrap().iter().enumerate() {
         if i > 0 {
@@ -193,5 +193,5 @@ fn run(device: &Value, case: &Value) -> Vec<String> {
 #[test]
 fn every_recorded_mouse_case() {
     let recording = support::load("mouse.json");
-    support::check_all(&recording.cases, |case| run(&recording.device, case));
+    support::check_all(&recording.cases, |case| run(&recording.device, &recording.start, case));
 }

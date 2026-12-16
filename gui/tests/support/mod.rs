@@ -6,6 +6,8 @@ use serde_json::{Map, Value};
 
 pub struct Recording {
     pub device: Value,
+    /// What the page shows once it has loaded; each case's first view is only what differs from it.
+    pub start: Map<String, Value>,
     pub cases: Vec<Value>,
 }
 
@@ -13,15 +15,28 @@ pub fn load(name: &str) -> Recording {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(name);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut all: Value = serde_json::from_str(&text).expect("a recording is JSON");
-    Recording { device: all["device"].take(), cases: all["cases"].as_array().expect("cases").clone() }
+    let start = all["start"].as_object().expect("a starting view").clone();
+    Recording { device: all["device"].take(), start, cases: all["cases"].as_array().expect("cases").clone() }
 }
 
-/// Merge `changes` into `shown`, as each step records only what changed.
+/// Merge `changes` into `shown`, as each step records only what changed: whole values, except the keycap tables,
+/// which record only the entries that changed.
 pub fn update(shown: &mut Map<String, Value>, changes: &Value) {
     for (key, value) in changes.as_object().expect("a view") {
-        shown.insert(key.clone(), value.clone());
+        match (shown.get_mut(key), value) {
+            (Some(Value::Object(table)), Value::Object(entries)) if NESTED.contains(&key.as_str()) => {
+                for (entry, v) in entries {
+                    table.insert(entry.clone(), v.clone());
+                }
+            }
+            _ => {
+                shown.insert(key.clone(), value.clone());
+            }
+        }
     }
 }
+
+const NESTED: [&str; 2] = ["caps", "features"];
 
 /// Every key where the page shows something other than the recording, with both.
 pub fn differences(want: &Map<String, Value>, got: &Value) -> Vec<String> {

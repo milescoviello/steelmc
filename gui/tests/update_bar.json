@@ -1,20 +1,21 @@
 {
  "device": {},
+ "start": {
+  "shown": false,
+  "text": "",
+  "update": [
+   true,
+   true
+  ],
+  "later": "Not now"
+ },
  "cases": [
   {
    "name": "quiet-until-there-is-one",
    "steps": [
     {
      "calls": [],
-     "view": {
-      "shown": false,
-      "text": "",
-      "update": [
-       true,
-       true
-      ],
-      "later": "Not now"
-     }
+     "view": {}
     },
     {
      "step": [
@@ -48,15 +49,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "shown": false,
-      "text": "",
-      "update": [
-       true,
-       true
-      ],
-      "later": "Not now"
-     }
+     "view": {}
     },
     {
      "step": [
@@ -97,15 +90,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "shown": false,
-      "text": "",
-      "update": [
-       true,
-       true
-      ],
-      "later": "Not now"
-     }
+     "view": {}
     },
     {
      "step": [
@@ -121,15 +106,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "shown": false,
-      "text": "",
-      "update": [
-       true,
-       true
-      ],
-      "later": "Not now"
-     }
+     "view": {}
     },
     {
      "step": [
@@ -206,15 +183,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "shown": false,
-      "text": "",
-      "update": [
-       true,
-       true
-      ],
-      "later": "Not now"
-     }
+     "view": {}
     },
     {
      "step": [

@@ -1,0 +1,939 @@
+{
+ "scripts": {
+  "works": "#!/bin/sh\nprintf '%s\\037' \"$@\" >> \"$0.log\"; printf '\\n' >> \"$0.log\"\ncase \"$1\" in\ninfo) echo '{\"firmware\": \"0416\", \"model\": \"Apex Pro Gen 3\", \"keys\": {\"W\": {\"press\": 1.08, \"release\": 1.0, \"mode\": 2}}}';;\nstatus) printf 'Daemon running.\\nlights     on      lights --keep  (135 min)\\ninput      off     map W=ly-  (2 min)\\nodd line\\n';;\npreset) [ \"$2\" = list ] && printf 'gaming\\n\\n  typing  \\n';;\nshortcut) [ \"$2\" = list ] && echo '{\"J\": \"macro:ss-j\", \"SS\": \"volume+\"}';;\nbindings) echo '{\"layer_key\": \"SS\", \"layers\": {\"base\": {\"K\": {\"action\": \"k\", \"raw\": \"0e\", \"default\": true}, \"A\": {\"action\": \"b\", \"raw\": \"05\", \"default\": false}}}}';;\nprofile) printf '6909 presses.\\nTry 1.4 mm.\\n\\nkey  presses\\nSPACE 1406\\n';;\nesac\nexit 0\n",
+  "old": "#!/bin/sh\nprintf '%s\\037' \"$@\" >> \"$0.log\"; printf '\\n' >> \"$0.log\"\ncase \"$1\" in\ninfo) echo '{\"firmware\": \"0416\", \"keys\": {}}';;\nstatus) echo 'Daemon running.';;\nshortcut|bindings) echo \"apex-analog: unknown command $1\" >&2; exit 2;;\nesac\n",
+  "fails": "#!/bin/sh\nprintf '%s\\037' \"$@\" >> \"$0.log\"; printf '\\n' >> \"$0.log\"\necho 'apex-analog: keyboard not found' >&2\nexit 1\n",
+  "quiet": "#!/bin/sh\nprintf '%s\\037' \"$@\" >> \"$0.log\"; printf '\\n' >> \"$0.log\"\nexit 3\n",
+  "chatty": "#!/bin/sh\nprintf '%s\\037' \"$@\" >> \"$0.log\"; printf '\\n' >> \"$0.log\"\necho 'first line'\necho 'the last line'\nexit 2\n"
+ },
+ "cases": [
+  {
+   "script": "works",
+   "call": [
+    "read"
+   ],
+   "ran": [
+    [
+     "info",
+     "--json"
+    ],
+    [
+     "status"
+    ],
+    [
+     "preset",
+     "list"
+    ],
+    [
+     "shortcut",
+     "list",
+     "--json"
+    ],
+    [
+     "bindings",
+     "--json"
+    ]
+   ],
+   "result": {
+    "ok": {
+     "info": {
+      "firmware": "0416",
+      "model": "Apex Pro Gen 3",
+      "keys": {
+       "W": {
+        "press": 1.08,
+        "release": 1.0,
+        "mode": 2
+       }
+      }
+     },
+     "jobs": [
+      {
+       "name": "lights",
+       "on": true,
+       "command": "lights --keep",
+       "age": "135 min"
+      },
+      {
+       "name": "input",
+       "on": false,
+       "command": "map W=ly-",
+       "age": "2 min"
+      }
+     ],
+     "presets": [
+      "gaming",
+      "typing"
+     ],
+     "shortcuts": {
+      "J": "macro:ss-j",
+      "SS": "volume+"
+     },
+     "bindings": {
+      "layer_key": "SS",
+      "layers": {
+       "base": {
+        "K": {
+         "action": "k",
+         "raw": "0e",
+         "default": true
+        },
+        "A": {
+         "action": "b",
+         "raw": "05",
+         "default": false
+        }
+       }
+      }
+     },
+     "controller": {
+      "keys": {},
+      "toggle": null,
+      "toggle_on": "00ff00",
+      "toggle_off": "ff0000",
+      "deadzone": 0.3,
+      "full": 3.5,
+      "curve": 1.0,
+      "type_too": false
+     }
+    }
+   }
+  },
+  {
+   "script": "old",
+   "call": [
+    "read"
+   ],
+   "ran": [
+    [
+     "info",
+     "--json"
+    ],
+    [
+     "status"
+    ],
+    [
+     "preset",
+     "list"
+    ],
+    [
+     "shortcut",
+     "list",
+     "--json"
+    ],
+    [
+     "bindings",
+     "--json"
+    ]
+   ],
+   "result": {
+    "ok": {
+     "info": {
+      "firmware": "0416",
+      "keys": {}
+     },
+     "jobs": [],
+     "presets": [],
+     "shortcuts": {},
+     "bindings": null,
+     "controller": {
+      "keys": {},
+      "toggle": null,
+      "toggle_on": "00ff00",
+      "toggle_off": "ff0000",
+      "deadzone": 0.3,
+      "full": 3.5,
+      "curve": 1.0,
+      "type_too": false
+     }
+    }
+   }
+  },
+  {
+   "script": "fails",
+   "call": [
+    "read"
+   ],
+   "ran": [
+    [
+     "info",
+     "--json"
+    ]
+   ],
+   "result": {
+    "error": "apex-analog: keyboard not found"
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_actuation",
+    [
+     "W",
+     ","
+    ],
+    1.4
+   ],
+   "ran": [
+    [
+     "actuation",
+     "W,COMMA",
+     "1.4"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_actuation",
+    [
+     "`",
+     "1"
+    ],
+    0.1
+   ],
+   "ran": [
+    [
+     "actuation",
+     "GRAVE,1",
+     "0.1"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_rapid",
+    [
+     "W"
+    ],
+    false,
+    null
+   ],
+   "ran": [
+    [
+     "rapid",
+     "W",
+     "off"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_rapid",
+    [
+     "W",
+     "A"
+    ],
+    true,
+    0.3
+   ],
+   "ran": [
+    [
+     "rapid",
+     "W,A",
+     "on",
+     "--distance",
+     "0.3"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_rapid",
+    [
+     "W"
+    ],
+    true,
+    0.0
+   ],
+   "ran": [
+    [
+     "rapid",
+     "W",
+     "on"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_rapid_tap",
+    true,
+    [
+     "A/D",
+     "W/S:first"
+    ]
+   ],
+   "ran": [
+    [
+     "rapid-tap",
+     "on",
+     "A/D",
+     "W/S:first"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_rapid_tap",
+    false,
+    []
+   ],
+   "ran": [
+    [
+     "rapid-tap",
+     "off"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_deep",
+    [
+     "W",
+     ","
+    ],
+    3.0
+   ],
+   "ran": [
+    [
+     "actuation",
+     "W,COMMA",
+     "3",
+     "--deep"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_deep",
+    [
+     "W"
+    ],
+    0.0
+   ],
+   "ran": [
+    [
+     "actuation",
+     "W",
+     "0",
+     "--deep"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "bind",
+    [
+     "`",
+     "CAPS"
+    ],
+    "esc",
+    "base"
+   ],
+   "ran": [
+    [
+     "bind",
+     "GRAVE",
+     "esc",
+     "--layer",
+     "base"
+    ],
+    [
+     "bind",
+     "CAPS",
+     "esc",
+     "--layer",
+     "base"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "restore_bindings",
+    [
+     [
+      "K",
+      "none",
+      "ss"
+     ],
+     [
+      "WHEEL_UP",
+      "media:volume-up",
+      "base"
+     ]
+    ]
+   ],
+   "ran": [
+    [
+     "bind",
+     "K",
+     "none",
+     "--layer",
+     "ss"
+    ],
+    [
+     "bind",
+     "WHEEL_UP",
+     "media:volume-up",
+     "--layer",
+     "base"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "sync_ss_lights"
+   ],
+   "ran": [
+    [
+     "ss-lights",
+     "sync"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_ss_light_color",
+    "00ff00"
+   ],
+   "ran": [
+    [
+     "ss-lights",
+     "--color",
+     "00ff00"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "add_shortcut",
+    "J",
+    "keys",
+    "ctrl+c"
+   ],
+   "ran": [
+    [
+     "macro",
+     "add",
+     "ss-j",
+     "CTRL+C"
+    ],
+    [
+     "shortcut",
+     "add",
+     "J",
+     "macro:ss-j"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "add_shortcut",
+    ",",
+    "text",
+    "hi there"
+   ],
+   "ran": [
+    [
+     "macro",
+     "add",
+     "ss-comma",
+     "text:hi there"
+    ],
+    [
+     "shortcut",
+     "add",
+     "COMMA",
+     "macro:ss-comma"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "add_shortcut",
+    "K",
+    "command",
+    "firefox --new-window"
+   ],
+   "ran": [
+    [
+     "shortcut",
+     "add",
+     "K",
+     "run:firefox --new-window"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "add_shortcut",
+    "SS",
+    "volume+",
+    ""
+   ],
+   "ran": [
+    [
+     "shortcut",
+     "add",
+     "SS",
+     "volume+"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "remove_shortcut",
+    ";"
+   ],
+   "ran": [
+    [
+     "shortcut",
+     "remove",
+     "SEMICOLON"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "lights",
+    null,
+    null
+   ],
+   "ran": [
+    [
+     "lights",
+     "--off"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "lights",
+    [
+     "lights",
+     "--keep"
+    ],
+    "ffffff"
+   ],
+   "ran": [
+    [
+     "lights",
+     "--keep",
+     "--color",
+     "ffffff"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "lights",
+    [
+     "lights",
+     "--effect",
+     "ripple"
+    ],
+    null
+   ],
+   "ran": [
+    [
+     "lights",
+     "--effect",
+     "ripple"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "start",
+    "oled"
+   ],
+   "ran": [
+    [
+     "oled"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "stop",
+    "map"
+   ],
+   "ran": [
+    [
+     "off",
+     "map"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "use_preset",
+    "gaming"
+   ],
+   "ran": [
+    [
+     "preset",
+     "use",
+     "gaming"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "save_preset",
+    "new one"
+   ],
+   "ran": [
+    [
+     "preset",
+     "save",
+     "new one"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "delete_preset",
+    "x"
+   ],
+   "ran": [
+    [
+     "preset",
+     "delete",
+     "x"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "save"
+   ],
+   "ran": [
+    [
+     "save",
+     "--yes"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "report",
+    "profile"
+   ],
+   "ran": [
+    [
+     "profile"
+    ]
+   ],
+   "result": {
+    "ok": "6909 presses.\nTry 1.4 mm."
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_controller",
+    {
+     "keys": {
+      "W": "ly-",
+      ",": "axis:2+",
+      "`": "a"
+     },
+     "toggle": "J",
+     "toggle_on": "00ff00",
+     "toggle_off": "ff0000",
+     "deadzone": 0.3,
+     "full": 3.5,
+     "curve": 1.25,
+     "type_too": true
+    },
+    true
+   ],
+   "ran": [
+    [
+     "map",
+     "COMMA=axis:2+",
+     "W=ly-",
+     "GRAVE=a",
+     "--deadzone",
+     "0.3",
+     "--full",
+     "3.5",
+     "--curve",
+     "1.25",
+     "--toggle",
+     "J",
+     "--toggle-colors",
+     "00ff00,ff0000",
+     "--no-swallow"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_controller",
+    {
+     "keys": {
+      "W": "ly-",
+      ",": "axis:2+",
+      "`": "a"
+     },
+     "toggle": null,
+     "toggle_on": "00ff00",
+     "toggle_off": "ff0000",
+     "deadzone": 0.3,
+     "full": 3.5,
+     "curve": 1.25,
+     "type_too": false
+    },
+    true
+   ],
+   "ran": [
+    [
+     "map",
+     "COMMA=axis:2+",
+     "W=ly-",
+     "GRAVE=a",
+     "--deadzone",
+     "0.3",
+     "--full",
+     "3.5",
+     "--curve",
+     "1.25"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_controller",
+    {
+     "keys": {
+      "W": "ly-",
+      ",": "axis:2+",
+      "`": "a"
+     },
+     "toggle": "J",
+     "toggle_on": "00ff00",
+     "toggle_off": "ff0000",
+     "deadzone": 0.3,
+     "full": 3.5,
+     "curve": 1.25,
+     "type_too": true
+    },
+    false
+   ],
+   "ran": [
+    [
+     "off",
+     "map"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_controller",
+    {
+     "keys": {},
+     "toggle": "J",
+     "toggle_on": "00ff00",
+     "toggle_off": "ff0000",
+     "deadzone": 0.3,
+     "full": 3.5,
+     "curve": 1.25,
+     "type_too": true
+    },
+    true
+   ],
+   "ran": [
+    [
+     "off",
+     "map"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "fails",
+   "call": [
+    "set_actuation",
+    [
+     "W"
+    ],
+    1.0
+   ],
+   "ran": [
+    [
+     "actuation",
+     "W",
+     "1"
+    ]
+   ],
+   "result": {
+    "error": "apex-analog: keyboard not found"
+   }
+  },
+  {
+   "script": "quiet",
+   "call": [
+    "stop",
+    "lights"
+   ],
+   "ran": [
+    [
+     "off",
+     "lights"
+    ]
+   ],
+   "result": {
+    "error": "apex-analog off failed."
+   }
+  },
+  {
+   "script": "chatty",
+   "call": [
+    "save"
+   ],
+   "ran": [
+    [
+     "save",
+     "--yes"
+    ]
+   ],
+   "result": {
+    "error": "the last line"
+   }
+  },
+  {
+   "script": "missing",
+   "call": [
+    "start",
+    "oled"
+   ],
+   "ran": [],
+   "result": {
+    "error": "apex-analog isn't installed, so the keyboard can't be reached."
+   }
+  }
+ ]
+}

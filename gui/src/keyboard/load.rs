@@ -1,0 +1,292 @@
+//! Reading the keyboard, and showing what it says on the keycaps and panels.
+
+use super::device::KeyboardError;
+use super::plate::{DEPTHS, RAPID_TRIGGER_MODE};
+use super::words::{BIND_LAYERS, EFFECTS, Job, binding_label, jobs_of, shortcut_label};
+use super::{KeyboardPage, RAPID_TIP, controller};
+use crate::other::input::at;
+use crate::widgets::cap::TRAVEL_MM;
+use serde_json::Value;
+use steelmc_common::{Json, py_g};
+
+/// The level a key is set to, as its place in DEPTHS: `release` is the closest reading to the level's own number.
+pub fn depth_index(key: &Value) -> usize {
+    let release = key["release"].as_f64().unwrap_or(0.0);
+    let mut best = 0;
+    for (i, d) in DEPTHS.iter().enumerate() {
+        if (d - release).abs() < (DEPTHS[best] - release).abs() {
+            best = i;
+        }
+    }
+    best
+}
+
+pub fn key_depth(key: &Value) -> f64 {
+    DEPTHS[depth_index(key)]
+}
+
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
+    }
+}
+
+impl KeyboardPage {
+    pub fn refresh(&mut self) {
+        self.submit(|keyboard| {
+            let read = keyboard.read();
+            Box::new(move |page: &mut KeyboardPage| match read {
+                Ok((data, bindings)) => page.loaded(&data, bindings),
+                Err(e) => page.lost(&e),
+            })
+        });
+    }
+
+    fn loaded(&mut self, data: &Value, bindings: Option<Json>) {
+        self.retry = false;
+        self.content = true;
+        self.save_enabled = true;
+        let info = &data["info"];
+        info["model"].as_str().unwrap_or("Apex Pro Gen 3").clone_into(&mut self.connection);
+        self.settings = info["keys"].as_object().cloned().unwrap_or_default();
+        let firmware = info["firmware"].as_str().unwrap_or("");
+        self.firmware = format!("firmware {firmware}, {} keys with sensors", self.settings.len());
+        self.show_rapid_tap(&info["rapid_tap"]);
+        self.shortcuts = data["shortcuts"].as_object().cloned().unwrap_or_default();
+        self.controller_config =
+            if truthy(&data["controller"]) { data["controller"].clone() } else { controller::defaults() };
+        let jobs = jobs_of(&data["jobs"]);
+        self.controller_on = jobs.iter().any(|j| j.on && j.name == "input" && j.command == "map");
+        self.bindings = bindings.filter(|b| *b != Json::Null);
+        self.show_bindings_state();
+        self.show_caps();
+        let current = self.preset.text().to_owned();
+        let presets: Vec<String> =
+            data["presets"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_owned)).collect();
+        self.preset = crate::widgets::choice::Choice::new(presets.iter().map(|p| (p.clone(), p.clone())));
+        self.preset.pick(&current);
+        self.show_jobs(&jobs);
+        let mut listed: Vec<(&String, &Value)> = self.shortcuts.iter().collect();
+        listed.sort_by(|a, b| a.0.cmp(b.0));
+        self.shortcut_list =
+            listed.iter().map(|(k, v)| format!("{}: {}", shortcut_label(k), py_text(v))).collect::<Vec<_>>().join("\n");
+        self.selection_changed();
+        if info["changes"] == "experimental" {
+            let model = info["model"].as_str().unwrap_or("keyboard");
+            self.status.say(
+                format!(
+                    "Changing settings on the {model} is experimental: nobody has tried it on a real one yet. Unplugging \
+                     undoes anything not saved."
+                ),
+                "warn",
+            );
+        } else if self.status.text.is_empty() {
+            self.status.say("Changes apply right away. Save to keep them after a replug.", "");
+        }
+    }
+
+    fn show_rapid_tap(&mut self, rapid_tap: &Value) {
+        let known = !rapid_tap.is_null();
+        self.rapid_tap_enabled = known;
+        self.rapid_tap_tip = if known {
+            RAPID_TIP.to_owned()
+        } else {
+            "This needs apex-analog's daemon on newer code: run apex-analog stop, and it starts again on it.".to_owned()
+        };
+        if !known {
+            return;
+        }
+        self.rapid_tap = rapid_tap["on"] == true;
+        let pairs = rapid_tap["pairs"].as_array().cloned().unwrap_or_default();
+        if !pairs.is_empty() {
+            let pair = |p: &Value| {
+                let mode = p["mode"].as_str().unwrap_or("");
+                let base = format!("{}/{}", py_text(&p["a"]), py_text(&p["b"]));
+                if mode == "last" { base } else { format!("{base}:{mode}") }
+            };
+            self.rapid_pairs = pairs.iter().map(pair).collect::<Vec<_>>().join(" ");
+        }
+    }
+
+    /// The SS glow colour, what to undo bindings back to, and whether this apex-analog has bindings at all.
+    fn show_bindings_state(&mut self) {
+        let bindings = self.bindings.clone();
+        let color = bindings.as_ref().map(|b| at(b, "ss_light_color")).filter(|c| c.truthy());
+        if let Some(color) = color {
+            self.ss_color = color.py_str();
+        }
+        if bindings.as_ref().is_some_and(Json::truthy) && self.bindings_original.is_none() {
+            self.bindings_original.clone_from(&bindings);
+        }
+        self.bindings_enabled = bindings.is_some();
+        (if bindings.is_some() { "" } else { "This needs a newer apex-analog." }).clone_into(&mut self.bindings_tip);
+        if bindings.is_none() && self.mode == "bindings" {
+            self.set_mode("actuation");
+        }
+    }
+
+    pub(super) fn lost(&mut self, error: &KeyboardError) {
+        self.content = false;
+        self.save_enabled = false;
+        "Keyboard not reachable".clone_into(&mut self.connection);
+        self.firmware.clear();
+        self.retry = true;
+        self.status.say(error.to_string(), "bad");
+    }
+
+    fn set_cap_live(&mut self, name: &str, live: bool) {
+        self.cap_mut(name).inert = !live;
+        if !live {
+            self.picked.remove(name);
+        }
+    }
+
+    pub(super) fn show_caps(&mut self) {
+        if self.mode == "bindings" && self.bindings.as_ref().is_some_and(Json::truthy) {
+            self.show_binding_caps();
+        } else {
+            self.show_actuation_caps();
+        }
+    }
+
+    fn show_actuation_caps(&mut self) {
+        let names: Vec<String> = self.caps.iter().map(|(n, _)| n.clone()).collect();
+        for name in names {
+            let key = self.settings.get(&name).cloned().filter(truthy);
+            self.set_cap_live(&name, key.is_some());
+            let Some(key) = key else {
+                let cap = self.cap_mut(&name);
+                cap.set_detail("", None, false);
+                cap.tip.clear();
+                continue;
+            };
+            let mm = key_depth(&key);
+            let rapid = key["mode"].as_i64() == Some(RAPID_TRIGGER_MODE);
+            let shortcut = self.shortcuts.get(&name).filter(|s| truthy(s)).map(py_text);
+            let distance = key
+                .get("rapid_distance")
+                .filter(|d| truthy(d))
+                .map(|d| format!(" at {} mm", py_g(d.as_f64().unwrap_or(0.0))));
+            let press = key["press"].as_f64().unwrap_or(0.0);
+            let cap = self.cap_mut(&name);
+            cap.fires_at = Some(press);
+            cap.set_detail(
+                format!("{mm:.1}{}", if rapid { " R" } else { "" }),
+                Some(press / TRAVEL_MM),
+                rapid || shortcut.is_some(),
+            );
+            let rapid_tip =
+                if rapid { format!(", rapid trigger{}", distance.unwrap_or_default()) } else { String::new() };
+            let shortcut_tip = shortcut.map(|s| format!(". With the SteelSeries key: {s}")).unwrap_or_default();
+            cap.tip = format!("Fires at {mm:.1} mm{rapid_tip}{shortcut_tip}");
+        }
+    }
+
+    pub(super) fn bind_layer_name(&self) -> String {
+        self.bind_layer.value().cloned().unwrap_or_default()
+    }
+
+    /// This key's binding on a layer (the picked one when None), or None if it can't have one there.
+    pub(super) fn binding_entry(&self, name: &str, layer: Option<&str>) -> Option<Json> {
+        let layer = layer.map_or_else(|| self.bind_layer_name(), str::to_owned);
+        let bindings = self.bindings.as_ref().filter(|b| b.truthy())?;
+        let table =
+            if matches!(name, "WHEEL_UP" | "WHEEL_DOWN") { at(bindings, "wheel") } else { at(bindings, "layers") };
+        table.get(&layer)?.get(name).cloned()
+    }
+
+    fn show_binding_caps(&mut self) {
+        let layer = self.bind_layer_name();
+        let when = BIND_LAYERS[self.bind_layer.index.unwrap_or(0)].0;
+        let names: Vec<String> = self.caps.iter().map(|(n, _)| n.clone()).collect();
+        for name in names {
+            let entry = self.binding_entry(&name, Some(&layer));
+            self.set_cap_live(&name, entry.is_some());
+            let cap = self.cap_mut(&name);
+            if let Some(entry) = entry.filter(Json::truthy) {
+                let default = at(&entry, "default").truthy();
+                cap.set_detail(binding_label(&entry, &layer), None, !default);
+                let action = at(&entry, "action").py_str();
+                let action =
+                    if action.starts_with("builtin:") { "one of the keyboard's own functions" } else { &action };
+                let changed = if default { "" } else { " (changed)" };
+                cap.tip = format!("{when}: {action}{changed}");
+            } else {
+                cap.set_detail("", None, false);
+                (if layer == "deep" { "No sensor, so no deeper press" } else { "" }).clone_into(&mut cap.tip);
+            }
+        }
+    }
+
+    pub fn set_mode(&mut self, mode: &str) {
+        let mode = if mode == "bindings" && self.bindings.as_ref().is_some_and(Json::truthy) {
+            "bindings"
+        } else {
+            "actuation"
+        };
+        self.mode = mode;
+        self.picked.clear();
+        self.bind_control = None;
+        self.bind_other.index = Some(0);
+        self.show_caps();
+        self.selection_changed();
+    }
+
+    fn show_jobs(&mut self, jobs: &[Job]) {
+        let running: Vec<&Job> = jobs.iter().filter(|j| j.on).collect();
+        self.show_effect(running.iter().find(|j| j.name == "lights").map(|j| j.command.as_str()));
+        for (name, on) in &mut self.features {
+            *on = running.iter().any(|j| j.name == *name);
+        }
+        (if running.is_empty() { "Nothing else is running." } else { "" }).clone_into(&mut self.jobs_label);
+        self.turn_off = running.iter().map(|j| (j.name.clone(), j.command.clone())).collect();
+    }
+
+    /// Show the lighting that's really running, not just the last thing picked here.
+    fn show_effect(&mut self, command: Option<&str>) {
+        let words: Vec<&str> = command.map(|c| c.split_whitespace().collect()).unwrap_or_default();
+        let plain: Vec<&str> = words.iter().copied().filter(|w| !is_hex_color(w) && *w != "--color").collect();
+        self.effect.index = Some(0);
+        for (i, (_, args, _)) in EFFECTS.iter().enumerate() {
+            if args.is_some_and(|a| !words.is_empty() && a == plain.as_slice()) {
+                self.effect.index = Some(i);
+            }
+        }
+        if let Some(at) = words.iter().position(|w| *w == "--color") {
+            if let Some(color) = words.get(at + 1) {
+                self.effect_color = color.to_lowercase();
+            }
+        }
+    }
+
+    /// An effect picked: its own pressed-key colour, when it has one.
+    pub fn effect_picked(&mut self) {
+        if let Some(default) = self.effect.value().and_then(|i| EFFECTS[*i].2) {
+            default.clone_into(&mut self.effect_color);
+        }
+    }
+
+    /// Whether the picked effect takes a pressed-key colour.
+    pub fn effect_has_color(&self) -> bool {
+        self.effect.value().is_some_and(|i| EFFECTS[*i].2.is_some())
+    }
+}
+
+fn is_hex_color(word: &str) -> bool {
+    word.len() == 6 && word.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// A JSON value as Python's `str()` shows it in an f-string.
+pub fn py_text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => "None".to_owned(),
+        Value::Bool(b) => if *b { "True" } else { "False" }.to_owned(),
+        other => other.to_string(),
+    }
+}

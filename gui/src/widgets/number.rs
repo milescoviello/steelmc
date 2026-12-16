@@ -28,10 +28,11 @@ impl Spin {
         Some(self.fit(number))
     }
 
-    /// In range and rounded to the decimals shown, as Qt keeps it.
+    /// In range and rounded to the decimals shown, as Qt keeps it: through the text it would show, so 0.35 (just
+    /// under, in binary) is 0.3.
     pub fn fit(&self, value: f64) -> f64 {
-        let scale = 10f64.powi(self.decimals as i32);
-        ((value * scale).round() / scale).clamp(self.min, self.max)
+        let shown: f64 = format!("{:.*}", self.decimals, value.clamp(self.min, self.max)).parse().unwrap_or(self.min);
+        shown.clamp(self.min, self.max)
     }
 }
 

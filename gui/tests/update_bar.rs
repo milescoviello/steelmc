@@ -59,10 +59,10 @@ fn step(b: &mut UpdateBar, state: &Arc<Mutex<State>>, s: &Value) {
     }
 }
 
-fn run(case: &Value) -> Vec<String> {
+fn run(start: &Map<String, Value>, case: &Value) -> Vec<String> {
     let state = Arc::new(Mutex::new(State::default()));
     let mut b = bar(&state);
-    let mut shown = Map::new();
+    let mut shown = start.clone();
     let mut problems = Vec::new();
     for (i, recorded) in case["steps"].as_array().unwrap().iter().enumerate() {
         if i > 0 {
@@ -85,5 +85,5 @@ fn run(case: &Value) -> Vec<String> {
 #[test]
 fn every_recorded_update_bar_case() {
     let recording = support::load("update_bar.json");
-    support::check_all(&recording.cases, run);
+    support::check_all(&recording.cases, |case| run(&recording.start, case));
 }

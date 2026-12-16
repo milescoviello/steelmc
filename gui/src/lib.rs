@@ -4,6 +4,7 @@
 pub mod ask;
 pub mod font;
 pub mod headset;
+pub mod keyboard;
 pub mod layout;
 pub mod mouse;
 pub mod other;
@@ -16,6 +17,9 @@ pub mod widgets;
 
 use eframe::egui::{self, Align2, CentralPanel, Context, Frame, Rect, Sense, pos2, vec2};
 use headset::{HeadsetDevice, HeadsetPage};
+use keyboard::KeyboardPage;
+use keyboard::device::KeyboardDevice;
+use keyboard::screen::Screen;
 use mouse::{MouseDevice, MousePage};
 use other::{DevicesPage, GearDevices};
 use runner::Runner;
@@ -28,6 +32,9 @@ const TAB_HEIGHT: f32 = 38.0;
 /// The devices the window talks to. The real ones, or stand-ins for tests and screenshots.
 pub struct Devices {
     pub mouse: Box<dyn MouseDevice>,
+    pub keyboard: Box<dyn KeyboardDevice>,
+    /// The keyboard's screen, through apex-oledd.
+    pub screen: Box<dyn Screen>,
     pub headset: Box<dyn HeadsetDevice>,
     pub gear: Box<dyn GearDevices>,
     /// What was last set on a product through the Other devices page.
@@ -40,6 +47,8 @@ impl Devices {
     pub fn real() -> Devices {
         Devices {
             mouse: Box::new(mouse::device::Aerox9),
+            keyboard: Box::new(keyboard::device::Analog::find()),
+            screen: Box::new(keyboard::screen::Oledd::new()),
             headset: Box::new(headset::device::Arctis9),
             gear: Box::new(other::device::Steelmc::new()),
             remembered: Box::new(other::device::last_set),
@@ -63,14 +72,18 @@ fn open_url(url: &str) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     Mouse,
+    Keyboard,
     Headset,
     Other,
 }
 
-const TABS: [(Tab, &str); 3] = [(Tab::Mouse, "Mouse"), (Tab::Headset, "Headset"), (Tab::Other, "Other devices")];
+const TABS: [(Tab, &str); 4] =
+    [(Tab::Mouse, "Mouse"), (Tab::Keyboard, "Keyboard"), (Tab::Headset, "Headset"), (Tab::Other, "Other devices")];
 
 pub struct App {
     pub mouse: MousePage,
+    pub keyboard: KeyboardPage,
+    keyboard_drawn: keyboard::view::Drawn,
     pub headset: HeadsetPage,
     pub other: DevicesPage,
     pub update_bar: UpdateBar,
@@ -86,16 +99,21 @@ impl App {
             move || ctx.request_repaint()
         };
         let mut mouse = MousePage::new(Runner::thread(devices.mouse, wake()), ask::Confirm::Ask);
+        let stream = devices.keyboard.stream_command();
+        let (keys, screen) = (Runner::thread(devices.keyboard, wake()), Runner::thread(devices.screen, wake()));
+        let mut keyboard = KeyboardPage::new(keys, screen, ask::Confirm::Ask, stream);
         let mut headset = HeadsetPage::new(Runner::thread(devices.headset, wake()), ask::Confirm::Ask);
         let runner = Runner::thread(devices.gear, wake());
         let mut other = DevicesPage::new(runner, ask::Confirm::Ask, Box::new(open_url), devices.remembered);
         mouse.refresh();
+        keyboard.refresh();
         headset.refresh();
         other.refresh();
         let launch: update::Launch = Box::new(update::launch_steelmc_update);
         let mut update_bar = UpdateBar::new(Runner::thread(devices.updates, wake()), Box::new(update::dismiss), launch);
         update_bar.look();
-        App { mouse, headset, other, update_bar, tab: Tab::Mouse }
+        let keyboard_drawn = keyboard::view::Drawn::default();
+        App { mouse, keyboard, keyboard_drawn, headset, other, update_bar, tab: Tab::Mouse }
     }
 
     /// The tab bar, `top` points down (under the update notice, when it's showing).
@@ -137,6 +155,7 @@ impl eframe::App for App {
             );
             layout::at(ui, page, |ui| match self.tab {
                 Tab::Mouse => self.mouse.show(ui),
+                Tab::Keyboard => self.keyboard.show(ui, &mut self.keyboard_drawn),
                 Tab::Headset => self.headset.show(ui),
                 Tab::Other => self.other.show(ui),
             });
@@ -145,7 +164,11 @@ impl eframe::App for App {
         if self.update_bar.tick() {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
-        let next = [self.mouse.tick(self.tab == Tab::Mouse), self.headset.tick(self.tab == Tab::Headset)];
+        let next = [
+            self.mouse.tick(self.tab == Tab::Mouse),
+            self.keyboard.tick(self.tab == Tab::Keyboard),
+            self.headset.tick(self.tab == Tab::Headset),
+        ];
         if let Some(at) = next.into_iter().flatten().min() {
             ctx.request_repaint_after(at.saturating_duration_since(std::time::Instant::now()));
         }
