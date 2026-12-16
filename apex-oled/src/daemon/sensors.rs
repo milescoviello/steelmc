@@ -223,6 +223,11 @@ impl<'h> Sensors<'h> {
         self.slow.lock().expect("the slow reads").session
     }
 
+    /// Whether gamemoded says a game asked for it.
+    pub fn gamemode(&self) -> bool {
+        self.slow.lock().expect("the slow reads").gamemode
+    }
+
     pub fn home_disk(&self) -> Option<(u64, u64)> {
         self.host.home_disk()
     }

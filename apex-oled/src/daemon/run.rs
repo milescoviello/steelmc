@@ -2,6 +2,7 @@
 //! keyboard that's unplugged.
 
 use super::draw::compose;
+use super::game::{Game, MangoHud};
 use super::idle;
 use super::layout::Fonts;
 use super::nowplaying::{Lyrics, Video};
@@ -17,6 +18,8 @@ use steelmc_hid::{OpenError, Transport};
 pub enum Kind {
     /// Frames pushed over the socket; above everything.
     Notify,
+    /// Frame rate, GPU, CPU and paging while a game runs.
+    Game,
     /// A video in step with the track playing.
     Video,
     /// The current synced lyric, or the now-playing card.
@@ -29,6 +32,7 @@ impl Kind {
     pub fn name(self) -> &'static str {
         match self {
             Kind::Notify => "notify",
+            Kind::Game => "game",
             Kind::Video => "video",
             Kind::Lyrics => "lyrics",
             Kind::Idle => "idle",
@@ -38,6 +42,7 @@ impl Kind {
     pub fn fps(self) -> f64 {
         match self {
             Kind::Notify => 10.0,
+            Kind::Game => 2.0,
             Kind::Video => 30.0,
             Kind::Lyrics => 15.0,
             Kind::Idle => 1.0,
@@ -48,7 +53,7 @@ impl Kind {
 /// Every source there is, highest priority first (the config can reorder them).
 pub fn sources(config: &Json, only: Option<&str>) -> Result<Vec<Kind>, String> {
     let priority = |k: Kind| config.get("sources").and_then(|s| s.get(k.name())).and_then(Json::as_f64).unwrap_or(0.0);
-    let mut kinds = vec![Kind::Notify, Kind::Video, Kind::Lyrics, Kind::Idle];
+    let mut kinds = vec![Kind::Notify, Kind::Game, Kind::Video, Kind::Lyrics, Kind::Idle];
     kinds.sort_by(|a, b| priority(*b).total_cmp(&priority(*a)));
     if let Some(only) = only {
         let wanted: Vec<&str> = only.split(',').collect();
@@ -133,20 +138,26 @@ fn os_error(e: &std::io::Error) -> String {
 /// The views that keep something between frames.
 #[derive(Debug)]
 pub struct Views {
+    pub game: Game,
     pub lyrics: Lyrics,
     pub video: Video,
 }
 
 impl Views {
-    /// The views, reading the nowplaying daemon's state from `nowplaying`.
-    pub fn new(nowplaying: &Path) -> Views {
-        Views { lyrics: Lyrics::new(nowplaying.to_owned()), video: Video::new(nowplaying.to_owned()) }
+    /// The views, reading the nowplaying daemon's state from `nowplaying` and MangoHud's logs from `mangohud`.
+    pub fn new(nowplaying: &Path, mangohud: &Path) -> Views {
+        Views {
+            game: Game::new(MangoHud::new(mangohud.to_owned())),
+            lyrics: Lyrics::new(nowplaying.to_owned()),
+            video: Video::new(nowplaying.to_owned()),
+        }
     }
 
     /// Whether the source has something to show now.
-    pub fn active(&mut self, kind: Kind, state: &mut State, config: &Json, now: f64) -> bool {
+    pub fn active(&mut self, kind: Kind, state: &mut State, sensors: &Sensors<'_>, config: &Json, now: f64) -> bool {
         match kind {
             Kind::Notify => state.notify.active(now),
+            Kind::Game => self.game.active(now, config, sensors),
             Kind::Video => self.video.active(now, config),
             Kind::Lyrics => self.lyrics.active(now, config),
             Kind::Idle => true,
@@ -155,8 +166,15 @@ impl Views {
 }
 
 /// The source names active now, as `status` lists them.
-pub fn actives(sources: &[Kind], state: &mut State, views: &mut Views, config: &Json, now: f64) -> Vec<String> {
-    sources.iter().filter(|k| views.active(**k, state, config, now)).map(|k| k.name().to_owned()).collect()
+pub fn actives(
+    sources: &[Kind],
+    state: &mut State,
+    views: &mut Views,
+    sensors: &Sensors<'_>,
+    config: &Json,
+    now: f64,
+) -> Vec<String> {
+    sources.iter().filter(|k| views.active(**k, state, sensors, config, now)).map(|k| k.name().to_owned()).collect()
 }
 
 /// What a step needs from the daemon: its state and config, and what the sources draw with.
@@ -172,12 +190,15 @@ pub struct Daemon<'a, 'h, 't, 'f> {
 
 impl Daemon<'_, '_, '_, '_> {
     fn active(&mut self, kind: Kind, now: f64) -> bool {
-        self.views.active(kind, self.state, self.config, now)
+        self.views.active(kind, self.state, self.sensors, self.config, now)
     }
 
     fn render(&mut self, kind: Kind, now: f64) -> Result<Option<Frame>, String> {
         match kind {
             Kind::Notify => Ok(self.state.notify.frame()),
+            Kind::Game => {
+                self.views.game.render(now, self.config, self.fonts, self.sensors).map(|c| Some(Frame::Canvas(c)))
+            }
             Kind::Video => Ok(self.views.video.render(now, self.config).map(|fb| Frame::Packed(Box::new(fb)))),
             Kind::Lyrics => self.views.lyrics.render(now, self.config, self.fonts).map(|c| c.map(Frame::Canvas)),
             Kind::Idle => idle::render(self.sensors, self.config, self.fonts).map(|c| Some(Frame::Canvas(c))),
