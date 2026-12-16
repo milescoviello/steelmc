@@ -316,9 +316,9 @@ so both come out the same. Their cases are skipped where `libturbojpeg`, or
 fontconfig says about them. `make_unicode_tables.py` writes the Unicode
 properties the layout reads, from Python's `unicodedata`.
 
-`apex-oledd` follows in parts; the Rust one so far has the socket,
-notifications, every view (idle, game, model, lyrics, video), blanking and
-releasing the panel, but not yet the hotkeys or absence detection.
+`apex-oledd` is in Rust too: the socket, notifications, every view (idle,
+game, model, lyrics, video), blanking, releasing the panel, the hotkeys and
+absence detection.
 `cargo test -p apex-oled --test daemon` checks it against what
 `record_daemon_fixtures.py` recorded from the Python daemon: wrapping and
 fitting text, rows, bars, the burn-in shift, cover art from every test picture
@@ -328,7 +328,9 @@ frame for each position, MangoHud's frame rate over logs written, cut off,
 gone stale and pruned, the model view over scripted Strata and llama-server
 answers (and none), the config, the sensors, idle and game views (against a
 made-up `/proc` and `/sys` with stand-ins for nvidia-smi, loginctl and
-gamemoded), and the daemon's own loop on a scripted timeline: socket commands,
+gamemoded), input devices (capability bitmaps from real ones, which count as a
+person, which reads are input, hotkeys over a recorded event stream, and
+absence over FIFOs standing in for device nodes), and the daemon's own loop on a scripted timeline: socket commands,
 a locked session, an unplugged keyboard, gamemode, MangoHud logs and the music
 player's state at set times, and every frame it sends, when.
 

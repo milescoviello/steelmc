@@ -140,6 +140,7 @@ def cases():
     out += video_cases(cfg)
     out.append(mangohud_case())
     out += [qwen_case(fonts, *case) for case in QWEN_CASES]
+    out += input_cases()
     for n in (0, 999, 999.5, 1000, 1499, 1500, 2500, 201234, 999999, 1000000, 1449999, 1450000, 23456789):
         out.append({"call": "si_k", "args": {"n": n}, "result": oledd.si_k(n)})
     for secs in (-5, 0, 42.9, 59, 60, 185, 599, 600, 3599, 3600, 3725.5, 90061):
@@ -322,6 +323,187 @@ def mangohud_case():
             write_logs(folder, logs)
             results.append([mango.read(now), sorted(os.listdir(folder))])
     return {"call": "mangohud", "args": {"steps": MANGOHUD_STEPS}, "result": results}
+
+
+# (node, name, key, rel, props, a person's?): capability bitmaps as real devices print them
+DEVICES = [
+    ("event0", "Lid Switch", "0", "0", "0", False),
+    ("event1", "Power Button", "8000 10000000000000 0", "0", "0", False),
+    ("event3", "AT Translated Set 2 keyboard", "402000007 ff803078f800d001 feffffdfffcfffff fffffffffffffffe", "0", "0",
+     True),
+    ("event5", "GXTP5100:00 27C6:01E0 Touchpad", "e520 10000 0 0 0 0", "0", "5", True),
+    ("event9", "Video Bus", "3e000b00000000 0 0 0", "0", "0", False),
+    ("event17", "SteelSeries Aerox 9 Wireless", "ff0000 0 0 0 0", "1943", "0", True),
+    ("event22", "sof-hda-dsp Headphone", "40 0 0 0 0 0 0 1000000000 c000000000000 0", "0", "0", False),
+    ("event24", "SteelSeries Apex Pro Gen 3 Consumer Control", "1 0 0 0 0", "0", "0", False),
+    ("event26", "SteelSeries Apex Pro Gen 3", "1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe", "0",
+     "0", True),
+    ("event257", "AirPods Max (AVRCP)",
+     "2fc800 145200000000 0 10300 49e800000c00 e16800000000f f810000010000ffc", "0", "0", False),
+    ("event40", "Xbox Wireless Controller", "7fdb000000000000 0 0 0 0", "0", "0", True),
+    ("event41", "Controller Motion Sensors", "0", "0", "40", False),
+    ("event42", "Pad With Sensors Built In", "7fdb000000000000 0 0 0 0", "0", "40", False),
+    ("event12", "ydotoold virtual device", "ffffffffff 0 fffffffffffffffe", "147", "0", False),
+    ("event30", "Mouse passthrough", "ff0000 0 0 0 0", "1943", "0", False),
+    ("event43", "Sunshine X-Box One (virtual) pad", "7fdb000000000000 0 0 0 0", "0", "0", False),
+    ("event50", "  Spaced  Name\t", "ffffffffff 0 0 0 0", "0", "0", True),
+    ("event51", "Odd Bitmap", "zz 1", "0", "0x10", False),
+]
+
+
+def input_files(devices=DEVICES):
+    """The made-up /sys/class/input the devices above make, as files."""
+    files = {}
+    for node, name, key, rel, props, _ in devices:
+        base = f"/sys/class/input/{node}/device/"
+        files.update({base + "name": name + "\n", base + "capabilities/key": key + "\n",
+                      base + "capabilities/rel": rel + "\n", base + "properties": props + "\n"})
+    return files
+
+
+def event(etype, code, value):
+    return oledd.Presence.EVENT.pack(0, 0, etype, code, value)
+
+
+SYN = event(0, 0, 0)
+HOTKEY_CONFIGS = [
+    None,
+    {"modifier": "LeftMeta", "bindings": {"o": "cycle", "F1": "mode:idle", "nonsense": "mode:idle", "9": "blank",
+                                          "f12": "mode:game", "O": "blank", "f0": "x", "f+1": "x", "Space": "mode:"}},
+    {"modifier": "hyper", "bindings": {"a": "cycle"}},
+    {"bindings": {}},
+    {"modifier": "rightalt", "bindings": {"q": 7}},
+]
+# what the keyboard sends: the modifier down, keys, autorepeat, the modifier up, other event types
+HOTKEY_STREAM = b"".join([
+    event(1, 24, 1), SYN, event(1, 126, 1), event(1, 24, 1), event(1, 24, 2), event(1, 24, 0), SYN,
+    event(1, 23, 1), event(1, 38, 1), event(1, 59, 1), event(1, 125, 1), event(4, 4, 30), event(1, 24, 1),
+    event(1, 10, 1), event(1, 88, 1), event(1, 57, 1), event(1, 125, 0), event(1, 24, 1), event(1, 100, 1),
+    event(1, 16, 1), event(1, 126, 0), event(1, 30, 1), event(1, 126, 2), event(1, 24, 1), event(1, 30, 1),
+]) + b"\x01" * 7
+
+
+def input_cases():
+    """Capability bitmaps, which devices count as a person, which reads are input, the hotkeys' bindings, keyboard and
+    actions, against a made-up /sys/class/input and recorded event streams."""
+    out = []
+    root = tempfile.mkdtemp(prefix="apex-oledd-input-")
+    files = input_files()
+    place(root, files)
+    patches = made_up_system(root)
+    for patch in patches:
+        patch.start()
+    try:
+        for node, *_ in DEVICES:
+            for what in ("capabilities/key", "capabilities/rel", "properties"):
+                caps = oledd.evdev_caps(f"/sys/class/input/{node}", what)
+                out.append({"call": "evdev_caps", "args": {"files": files, "node": node, "what": what},
+                            "result": [n for n in range(caps.bit_length()) if caps >> n & 1]})
+        for ignore in (oledd.DEFAULTS["display"]["afk_ignore"], [], ["XBOX", ""]):
+            for node, *_ in DEVICES:
+                out.append({"call": "presence_wanted", "args": {"files": files, "node": node, "ignore": ignore},
+                            "result": oledd.Presence.wanted(f"/sys/class/input/{node}", [s.lower() for s in ignore if s])})
+        for config in HOTKEY_CONFIGS:
+            cfg = oledd.load_config("/nonexistent")
+            cfg["hotkeys"].update(config or {})
+            keys = oledd.Hotkeys(types.SimpleNamespace(cfg=cfg), lambda a: None)
+            fired, done = [], [False]
+            r, w = os.pipe()
+            os.write(w, HOTKEY_STREAM)
+            os.close(w)
+            real_read = os.read
+
+            def read(fd, n):
+                data = real_read(fd, n)
+                done[0] = done[0] or not data
+                return data
+            keys.ctx = types.SimpleNamespace(cfg=cfg, stop=types.SimpleNamespace(is_set=lambda: done[0],
+                                                                                 wait=lambda t: True))
+            keys.on_action = fired.append
+            with mock.patch.object(oledd.Hotkeys, "find_keyboard", staticmethod(lambda: "/fake/event26")), \
+                    mock.patch("os.open", lambda *a: r), mock.patch("os.read", read):
+                keys.run()
+            with contextlib.suppress(OSError):
+                os.close(r)  # run() closes it, unless nothing is bound
+            # the bindings as pairs: their order matters, and a JSON object's keys may not keep theirs
+            pairs = list(cfg["hotkeys"]["bindings"].items())
+            args = {"modifier": cfg["hotkeys"]["modifier"], "bindings": pairs, "stream": HOTKEY_STREAM.hex()}
+            out.append({"call": "hotkeys", "args": args,
+                        "result": {"modifier": keys.mod, "bindings": [[c, str(a)] for c, a in keys.bindings.items()],
+                                   "fired": [str(a) for a in fired]}})
+        for name, drop in (("both", []), ("no-key-a", ["event26"]), ("none", ["event24", "event26"])):
+            shown = {p: t for p, t in files.items() if not any(f"/{d}/" in p for d in drop)}
+            place(root, {p: None for p in files})
+            place(root, shown)
+            out.append({"call": "find_keyboard", "args": {"files": shown, "name": name},
+                        "result": oledd.Hotkeys.find_keyboard()})
+        place(root, files)
+        for name, data in [
+            ("key down", event(4, 4, 30) + event(1, 30, 1) + SYN), ("key up", event(1, 30, 0) + SYN),
+            ("autorepeat only", event(1, 30, 2) + SYN + event(1, 30, 2) + SYN),
+            ("mouse motion", event(2, 0, -3) + event(2, 1, 1) + SYN), ("stick or touch", event(3, 0, 1200) + SYN),
+            ("sync and scancodes only", SYN + event(4, 4, 30) + SYN), ("empty read", b""),
+            ("trailing partial event", event(1, 30, 1) + b"\x00" * 7), ("partial key only", event(1, 30, 1)[:20]),
+        ]:
+            out.append({"call": "is_input", "args": {"name": name, "data": data.hex()},
+                        "result": oledd.Presence.is_input(data)})
+        out.append(presence_case(files))
+    finally:
+        for patch in reversed(patches):
+            patch.stop()
+        shutil.rmtree(root)
+    return out
+
+
+def presence_case(files):
+    """Presence over a run of scans and reads, its nodes FIFOs in a folder of their own so writes reach it as input."""
+    dev = tempfile.mkdtemp(prefix="apex-oledd-dev-")
+    clock, logs, writers = [100.0], [], {}
+    with mock.patch("time.monotonic", lambda: clock[0]):
+        p = oledd.Presence(types.SimpleNamespace(), 5, ["ydotoold", "passthrough", "sunshine"],
+                           lambda m: logs.append(m.replace(dev, "$DEV")))
+        p.DEV = dev
+        results = []
+
+        def note(step, extra=None):
+            results.append({"step": step, "watching": [n.replace(dev, "$DEV") for n in p.fds], "logs": logs[:],
+                            "away": p.away(), "idle_for": round(p.idle_for(), 3), **(extra or {})})
+            logs.clear()
+
+        def writer(node):
+            writers[node] = os.open(os.path.join(dev, node), os.O_WRONLY | os.O_NONBLOCK)
+
+        try:
+            p.scan()
+            note("scan, no nodes")
+            for node, *_ in DEVICES:
+                os.mkfifo(os.path.join(dev, node))
+            clock[0] = 103.0
+            p.scan()
+            for node in ("event3", "event17", "event26"):
+                writer(node)
+            note("scan, nodes made")
+            clock[0] = 150.0
+            p.scan()
+            note("scan again")
+            os.write(writers["event26"], event(1, 30, 1) + SYN)
+            note("drain a keypress", {"input": p.drain(list(p.fds.values()))})
+            os.write(writers["event17"], event(1, 30, 2) + SYN)
+            note("drain autorepeat", {"input": p.drain(list(p.fds.values()))})
+            clock[0] = 403.0
+            note("five minutes on")
+            os.close(writers.pop("event26"))
+            os.write(writers["event3"], event(2, 0, 4))
+            note("unplug and motion", {"input": p.drain(list(p.fds.values()))})
+            clock[0] = 404.0
+            p.scan()
+            note("rescan finds it again")
+        finally:
+            p.close()
+            for fd in writers.values():
+                os.close(fd)
+            shutil.rmtree(dev)
+    return {"call": "presence", "args": {"files": files}, "result": results}
 
 
 HEALTH, METRICS, SLOTS = ("http://127.0.0.1:8099/health", "http://127.0.0.1:8099/metrics",
@@ -857,6 +1039,7 @@ def loop_case(name, events, end, extra=None, only=None):
         mock.patch.object(oledd.VideoSource.__init__, "__defaults__", (nowplaying,)),
         mock.patch.object(threading.Thread, "start", lambda self: None),
         mock.patch("signal.signal", lambda *a: None), mock.patch("time.time", lambda: timeline.now),
+        mock.patch("time.monotonic", lambda: timeline.now - 900.0),
         mock.patch("os.open", lambda path, flags, *r: fd if str(path).startswith("/dev/hidraw") else os.open(path, flags, *r)),
         mock.patch("os.close", lambda f: None if f == fd else os.close(f)), mock.patch("fcntl.ioctl", ioctl),
         mock.patch.object(apex, "glob", types.SimpleNamespace(
@@ -864,7 +1047,8 @@ def loop_case(name, events, end, extra=None, only=None):
         mock.patch.object(apex, "open", lambda p, *a, **k: open(sys_path(p), *a, **k), create=True),
     ]
     root = os.path.join(folder, "root")
-    place(root, BASE)
+    base = {**BASE, **input_files()}
+    place(root, base)
     patches += made_up_system(root)
     out = io.StringIO()
     try:
@@ -876,7 +1060,7 @@ def loop_case(name, events, end, extra=None, only=None):
         for patch in reversed(patches):
             patch.stop()
         shutil.rmtree(folder)
-    return {"call": "loop", "args": {"name": name, "base": BASE, "events": events, "end": end, "config": config,
+    return {"call": "loop", "args": {"name": name, "base": base, "events": events, "end": end, "config": config,
                                      "only": only},
             "result": {"log": out.getvalue(), "sent": sent, "replies": replies}}
 
@@ -927,6 +1111,10 @@ LOOPS = [
                   (1003.0, "cmd", {"cmd": "status"})], 1008.0),
     ("gamemode", [(1000.5, "gamemode", True), (1002.0, "cmd", {"cmd": "status"}), (1003.0, "gamemode", False)],
      1005.0),
+    ("hotkeys-and-afk", [(1003.0, "cmd", {"cmd": "status"})], 1004.0,
+     {"hotkeys": {"enabled": True}, "display": {"afk_minutes": 2.5}}),
+    ("nothing-bound", [(1001.0, "cmd", {"cmd": "status"})], 1002.0,
+     {"hotkeys": {"enabled": True, "modifier": "RightAlt", "bindings": {}}, "display": {"afk_minutes": "soon"}}),
 ]
 
 
