@@ -9,10 +9,9 @@ steelmc configures SteelSeries gear on Linux with no vendor software: one app pl
 
 ## Check before every push
 
-`./check.sh` (every tool's hardware-independent tests, with `DeprecationWarning` as an error, then `cargo fmt`,
-`cargo clippy` with warnings as errors and `cargo test`) must pass. CI runs the same tests on Python 3.14 and 3.15,
-plus the GUI, an install into a scratch root, and a build on the oldest supported Rust (`rust-version` in
-`Cargo.toml`).
+`./check.sh` (`cargo fmt`, `cargo clippy` with warnings as errors, and `cargo test`, which covers every tool and the
+app without hardware) must pass. CI runs the same, plus an install into a scratch root with the app opened from it,
+and a build on the oldest supported Rust (`rust-version` in `Cargo.toml`).
 
 ## Rules
 
@@ -30,11 +29,10 @@ plus the GUI, an install into a scratch root, and a build on the oldest supporte
 - Every function does what it says or fails with a clear error. No fake success, no silent fallback.
 - Short functions and files, clear names, comments only where useful. No dead code. No TODOs: open an issue.
 - Every fixed bug gets a regression test.
-- The tools are moving from Python to Rust (#20). A Rust tool replaces its Python one only when it sends the same
-  reports and prints the same output for every recorded case (`<tool>/tests/*.json`, recorded from the Python by
-  `<tool>/record_fixtures.py` with `hid/record.py`). Then the Python goes, and its recordings stay as the reference: a
-  change in behaviour changes the Rust and the recorded case together. `unsafe` lives only in `hid/`, each block with a
-  `SAFETY:` comment.
+- The tools and the app moved from Python to Rust (#20). Each Rust one took over only once it sent the same reports and
+  showed the same output for every case recorded from the Python (`<tool>/tests/*.json`). Those recordings stay as the
+  reference: a change in behaviour changes the Rust and the recorded case together. `unsafe` lives only in `hid/`, each
+  block with a `SAFETY:` comment.
 
 ## GitHub workflow
 

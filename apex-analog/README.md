@@ -168,11 +168,11 @@ echo '{"W": "FF0000", "ESC": [0, 255, 0]}' | apex-analog paint --stay
 my-program | apex-analog paint          # one JSON object per line. {"all": "000000"} and {"clear": true} work too
 ```
 
-```python
-with Keyboard() as kb:
-    kb.set_colors({"W": (255, 0, 0), "F1": (0, 0, 255)})
-    kb.set_all_colors(0, 0, 0)
-    kb.clear_colors()
+```rust
+let mut kb = apex_analog::Keyboard::open()?;   // the `apex_analog` crate, from a Rust program
+kb.set_colors(&[("W".into(), [255, 0, 0]), ("F1".into(), [0, 0, 255])])?;
+kb.set_all_colors(0, 0, 0)?;
+kb.clear_colors()?;
 ```
 
 ## Change keyboard settings
@@ -367,7 +367,7 @@ apex-analog gamepad --watch          # stay in this terminal and show live value
 
 `apex-analog help` lists everything, `apex-analog help COMMAND` gives the details of one, and `apex-analog --version` prints the version.
 
-Python programs go through the daemon automatically if it's running, and talk to the keyboard directly if it isn't.
+Rust programs using the `apex_analog` crate go through the daemon automatically if it's running, and talk to the keyboard directly if it isn't.
 
 ## Limits
 

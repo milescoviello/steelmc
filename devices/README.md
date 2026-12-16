@@ -11,7 +11,7 @@ steelmc-devices --json
 
 It only reads what Linux already shows in `/sys`, and sends nothing to any device, so it's safe to run on anything.
 
-It's written in Rust: `./install.sh` builds it with cargo (Rust 1.85 or newer) into `~/.local/bin`, and asks once for the udev rule that lets it reach the devices without sudo. The definitions in `families/` and the catalog are built into the program. `steelmc_devices.py` and `gear.py` stay as the Python modules the app uses until it moves to Rust too.
+It's written in Rust: `./install.sh` builds it with cargo (Rust 1.85 or newer) into `~/.local/bin`, and asks once for the udev rule that lets it reach the devices without sudo. The definitions in `families/` and the catalog are built into the program.
 
 ## Settings for many more mice
 
@@ -72,11 +72,10 @@ After changing anything in `families/` or `catalog.json`:
 
 ```
 cargo run -q -p steelmc-devices -- udev-rules > devices/udev/70-steelmc-devices.rules
-python3 devices/record_fixtures.py   # what the Python does with it, for the Rust tests to match
 cargo test -p steelmc-devices
 ```
 
-No device is needed: `test_devices.py` and `test_gear.py` test the Python, and the Rust tests replay what `record_fixtures.py` recorded from it on a made-up `/sys`, with simulated devices, so both send the same reports and print the same output.
+No device is needed: the tests replay every case recorded from the earlier Python version (`tests/fixtures.json`) on a made-up `/sys`, with simulated devices. A change that alters a recorded case on purpose changes that case in the same commit.
 
 ## Devices that aren't supported yet
 

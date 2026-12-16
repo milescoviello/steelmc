@@ -6,7 +6,8 @@ pkgdesc="Configure SteelSeries mice, keyboards, headsets and more on Linux, with
 arch=('x86_64')
 url="https://github.com/milescoviello/steelmc"
 license=('MIT')
-depends=('python' 'pyside6' 'bash' 'libjpeg-turbo' 'freetype2' 'libraqm')
+depends=('bash' 'libjpeg-turbo' 'freetype2' 'libraqm' 'libxkbcommon' 'fontconfig' 'libglvnd' 'wayland'
+         'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon-x11')
 makedepends=('git' 'cargo')
 optdepends=('kdotool: switch setups by the focused window on KDE (apex-analog auto)'
             'libpulse: the music lighting effect (parec)'
@@ -37,9 +38,6 @@ build() {
 
 check() {
     cd steelmc
-    for dir in aerox arctis devices; do
-        (cd "$dir" && python -m unittest -q)
-    done
     RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target cargo test --workspace --frozen --quiet
 }
 

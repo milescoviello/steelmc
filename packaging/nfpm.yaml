@@ -31,17 +31,24 @@ contents:
     type: tree
 scripts:
   postinstall: packaging/scripts/postinstall.sh
-  preremove: packaging/scripts/preremove.sh
   postremove: packaging/scripts/postremove.sh
-# apex-oled loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs, for pictures and text
+# apex-oled loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs, for pictures and text. The app's window
+# loads xkbcommon, EGL and the Wayland client libraries on Wayland, GLX and the X11 ones on X11, and finds the
+# desktop's font with fontconfig's fc-match.
 overrides:
   deb:
-    depends: [python3, libturbojpeg0, libfreetype6, libraqm0]
-    # Ubuntu 24.04 has no PySide6 package; there the app says how to get it from PyPI
-    recommends: [python3-pyside6.qtwidgets]
+    depends: [libturbojpeg0, libfreetype6, libraqm0, libxkbcommon0, fontconfig,
+              libegl1, libwayland-client0, libwayland-egl1, libwayland-cursor0,
+              libgl1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon-x11-0]
   rpm:
-    # Fedora's names; openSUSE calls them libturbojpeg0, libfreetype6 and libraqm0
-    depends: [python3, "(turbojpeg or libturbojpeg0)", "(freetype or libfreetype6)", "(libraqm or libraqm0)"]
-    recommends: [python3-pyside6]
+    # Fedora's names; openSUSE calls them libturbojpeg0, libfreetype6 and libraqm0. The window's needs by file, which
+    # each distro's package provides under its own name.
+    depends: ["(turbojpeg or libturbojpeg0)", "(freetype or libfreetype6)", "(libraqm or libraqm0)",
+              "libxkbcommon.so.0()(64bit)", /usr/bin/fc-match,
+              "libEGL.so.1()(64bit)", "libwayland-client.so.0()(64bit)", "libwayland-egl.so.1()(64bit)",
+              "libwayland-cursor.so.0()(64bit)",
+              "libGL.so.1()(64bit)", "libX11.so.6()(64bit)", "libX11-xcb.so.1()(64bit)", "libxcb.so.1()(64bit)",
+              "libXcursor.so.1()(64bit)", "libXi.so.6()(64bit)", "libxkbcommon-x11.so.0()(64bit)"]
   archlinux:
-    depends: [python, pyside6, bash, libjpeg-turbo, freetype2, libraqm]
+    depends: [bash, libjpeg-turbo, freetype2, libraqm, libxkbcommon, fontconfig, libglvnd, wayland,
+              libx11, libxcb, libxcursor, libxi, libxkbcommon-x11]
