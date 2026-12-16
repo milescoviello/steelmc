@@ -101,7 +101,11 @@ impl App {
         let mut mouse = MousePage::new(Runner::thread(devices.mouse, wake()), ask::Confirm::Ask);
         let stream = devices.keyboard.stream_command();
         let (keys, screen) = (Runner::thread(devices.keyboard, wake()), Runner::thread(devices.screen, wake()));
-        let mut keyboard = KeyboardPage::new(keys, screen, ask::Confirm::Ask, stream);
+        let stream_wake: keyboard::stream::Wake = {
+            let ctx = ctx.clone();
+            std::sync::Arc::new(move || ctx.request_repaint())
+        };
+        let mut keyboard = KeyboardPage::new(keys, screen, ask::Confirm::Ask, stream, stream_wake);
         let mut headset = HeadsetPage::new(Runner::thread(devices.headset, wake()), ask::Confirm::Ask);
         let runner = Runner::thread(devices.gear, wake());
         let mut other = DevicesPage::new(runner, ask::Confirm::Ask, Box::new(open_url), devices.remembered);

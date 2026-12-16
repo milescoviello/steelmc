@@ -136,7 +136,7 @@ pub fn page(device: &Json) -> (steelmc_app::keyboard::KeyboardPage, Shared) {
     let keys = steelmc_app::runner::Runner::inline(Box::new(FakeKeyboard(state.clone())) as Box<dyn KeyboardDevice>);
     let screen = steelmc_app::runner::Runner::inline(Box::new(FakeScreen(state.clone())) as Box<dyn Screen>);
     let confirm = steelmc_app::ask::Confirm::Always(true);
-    let mut page = steelmc_app::keyboard::KeyboardPage::new(keys, screen, confirm, None);
+    let mut page = steelmc_app::keyboard::KeyboardPage::new(keys, screen, confirm, None, Arc::new(|| {}));
     page.refresh();
     page.pump();
     (page, state)

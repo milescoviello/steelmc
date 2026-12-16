@@ -1,14 +1,19 @@
 //! Live key depths from `apex-analog stream`, a JSON line a frame. It runs only while the keyboard page is on screen,
-//! and starts again a few seconds after it stops on its own.
+//! and starts again a few seconds after it stops on its own. Only a frame that differs from the one before wakes the
+//! window, so it draws nothing new while no key moves.
 
 use serde_json::{Map, Value};
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 /// How long after it stops on its own the stream starts again.
 pub const RETRY: Duration = Duration::from_secs(3);
+
+/// Called from the reading thread when there's something new to show.
+pub type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// What the reading thread passes on: a line, or the end of the stream.
 enum Read {
@@ -19,6 +24,7 @@ enum Read {
 pub struct DepthStream {
     command: Vec<String>,
     retry: Duration,
+    wake: Wake,
     running: Option<(Child, Receiver<Read>)>,
     wanted: bool,
     retry_at: Option<Instant>,
@@ -28,8 +34,17 @@ pub struct DepthStream {
 }
 
 impl DepthStream {
-    pub fn new(command: Vec<String>, retry: Duration) -> DepthStream {
-        DepthStream { command, retry, running: None, wanted: false, retry_at: None, ending: false, last: Map::new() }
+    pub fn new(command: Vec<String>, retry: Duration, wake: Wake) -> DepthStream {
+        DepthStream {
+            command,
+            retry,
+            wake,
+            running: None,
+            wanted: false,
+            retry_at: None,
+            ending: false,
+            last: Map::new(),
+        }
     }
 
     /// Whether `apex-analog stream` is running for it now.
@@ -46,18 +61,28 @@ impl DepthStream {
         let Ok(mut child) =
             Command::new(program).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
         else {
+            // it didn't start at all (not installed, say): try again later, as when it stops
+            self.retry_at = Some(Instant::now() + self.retry);
             return;
         };
         let (send, lines) = channel();
         let out = child.stdout.take().expect("stdout was piped");
+        let wake = Arc::clone(&self.wake);
         std::thread::spawn(move || {
+            let mut last = None;
             for line in BufReader::new(out).lines() {
                 let Ok(line) = line else { break };
-                if send.send(Read::Line(line)).is_err() {
+                if last.as_ref() == Some(&line) {
+                    continue;
+                }
+                if send.send(Read::Line(line.clone())).is_err() {
                     return;
                 }
+                last = Some(line);
+                wake();
             }
             let _ = send.send(Read::Ended);
+            wake();
         });
         self.running = Some((child, lines));
     }
