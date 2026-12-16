@@ -18,8 +18,10 @@ fn script(name: &str, body: &str) -> PathBuf {
     path
 }
 
+/// The stand-in, run by the shell: a script just written can't be run itself while another test's thread forks
+/// ("text file busy").
 fn stream(path: &Path, retry: Duration) -> DepthStream {
-    DepthStream::new(vec![path.to_string_lossy().into_owned()], retry)
+    DepthStream::new(vec!["/bin/sh".to_owned(), path.to_string_lossy().into_owned()], retry)
 }
 
 /// Polls for a few seconds, keeping every change, until `done` says so.
@@ -95,7 +97,7 @@ fn stopped_means_stopped() {
 
 #[test]
 fn not_installed_is_quiet() {
-    let mut s = stream(Path::new("/nonexistent/apex-analog"), Duration::from_millis(10));
+    let mut s = DepthStream::new(vec!["/nonexistent/apex-analog".to_owned()], Duration::from_millis(10));
     s.start();
     assert!(!s.running());
     std::thread::sleep(Duration::from_millis(30));
