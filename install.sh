@@ -37,7 +37,10 @@ if [ -n "$missing" ]; then
     # cargo and the screen's libraries. On AlmaLinux and RHEL, turbojpeg is in CRB and libraqm in EPEL.
     case " $id $id_like " in
         *" arch "*|*" manjaro "*|*" endeavouros "*) base="pacman -S --needed rust libjpeg-turbo freetype2 libraqm" ;;
-        *" debian "*|*" ubuntu "*) base="apt-get install -y cargo libturbojpeg0 libfreetype6 libraqm0" ;;
+        *" debian "*|*" ubuntu "*)
+            turbojpeg=libturbojpeg0  # Ubuntu 22.04 and 24.04 call it libturbojpeg
+            apt-cache show libturbojpeg0 >/dev/null 2>&1 || turbojpeg=libturbojpeg
+            base="apt-get install -y cargo $turbojpeg libfreetype6 libraqm0" ;;
         *" fedora "*|*" rhel "*) base="dnf install -y cargo turbojpeg freetype libraqm" ;;
         *" opensuse"*|*" suse "*) base="zypper install -y cargo libturbojpeg0 libfreetype6 libraqm0" ;;
         *" gentoo "*) base="emerge --noreplace virtual/rust media-libs/libjpeg-turbo media-libs/freetype media-libs/raqm" ;;

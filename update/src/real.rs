@@ -111,6 +111,10 @@ impl World for Real {
         std::fs::create_dir(&folder).map_err(|e| Error(format!("Couldn't make a folder to download into: {e}")))?;
         Ok(folder)
     }
+
+    fn arch(&self) -> &'static str {
+        std::env::consts::ARCH
+    }
 }
 
 /// Where steelmc is installed: PREFIX/lib/steelmc beside a `make install` or package's PREFIX/bin, else the clone this

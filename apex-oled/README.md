@@ -282,7 +282,9 @@ every view, input devices, and its own loop on scripted timelines), so a
 change in behaviour changes the code and the recorded case together. Pictures
 are decoded and text drawn with the same libraries the Python's image library
 used, so both come out pixel for pixel the same; JPEG and text cases are
-skipped where those libraries aren't installed. Text cases use the fonts in
+skipped where those libraries aren't installed. The text matches with FreeType
+2.14 and newer; with Ubuntu 24.04's FreeType, raqm and HarfBuzz, the game
+view's big frame rate comes out a pixel or two different. Text cases use the fonts in
 `tests/fonts`, DejaVu and Noto faces cut down to the characters the cases draw
 (their licences are in their name tables), and `fontconfig.json`, what
 fontconfig says about them. `make_unicode_tables.py` writes the Unicode

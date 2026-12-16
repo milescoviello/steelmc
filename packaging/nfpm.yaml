@@ -1,8 +1,8 @@
 # The release packages: .deb, .rpm and Arch, all from the same make install tree (build/root).
-# Built by .github/workflows/release.yml: VERSION=1.2.3 nfpm package -f packaging/nfpm.yaml -p deb|rpm|archlinux
+# Built by .github/workflows/release.yml: VERSION=1.2.3 ARCH=amd64 nfpm package -f packaging/nfpm.yaml -p deb|rpm|archlinux
 name: steelmc
-# The tools in Rust make this an x86_64 package (amd64, x86_64 or x86_64 in each format's own words).
-arch: amd64
+# The machine it's built for, in Go's words (amd64 or arm64); each format names it its own way.
+arch: ${ARCH}
 platform: linux
 version: ${VERSION}
 release: 1
@@ -37,7 +37,8 @@ scripts:
 # desktop's font with fontconfig's fc-match.
 overrides:
   deb:
-    depends: [libturbojpeg0, libfreetype6, libraqm0, libxkbcommon0, fontconfig,
+    # Debian calls TurboJPEG libturbojpeg0; Ubuntu 22.04 and 24.04 call it libturbojpeg
+    depends: ["libturbojpeg0 | libturbojpeg", libfreetype6, libraqm0, libxkbcommon0, fontconfig,
               libegl1, libwayland-client0, libwayland-egl1, libwayland-cursor0,
               libgl1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon-x11-0]
   rpm:

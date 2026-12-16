@@ -81,14 +81,62 @@ pub fn checksums(text: &str) -> Vec<(String, String)> {
     out
 }
 
-/// The release's package for this kind of install.
-pub fn pick_asset(kind: Kind, release: &Release) -> Result<String, Error> {
+/// The release's package for this kind of install, built for `arch` (Rust's name for the machine: x86_64, aarch64).
+pub fn pick_asset(kind: Kind, release: &Release, arch: &str) -> Result<String, Error> {
     let (suffix, word) = match kind {
-        Kind::Deb => (".deb", "deb"),
-        Kind::Rpm => (".rpm", "rpm"),
-        _ => (".pkg.tar.zst", "arch"),
+        Kind::Deb => (format!("_{}.deb", debian_arch(arch)), "deb"),
+        Kind::Rpm => (format!(".{arch}.rpm"), "rpm"),
+        _ => (format!("-{arch}.pkg.tar.zst"), "arch"),
     };
-    release.assets.iter().map(|(n, _)| n).find(|n| n.ends_with(suffix)).cloned().ok_or_else(|| {
-        Error(format!("The newest release has no {word} package. Get it from https://github.com/{REPO}/releases"))
+    release.assets.iter().map(|(n, _)| n).find(|n| n.ends_with(&suffix)).cloned().ok_or_else(|| {
+        Error(format!(
+            "The newest release has no {word} package for this machine ({arch}). Get it from \
+             https://github.com/{REPO}/releases"
+        ))
     })
+}
+
+/// Debian's name for a machine, as its packages' names end.
+fn debian_arch(arch: &str) -> &str {
+    match arch {
+        "x86_64" => "amd64",
+        "aarch64" => "arm64",
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn release() -> Release {
+        let names = [
+            "SHA256SUMS",
+            "steelmc-1.2.0-1-aarch64.pkg.tar.zst",
+            "steelmc-1.2.0-1-x86_64.pkg.tar.zst",
+            "steelmc-1.2.0-1.aarch64.rpm",
+            "steelmc-1.2.0-1.x86_64.rpm",
+            "steelmc_1.2.0-1_amd64.deb",
+            "steelmc_1.2.0-1_arm64.deb",
+        ];
+        let assets = names.iter().map(|n| ((*n).to_owned(), format!("https://example/{n}"))).collect();
+        Release { version: "1.2.0".into(), url: String::new(), tarball: String::new(), assets }
+    }
+
+    #[test]
+    fn each_machine_gets_its_own_build() {
+        let picked = |kind, arch| pick_asset(kind, &release(), arch).unwrap();
+        assert_eq!(picked(Kind::Deb, "x86_64"), "steelmc_1.2.0-1_amd64.deb");
+        assert_eq!(picked(Kind::Deb, "aarch64"), "steelmc_1.2.0-1_arm64.deb");
+        assert_eq!(picked(Kind::Rpm, "x86_64"), "steelmc-1.2.0-1.x86_64.rpm");
+        assert_eq!(picked(Kind::Rpm, "aarch64"), "steelmc-1.2.0-1.aarch64.rpm");
+        assert_eq!(picked(Kind::Arch, "x86_64"), "steelmc-1.2.0-1-x86_64.pkg.tar.zst");
+        assert_eq!(picked(Kind::Arch, "aarch64"), "steelmc-1.2.0-1-aarch64.pkg.tar.zst");
+    }
+
+    #[test]
+    fn a_machine_with_no_build_is_told_so() {
+        let error = pick_asset(Kind::Deb, &release(), "riscv64").unwrap_err();
+        assert!(error.0.contains("no deb package for this machine (riscv64)"), "{}", error.0);
+    }
 }

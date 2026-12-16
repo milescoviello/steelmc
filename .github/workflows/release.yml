@@ -1,21 +1,33 @@
 name: release
 
-# Push a tag like v1.2.3 to build the .deb, .rpm and Arch packages and publish them as a GitHub release, with the
-# changelog's notes for that version and a SHA256SUMS that steelmc-update checks every download against.
-# Run it by hand (Actions, release, Run workflow) to build the packages without publishing anything.
+# Push a tag like v1.2.3 to build the .deb, .rpm and Arch packages for x86_64 and aarch64 and publish them as a GitHub
+# release, with the changelog's notes for that version and a SHA256SUMS that steelmc-update checks every download
+# against. Run it by hand (Actions, release, Run workflow) to build the packages and try them without publishing.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   packages:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-latest, arch: amd64, nfpm: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64, nfpm: arm64 }
+    runs-on: ${{ matrix.runner }}
+    # AlmaLinux 8's glibc is 2.28, so what's built here runs on every distro released since 2018
+    container: almalinux:8
     steps:
       - uses: actions/checkout@v4
+      - name: what it's built with
+        run: |
+          dnf install -y gcc make tar gzip binutils
+          curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: version
         id: version
         run: |
@@ -29,40 +41,113 @@ jobs:
         run: cargo test --workspace --locked --quiet
       - name: install tree
         run: make && make DESTDIR="$PWD/build/root" PREFIX=/usr install
-      - name: nfpm
+      - name: no program needs a glibc newer than 2.28
         run: |
-          curl -sSL -o nfpm.tar.gz https://github.com/goreleaser/nfpm/releases/download/v2.41.1/nfpm_2.41.1_Linux_x86_64.tar.gz
-          tar -xzf nfpm.tar.gz nfpm
+          newest=$(for f in build/root/usr/bin/*; do [ -L "$f" ] || objdump -T "$f"; done \
+            | grep -o 'GLIBC_2\.[0-9.]*' | sort -uV | tail -1)
+          echo "The newest glibc any program needs: $newest"
+          [ "$(printf '%s\nGLIBC_2.28\n' "$newest" | sort -V | tail -1)" = GLIBC_2.28 ]
       - name: packages
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
+          curl -sSL -o nfpm.tar.gz \
+            "https://github.com/goreleaser/nfpm/releases/download/v2.41.1/nfpm_2.41.1_Linux_${{ matrix.nfpm }}.tar.gz"
+          tar -xzf nfpm.tar.gz nfpm
           mkdir -p dist
           for packager in deb rpm archlinux; do ./nfpm package -f packaging/nfpm.yaml -p "$packager" -t dist/; done
-          (cd dist && sha256sum * > SHA256SUMS)
-          ls -l dist
-      - name: notes
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
+          ls -l dist build/root/usr/bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.arch }}
+          path: dist/
+
+  try:
+    # each package installs with its distro's package manager, every command starts, and the app opens, on the oldest
+    # releases of each distro it's for
+    needs: packages
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, arch: amd64, image: "debian:12" }
+          - { runner: ubuntu-latest, arch: amd64, image: "ubuntu:22.04" }
+          - { runner: ubuntu-latest, arch: amd64, image: "fedora:43" }
+          - { runner: ubuntu-latest, arch: amd64, image: "almalinux:9" }
+          - { runner: ubuntu-latest, arch: amd64, image: "opensuse/leap:15.6" }
+          - { runner: ubuntu-latest, arch: amd64, image: "archlinux:latest" }
+          - { runner: ubuntu-24.04-arm, arch: arm64, image: "debian:12" }
+          - { runner: ubuntu-24.04-arm, arch: arm64, image: "fedora:43" }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages-${{ matrix.arch }}
+          path: dist
+      - name: install the package, and a virtual screen with Mesa to open the app on
         run: |
-          awk -v v="## $VERSION" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md 2>/dev/null || true
-          [ -s notes.md ] || echo "steelmc $VERSION" > notes.md
+          . /etc/os-release
+          case " $ID $ID_LIKE " in
+            *" debian "*)
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y ./dist/*.deb xvfb libgl1-mesa-dri ;;
+            *" opensuse"*)
+              zypper --non-interactive install --allow-unsigned-rpm ./dist/*.rpm xvfb-run Mesa-dri ;;
+            *" rhel "*|*" fedora "*)
+              if [ "$ID" != fedora ]; then
+                dnf install -y dnf-plugins-core epel-release && dnf config-manager --set-enabled crb
+              fi
+              dnf install -y ./dist/*.rpm xorg-x11-server-Xvfb mesa-dri-drivers ;;
+            *" arch "*)
+              pacman -Syu --noconfirm xorg-server-xvfb mesa
+              pacman -U --noconfirm ./dist/*.pkg.tar.zst ;;
+          esac
+      - name: every command starts
+        run: |
+          for c in arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update; do
+            "/usr/bin/$c" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
+          done
+      - name: the app opens, and stays open
+        run: |
+          Xvfb :9 -screen 0 1400x1000x24 & sleep 2
+          code=0
+          DISPLAY=:9 STEELMC_NO_UPDATE_CHECK=1 timeout 10 steelmc || code=$?
+          [ "$code" = 124 ] || { echo "the app exited with $code"; exit 1; }
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [packages, try]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - name: checksums
+        run: (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - name: notes
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v v="## $version" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md 2>/dev/null || true
+          [ -s notes.md ] || echo "steelmc $version" > notes.md
           cat >> notes.md <<'NOTES'
 
-          **Install:** download the package for your distro below and open it, or:
+          **Install:** download the package for your distro and machine below (amd64 and x86_64 are most PCs, arm64
+          and aarch64 are ARM ones) and open it, or:
           - Debian, Ubuntu, Mint, Pop!_OS: `sudo apt install ./steelmc_*_amd64.deb`
-          - Fedora: `sudo dnf install ./steelmc-*.x86_64.rpm` (openSUSE: `sudo zypper install --allow-unsigned-rpm ./steelmc-*.x86_64.rpm`)
+          - Fedora: `sudo dnf install ./steelmc-*.x86_64.rpm` (openSUSE: `sudo zypper install --allow-unsigned-rpm ./steelmc-*.x86_64.rpm`; AlmaLinux and RHEL need EPEL)
           - Arch: `sudo pacman -U steelmc-*-x86_64.pkg.tar.zst`
 
           **Update later:** `steelmc-update`, or the Update button the app shows when a new version is out.
           NOTES
           sed -i 's/^          //' notes.md
-      - uses: actions/upload-artifact@v4
-        with:
-          name: packages
-          path: dist/
       - name: publish
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "steelmc ${{ steps.version.outputs.version }}" --notes-file notes.md
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "steelmc ${GITHUB_REF_NAME#v}" --notes-file notes.md

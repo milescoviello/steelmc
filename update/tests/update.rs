@@ -88,6 +88,11 @@ impl World for Recorded {
         self.temps.push(folder.clone());
         Ok(folder)
     }
+
+    /// The machine the recordings were made on, whichever one runs the tests.
+    fn arch(&self) -> &'static str {
+        "x86_64"
+    }
 }
 
 /// A recorded world for case `n`: its install folder laid out, GitHub and the programs answering as recorded.

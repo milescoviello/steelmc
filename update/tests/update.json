@@ -1305,7 +1305,7 @@
    "status": 1,
    "said": [
     "steelmc 1.2.0 is out (you have 0.1.0). https://github.com/milescoviello/steelmc/releases/tag/v1.2.0",
-    "steelmc-update: The newest release has no deb package. Get it from https://github.com/milescoviello/steelmc/releases"
+    "steelmc-update: The newest release has no deb package for this machine (x86_64). Get it from https://github.com/milescoviello/steelmc/releases"
    ],
    "asked": [],
    "ran": [
