@@ -5874,7 +5874,9 @@
      "usage_page": 65472,
      "usage": 1,
      "firmware_checked": "3.24.1",
-     "tested_in": "#52"
+     "tested_in": "#52",
+     "tested_on": "2026-12-12",
+     "tested_firmware": "0381"
     }
    },
    "settings": {

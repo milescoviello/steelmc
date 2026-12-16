@@ -1,0 +1,38 @@
+//! DEVICES.md's table is what the definitions say. After changing a definition:
+//! cargo run -q -p steelmc-devices --example devices_table
+
+use std::path::Path;
+use steelmc_devices::definitions::Definitions;
+use steelmc_devices::table::{END, START, markdown};
+
+fn table_in_devices_md() -> String {
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../DEVICES.md")).unwrap();
+    let (_, rest) = text.split_once(START).expect("the start line");
+    rest.split_once(END).expect("the end line").0.to_owned()
+}
+
+#[test]
+fn devices_md_has_the_table_the_definitions_make() {
+    let made = format!("\n{}\n", markdown(&Definitions::load()));
+    assert!(
+        table_in_devices_md() == made,
+        "DEVICES.md's table is out of date: cargo run -q -p steelmc-devices --example devices_table"
+    );
+}
+
+#[test]
+fn every_device_the_definitions_cover_has_a_row() {
+    let table = table_in_devices_md();
+    let rows = table.lines().filter(|l| l.starts_with("| ") && !l.starts_with("| Device |")).count();
+    assert_eq!(rows, Definitions::load().covered().count());
+}
+
+#[test]
+fn a_tested_device_says_what_was_tried_when_and_on_which_firmware() {
+    let row = table_in_devices_md().lines().find(|l| l.contains("1038:1630")).unwrap().to_owned();
+    assert_eq!(
+        row,
+        "| Apex Pro TKL Wireless (dongle) | 1038:1630 | tested | 3.24.1 | every setting, on 2026-12-12, firmware 0381 \
+         ([#52](https://github.com/milescoviello/steelmc/issues/52)) |"
+    );
+}

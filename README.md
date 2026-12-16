@@ -13,6 +13,8 @@ Configure SteelSeries gear on Linux with no vendor software. Not affiliated with
 | [`apex-analog`](apex-analog/README.md) | `apex-analog`: live key depth, actuation, rapid trigger, rapid tap, key bindings, lighting, shortcuts, and using key depth as analog input | Apex Pro Gen 3 keyboard |
 | [`apex-oled`](apex-oled/README.md) | `apex-oled`: the keyboard's screen: system stats, lyrics, notifications, custom frames | Apex Pro Gen 3 keyboard, full size or TKL |
 
+[DEVICES.md](DEVICES.md) lists every device, with how sure each one is: what was tried on a real one, on which firmware, and when.
+
 ## Install
 
 **Any distro:**

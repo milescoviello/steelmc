@@ -9,6 +9,7 @@ pub mod definitions;
 pub mod encode;
 pub mod gear;
 pub mod scan;
+pub mod table;
 
 use std::path::PathBuf;
 
