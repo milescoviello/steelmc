@@ -102,10 +102,11 @@ if not apex.RAQM:
 
 
 def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=0.0, interrupt_after=None, denied=False,
-         stdin="", shell=()):
+         stdin="", shell=(), program="apex-oled", ffmpeg=b""):
     """One command line. `daemon` maps commands to the stand-in daemon's replies; None means no daemon runs. `files`
     and `pictures` (from tests/pictures) are put in $DIR first. `stdin` is what it reads, and `shell` what each shell
-    command it runs prints, in turn. Ctrl-C comes in the middle of sleep number `interrupt_after`."""
+    command it runs prints, in turn. Ctrl-C comes in the middle of sleep number `interrupt_after`. `program` video2fb
+    runs tools/video2fb instead, with `ffmpeg` what the stand-in ffmpeg prints."""
     root = tempfile.mkdtemp(prefix="apex-oled-sys-")
     folder = tempfile.mkdtemp(prefix="apex-oled-files-")
     build(root, SYSTEMS[on])
@@ -144,7 +145,11 @@ def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=
     def sys_open(path, *rest, **kwargs):
         return open(str(path).replace(SYS, root), *rest, **kwargs)
 
-    commands = []
+    commands, piped = [], []
+
+    def popen(argv, *rest, **kwargs):
+        piped.append([a.replace(folder, "$DIR") for a in argv])
+        return types.SimpleNamespace(stdout=io.BytesIO(ffmpeg), wait=lambda: 0)
 
     def run(argv, *rest, **kwargs):
         if kwargs.get("shell"):
@@ -162,7 +167,10 @@ def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=
 
     def call():
         try:
-            apex.main()
+            if program == "video2fb":
+                video2fb.main()
+            else:
+                apex.main()
         except SystemExit as e:
             if isinstance(e.code, str):
                 print(e.code, file=sys.stderr)
@@ -174,7 +182,8 @@ def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=
         mock.patch("os.open", open_node), mock.patch("os.close", lambda f: None if f == fd else real_close(f)),
         mock.patch("fcntl.ioctl", ioctl), mock.patch("time.monotonic", lambda: now[0]), mock.patch("time.sleep", sleep),
         mock.patch("signal.signal", lambda sig, handler: handlers.__setitem__(sig, handler)),
-        mock.patch.object(sys, "argv", ["apex-oled"] + argv), mock.patch.object(apex, "SOCKET_PATH", sock_path),
+        mock.patch.object(sys, "argv", [program] + argv), mock.patch.object(apex, "SOCKET_PATH", sock_path),
+        mock.patch("subprocess.Popen", popen),
         mock.patch.object(apex, "glob", fake_glob), mock.patch.object(apex, "open", sys_open, create=True),
         mock.patch("subprocess.run", run), mock.patch.object(apex, "FONT_DIRS", [FONTS]),
         mock.patch.object(apex.features, "version", lambda feature: RAQM_VERSION),
@@ -198,11 +207,20 @@ def case(name, argv, on="full", daemon=None, files=None, pictures=(), send_cost=
     result.update(system=[[n, ids, d.hex()] for n, ids, d in SYSTEMS[on]], files={k: v.hex() for k, v in (files or {}).items()},
                   pictures=list(pictures), opened=opened,
                   denied=denied, daemon=stand_in.conversation if stand_in else None, send_cost=send_cost,
-                  interrupt_after=interrupt_after, stdin=stdin, shell=list(shell), commands=commands)
+                  interrupt_after=interrupt_after, stdin=stdin, shell=list(shell), commands=commands,
+                  program=program, ffmpeg=ffmpeg.hex(), piped=piped,
+                  made={f: open(os.path.join(folder, f), "rb").read().hex() for f in sorted(os.listdir(folder))
+                        if f not in (files or {}) and f not in pictures and f != "apex-oledd.sock"})
     shutil.rmtree(root)
     shutil.rmtree(folder)
     return result
 
+
+_video = SourceFileLoader("video2fb", os.path.join(HERE, "tools", "video2fb"))
+video2fb = module_from_spec(spec_from_loader(_video.name, _video))
+_video.exec_module(video2fb)
+_greys = random.Random(12)
+GREYS = bytes(_greys.randrange(256) for _ in range(3 * 5120 + 100))  # three frames and a cut-off one
 
 RUNNING = {"status": {"source": "idle"}, "notify": {"ok": True}, "clear": {"ok": True}, "release": {"ok": True},
            "resume": {"ok": True}, "action": {"mode": "lyrics", "blanked": True}}
@@ -210,6 +228,12 @@ _frames = random.Random(11)
 FRAMES = bytes(_frames.randrange(256) for _ in range(3 * 640))
 
 CASES = [
+    case("video2fb", ["$DIR/clip.mp4", "$DIR/out.fb"], program="video2fb", ffmpeg=GREYS),
+    case("video2fb-width", ["$DIR/my clip.mkv", "$DIR/out.fb", "--fit", "width", "--fps", "12.5", "--threshold", "60"],
+         program="video2fb", ffmpeg=GREYS),
+    case("video2fb-stretch-inverted", ["$DIR/clip.mp4", "$DIR/out.fb", "--fit", "stretch", "--fps", "25", "--invert"],
+         program="video2fb", ffmpeg=GREYS[:5120]),
+    case("video2fb-no-frames", ["$DIR/clip.mp4", "$DIR/out.fb"], program="video2fb", ffmpeg=GREYS[:100]),
     case("clear", ["clear"]),
     case("clear-tkl", ["clear"], on="tkl"),
     case("clear-no-keyboard", ["clear"], on="none"),

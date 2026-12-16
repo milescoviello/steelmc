@@ -11,20 +11,10 @@ BIN="$HOME/.local/share/apex-oled/doomgeneric-apex"
 WAD="${APEX_DOOM_WAD:-/usr/share/doom/doom1.wad}"
 [ -r "$WAD" ] || { echo "no WAD at $WAD (set APEX_DOOM_WAD)"; exit 1; }
 
-APEX_OLED="$(command -v apex-oled)" || { echo "apex-oled isn't on PATH"; exit 1; }
+command -v apex-oled >/dev/null || { echo "apex-oled isn't on PATH"; exit 1; }
 
-ipc() { python3 - "$APEX_OLED" "$1" <<'EOF'
-import sys
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-loader = SourceFileLoader('apex_oled', sys.argv[1])
-apex = module_from_spec(spec_from_loader(loader.name, loader))
-loader.exec_module(apex)
-apex.daemon_send({'cmd': sys.argv[2], 'secs': 3600})
-EOF
-}
-
-ipc release || exit 1
-trap 'ipc resume' EXIT INT TERM
+# the daemon lets go of the panel while the game draws on it (it takes it back after 30 minutes at most)
+apex-oled release 3600 >/dev/null || exit 1
+trap 'apex-oled resume >/dev/null' EXIT INT TERM
 cd "$(dirname "$BIN")"
 "$BIN" -iwad "$WAD" "$@"

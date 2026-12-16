@@ -1,14 +1,14 @@
 //! The `apex-oled` command line.
 
 mod text;
+mod video;
 
 use crate::client;
 use crate::panel::{Display, FB_LEN, NoPanel};
 use crate::picture::Picture;
 use clap::{Parser, Subcommand};
 use std::ffi::OsString;
-use std::io::BufRead;
-use std::io::Write;
+use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use steelmc_common::{Json, base64, float_repr};
 use steelmc_hid::{OpenError, Transport};
@@ -89,7 +89,26 @@ enum Command {
     },
     /// toggle the panel off/on
     Blank,
-    /// play packed 640-byte frames (see tools/video2fb)
+    /// turn a video into packed frames for play and the daemon's video view (needs ffmpeg)
+    Video2fb {
+        input: OsString,
+        output: PathBuf,
+        #[arg(long, default_value_t = 30.0)]
+        fps: f64,
+        #[arg(long, value_enum, default_value_t = video::Fit::Height)]
+        fit: video::Fit,
+        /// grey level above which a pixel is lit (0-255; with --invert, at or below)
+        #[arg(long, default_value_t = 110)]
+        threshold: i64,
+    },
+    /// have the daemon let go of the panel for SECS seconds, for a program that draws on it itself
+    Release {
+        #[arg(default_value_t = 30.0)]
+        secs: f64,
+    },
+    /// give the panel back to the daemon
+    Resume,
+    /// play packed 640-byte frames (see video2fb)
     Play {
         file: OsString,
         #[arg(long, default_value_t = 30.0)]
@@ -147,7 +166,12 @@ pub struct World<'a, T: Transport> {
     pub input: Box<dyn BufRead + 'a>,
     /// Runs a shell command for `watch` and returns what it printed.
     pub shell: Box<dyn FnMut(&str) -> String + 'a>,
+    /// Starts a program for `video2fb` and reads what it prints; dropping the reader waits for it.
+    pub piped: Box<Piped<'a>>,
 }
+
+/// Starts a program, and gives what it prints to read.
+pub type Piped<'a> = dyn FnMut(&[OsString]) -> std::io::Result<Box<dyn Read + 'a>> + 'a;
 
 /// Why a command stopped: the message the tool exits with.
 pub(crate) struct Fail(pub(crate) String);
@@ -293,7 +317,33 @@ fn play<T: Transport>(
     Ok(())
 }
 
+/// The commands that don't draw: they need no panel.
+fn without_panel<T: Transport>(args: &Args, world: &mut World<'_, T>, out: &mut dyn Write) -> Option<Result<(), Fail>> {
+    let said = |out: &mut dyn Write, line: &str| {
+        let _ = writeln!(out, "{line}");
+        Ok(())
+    };
+    Some(match &args.command {
+        Command::Video2fb { input, output, fps, fit, threshold } => {
+            let options = video::Options { fps: *fps, fit: *fit, threshold: *threshold, invert: args.common.invert };
+            video::video2fb(input, output, &options, world, out)
+        }
+        Command::Release { secs } => match ask(world, &[("cmd", "release".into()), ("secs", Json::Float(*secs))]) {
+            Some(_) => said(out, "released"),
+            None => said(out, "no daemon is running"),
+        },
+        Command::Resume => match ask(world, &[("cmd", "resume".into())]) {
+            Some(_) => said(out, "resumed"),
+            None => said(out, "no daemon is running"),
+        },
+        _ => return None,
+    })
+}
+
 fn run<T: Transport>(args: &Args, world: &mut World<'_, T>, out: &mut dyn Write) -> Result<(), Fail> {
+    if let Some(done) = without_panel(args, world, out) {
+        return done;
+    }
     let common = &args.common;
     let mut sink = Sink::new(common, world)?;
     match &args.command {
@@ -329,6 +379,7 @@ fn run<T: Transport>(args: &Args, world: &mut World<'_, T>, out: &mut dyn Write)
             text::info(&sink, world, out);
             Ok(())
         }
+        Command::Video2fb { .. } | Command::Release { .. } | Command::Resume => unreachable!("done above"),
     }
 }
 
