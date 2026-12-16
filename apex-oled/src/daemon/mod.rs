@@ -1,10 +1,12 @@
 //! apex-oledd, the daemon that owns the panel: sources declare a priority and whether they have something to show,
 //! and the highest one active wins the screen.
 
+pub mod art;
 pub mod config;
 pub mod draw;
 pub mod idle;
 pub mod layout;
+pub mod nowplaying;
 pub mod run;
 pub mod sensors;
 pub mod service;

@@ -1,5 +1,6 @@
 //! Every call recorded from apex-oledd's building blocks (record_daemon_fixtures.py) must return the same here.
 
+use apex_oled::daemon::art::{self, Grey};
 use apex_oled::daemon::config;
 use apex_oled::daemon::draw::{compose, draw_bar, otsu_threshold, tile_score};
 use apex_oled::daemon::idle;
@@ -7,6 +8,7 @@ use apex_oled::daemon::layout::{
     Align, Fonts, break_units, draw_centered, draw_right, fit, layout_text, line_height, render_lines, row_steps,
     text_width, wrap,
 };
+use apex_oled::daemon::nowplaying::{Lyrics, Video, in_gap, thumbnail};
 use apex_oled::daemon::sensors::{Host, Sensors, Slow};
 use apex_oled::panel::{HEIGHT, WIDTH, pack};
 use apex_oled::text::{Canvas, FontChain, FontConfig};
@@ -16,10 +18,56 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use steelmc_hid::freetype::{FontError, Text};
+use steelmc_hid::turbojpeg::{JpegError, decode_jpeg};
 use steelmc_hid::{hex, unhex};
 
 fn fonts_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fonts")
+}
+
+fn pictures_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pictures")
+}
+
+/// A music player state as the recording wrote it, its pictures and fonts where they are here.
+fn state_text(state: &Value) -> String {
+    state
+        .to_string()
+        .replace("$PICTURES", &pictures_dir().to_string_lossy())
+        .replace("$FONTS", &fonts_dir().to_string_lossy())
+}
+
+/// Writes the music player's state (or removes it, for null), last changed at `modified`.
+fn write_state(path: &Path, state: &Value, modified: f64) {
+    match state {
+        Value::Null => {
+            let _ = std::fs::remove_file(path);
+        }
+        Value::String(raw) => std::fs::write(path, raw).unwrap(),
+        state => std::fs::write(path, state_text(state)).unwrap(),
+    }
+    if path.exists() {
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(modified)).unwrap();
+    }
+}
+
+/// The config with sections changed, as the recording changed them.
+fn config_with(changes: &Value) -> steelmc_common::Json {
+    let mut config = config::defaults();
+    for (section, values) in changes.as_object().into_iter().flatten() {
+        let mut merged = config.get(section).cloned().unwrap();
+        for (key, value) in values.as_object().unwrap() {
+            merged.insert(key, steelmc_common::Json::parse(&value.to_string()).unwrap());
+        }
+        config.insert(section, merged);
+    }
+    config
+}
+
+/// `count` frames of noise from `seed` on, packed, as record_daemon_fixtures.py writes a video.
+fn frames(count: u64, seed: u64) -> Vec<[u8; apex_oled::panel::FB_LEN]> {
+    (seed..seed + count).map(|s| pack(&noise(s).pixels)).collect()
 }
 
 /// fontconfig's recorded answers about the test fonts.
@@ -196,6 +244,8 @@ fn run(call: &str, a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError>
                 canvas(&unhex(a["tile"].as_str().unwrap()).unwrap(), int("width") as usize, int("height") as usize);
             json!(tile_score(&tile))
         }
+        "unsharp_mask" | "autocontrast" | "equalize" | "thumbnail" | "lyrics" | "in_gap" | "lyrics_active"
+        | "video" => music(call, a, fonts)?,
         "sensors" => sensors(a, fonts)?,
         "loop" => run_loop(a, fonts)?,
         "load_config" => {
@@ -210,6 +260,123 @@ fn run(call: &str, a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError>
         }
         other => panic!("no such call {other}"),
     })
+}
+
+/// The calls about the music views and their cover art.
+fn music(call: &str, a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
+    let int = |k: &str| a[k].as_i64().unwrap_or_default();
+    Ok(match call {
+        "unsharp_mask" | "autocontrast" | "equalize" => {
+            let grey = Grey {
+                width: int("width") as usize,
+                height: int("height") as usize,
+                pixels: unhex(a["grey"].as_str().unwrap()).unwrap(),
+            };
+            let out = match call {
+                "unsharp_mask" => art::unsharp_mask(&grey, 1.0, 150),
+                "autocontrast" => art::autocontrast(&grey),
+                _ => art::equalize(&grey),
+            };
+            json!(hex(&out.pixels))
+        }
+        "thumbnail" => {
+            let path = pictures_dir().join(a["picture"].as_str().unwrap());
+            let tile = thumbnail(&path, int("side") as usize, a["mode"].as_str().unwrap());
+            json!(tile.map(|t| hex(&bits(&t))))
+        }
+        "lyrics" => lyrics(a, fonts)?,
+        "in_gap" => {
+            let lyrics: Vec<(f64, String)> = a["lyrics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|l| (l[0].as_f64().unwrap(), l[1].as_str().unwrap().to_owned()))
+                .collect();
+            json!(in_gap(&lyrics, a["pos"].as_f64().unwrap(), a["threshold"].as_f64().unwrap()))
+        }
+        "lyrics_active" => {
+            let folder = scratch("lyrics");
+            let path = folder.join("state.json");
+            let config = config_with(&json!({"lyrics": {"pause_hold": a["pause_hold"]}}));
+            let mut lyrics = Lyrics::new(path.clone());
+            let steps = a["steps"].as_array().unwrap();
+            let results: Vec<bool> = steps
+                .iter()
+                .map(|step| {
+                    write_state(&path, &step[1], step[2].as_f64().unwrap());
+                    lyrics.active(step[0].as_f64().unwrap(), &config)
+                })
+                .collect();
+            json!(results)
+        }
+        "video" => video(a),
+        other => panic!("no such call {other}"),
+    })
+}
+
+/// A 1-bit picture's rows packed MSB first, as Pillow's tobytes() gives them.
+fn bits(c: &Canvas) -> Vec<u8> {
+    let stride = c.width.div_ceil(8);
+    let mut out = vec![0; stride * c.height];
+    for y in 0..c.height {
+        for x in 0..c.width {
+            if c.get(x, y) {
+                out[y * stride + x / 8] |= 0x80 >> (x % 8);
+            }
+        }
+    }
+    out
+}
+
+/// An empty folder of its own for a test.
+fn scratch(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("apex-oledd-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+fn lyrics(a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
+    let folder = scratch("lyrics");
+    let path = folder.join("state.json");
+    write_state(&path, &a["state"], 1e9);
+    let config = config_with(&a["config"]);
+    let mut lyrics = Lyrics::new(path);
+    let active = lyrics.active(1000.0, &config);
+    let drawn = lyrics.render(1000.0, &config, fonts)?;
+    Ok(json!({"active": active, "frame": drawn.map(|c| frame(&c))}))
+}
+
+fn video(a: &Value) -> Value {
+    let folder = scratch("video");
+    let recorded: Vec<_> = [("a.fb", 10, 40), ("b.fb", 3, 60)]
+        .into_iter()
+        .flat_map(|(name, count, seed)| {
+            let made = frames(count, seed);
+            std::fs::write(folder.join(name), made.concat()).unwrap();
+            made
+        })
+        .collect();
+    std::fs::write(folder.join("empty.fb"), b"").unwrap();
+    let shown = folder.to_string_lossy();
+    let tracks: serde_json::Map<String, Value> = a["tracks"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.clone(), json!(v.as_str().unwrap().replace("$DIR", &shown))))
+        .collect();
+    let mut changes = json!({"video": {"tracks": tracks}});
+    for (key, value) in a["video"].as_object().into_iter().flatten() {
+        changes["video"][key] = value.clone();
+    }
+    let config = config_with(&changes);
+    let path = folder.join("state.json");
+    write_state(&path, &a["state"], 1e9);
+    let mut video = Video::new(path);
+    let now = a["now"].as_f64().unwrap();
+    let active = video.active(now, &config);
+    let fb = if active { video.render(now, &config) } else { None };
+    json!({"active": active, "frame": fb.map(|fb| recorded.iter().position(|f| *f == fb).unwrap())})
 }
 
 /// A made-up computer: files by path, what each command prints (None: it can't run), and two clocks.
@@ -343,8 +510,16 @@ fn every_recorded_call_matches_the_python_daemon() {
     let fontconfig = fontconfig();
     let fallbacks = ["Noto Sans CJK JP".to_owned(), "Noto Emoji".to_owned()];
     let fonts = Fonts::new(&text, &[fonts_dir()], "condensed", &fallbacks, &*fontconfig).expect("the test fonts");
+    let no_jpeg = matches!(decode_jpeg(&[]), Err(JpegError::NoLibrary));
+    if no_jpeg {
+        eprintln!("libturbojpeg isn't installed: the JPEG covers are skipped");
+    }
     let failures: Vec<String> = cases
         .iter()
+        .filter(|case| {
+            let picture = case["args"]["picture"].as_str().map(Path::new);
+            !(no_jpeg && picture.is_some_and(|p| p.extension().is_some_and(|e| e == "jpg")))
+        })
         .filter_map(|case| {
             let call = case["call"].as_str().unwrap();
             let got = run(call, &case["args"], &fonts).unwrap_or_else(|e| json!(format!("error: {e}")));
@@ -394,7 +569,7 @@ fn set_session(host: &TestHost, slow: &std::sync::Mutex<Slow>, locked: &Value, i
 /// apex-oledd's loop over the recorded timeline: socket commands, unplugging and session changes at their times,
 /// the clock moved only by the loop's waits.
 fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
-    use apex_oled::daemon::run::{Absence, Daemon, Panel, Wait, actives, sources};
+    use apex_oled::daemon::run::{Absence, Daemon, Panel, Views, Wait, actives, sources};
     use apex_oled::daemon::state::{State, Tools, handle};
     let folder = std::env::temp_dir().join(format!("apex-oledd-loop-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
@@ -406,7 +581,11 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
         [0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x09, 0xF2, 0x96, 0x82, 0x02, 0xB1, 0x02, 0xC0],
     )
     .unwrap();
-    std::fs::write(folder.join("config.toml"), args["config"].as_str().unwrap()).unwrap();
+    let config_text = args["config"].as_str().unwrap().replace("$DIR", &folder.to_string_lossy());
+    std::fs::write(folder.join("config.toml"), config_text).unwrap();
+    std::fs::write(folder.join("a.fb"), frames(10, 40).concat()).unwrap();
+    let nowplaying = folder.join("state.json");
+    let mut views = Views::new(&nowplaying);
     let config = config::load(&folder.join("config.toml"));
     let host = TestHost::default();
     place(&host, &args["base"]);
@@ -435,8 +614,15 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
         let session = slow.lock().unwrap().session().unwrap_or_default();
         let absence = Absence { locked: session.locked, idle: session.idle, away: false };
         let root = if plugged.get() { hidraw.clone() } else { folder.join("unplugged") };
-        let mut daemon =
-            Daemon { state: &mut state, config: &config, fonts, sensors: &mut sensors, sources: &kinds, absence };
+        let mut daemon = Daemon {
+            state: &mut state,
+            config: &config,
+            fonts,
+            sensors: &mut sensors,
+            sources: &kinds,
+            views: &mut views,
+            absence,
+        };
         let wait = daemon.step(&mut panel, now, &mut open, None, &root, &mut lines);
         let (until, woken) = match wait {
             Wait::Ticks(t) => (now + t, false),
@@ -452,7 +638,7 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
                 match event[1].as_str().unwrap() {
                     "stop" => (stopped, state.wake) = (true, true),
                     "cmd" => {
-                        let names = |s: &mut State, at: f64| actives(&kinds, s, at);
+                        let names = |s: &mut State, at: f64| actives(&kinds, s, &mut views, &config, at);
                         let message = steelmc_common::Json::parse(&event[2].to_string()).unwrap();
                         let (reply, line) = handle(&mut state, &message, &tools, clock.get(), None, &mut { names })?;
                         lines.extend(line);
@@ -460,6 +646,7 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
                     }
                     "plug" => plugged.set(event[2].as_bool().unwrap()),
                     "session" => set_session(&host, &slow, &event[2], &event[3]),
+                    "nowplaying" => write_state(&nowplaying, &event[2], clock.get()),
                     other => panic!("no such event {other}"),
                 }
                 if (woken && state.wake) || (!woken && stopped) {

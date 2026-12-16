@@ -124,3 +124,23 @@ pub fn load(path: &Path) -> Json {
     }
     config
 }
+
+/// A setting: `config[section][key]`.
+pub fn setting<'a>(config: &'a Json, section: &str, key: &str) -> Option<&'a Json> {
+    config.get(section).and_then(|s| s.get(key))
+}
+
+/// A number setting, or `default` when it isn't one.
+pub fn number(config: &Json, section: &str, key: &str, default: f64) -> f64 {
+    setting(config, section, key).and_then(Json::as_f64).unwrap_or(default)
+}
+
+/// An on/off setting, `default` when it's missing.
+pub fn flag(config: &Json, section: &str, key: &str, default: bool) -> bool {
+    setting(config, section, key).map_or(default, Json::truthy)
+}
+
+/// A font size from `[fonts]`.
+pub fn font_size(config: &Json, key: &str) -> u32 {
+    setting(config, "fonts", key).and_then(Json::as_i64).map_or(10, |n| n as u32)
+}
