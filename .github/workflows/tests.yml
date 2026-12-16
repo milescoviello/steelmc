@@ -26,6 +26,16 @@ jobs:
           python3 apex-oled/make_unicode_tables.py
           git diff --exit-code -- apex-oled/src/unicode.rs
 
+  rust-arm:
+    # the release packages are built for aarch64 too: the tests run there as well
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: the libraries apex-oled draws pictures and text with
+        run: sudo apt-get update && sudo apt-get install -y libturbojpeg libfreetype6 libraqm0 libfribidi0
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --workspace --all-features --locked
+
   rust-msrv:
     runs-on: ubuntu-latest
     steps:

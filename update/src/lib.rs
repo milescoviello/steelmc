@@ -49,6 +49,8 @@ pub trait World {
     fn euid(&self) -> u32;
     /// A new empty folder of its own; the updater removes it when done.
     fn temp_folder(&mut self) -> Result<PathBuf, Error>;
+    /// The machine, in Rust's words (x86_64, aarch64): which build of a package fits it.
+    fn arch(&self) -> &'static str;
 }
 
 /// How to run it.
@@ -230,7 +232,7 @@ fn install(
     let argv = if kind == Kind::Make {
         make_install(release, root, folder, graphical, world)?
     } else {
-        let name = pick_asset(kind, release)?;
+        let name = pick_asset(kind, release, world.arch())?;
         let path = download(&name, release, folder, world)?;
         install_package(kind, &path, graphical, world)
     };
