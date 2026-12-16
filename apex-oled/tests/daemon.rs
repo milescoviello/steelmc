@@ -10,6 +10,7 @@ use apex_oled::daemon::layout::{
     text_width, wrap,
 };
 use apex_oled::daemon::nowplaying::{Lyrics, Video, in_gap, thumbnail};
+use apex_oled::daemon::qwen::{Qwen, Servers, View, short_secs, si_k};
 use apex_oled::daemon::sensors::{Host, Sensors, Slow};
 use apex_oled::panel::{HEIGHT, WIDTH, pack};
 use apex_oled::text::{Canvas, FontChain, FontConfig};
@@ -57,6 +58,79 @@ fn write_state(path: &Path, state: &Value, modified: f64) {
 fn epoch_seconds(secs: f64) -> std::time::SystemTime {
     let span = std::time::Duration::from_secs_f64(secs.abs());
     if secs < 0.0 { std::time::UNIX_EPOCH - span } else { std::time::UNIX_EPOCH + span }
+}
+
+/// Every number as a float, since the Python keeps whole ones as ints.
+fn floats(value: &Value) -> Value {
+    match value {
+        Value::Number(n) => json!(n.as_f64().unwrap()),
+        Value::Array(items) => Value::Array(items.iter().map(floats).collect()),
+        Value::Object(pairs) => Value::Object(pairs.iter().map(|(k, v)| (k.clone(), floats(v))).collect()),
+        other => other.clone(),
+    }
+}
+
+/// The view as the Python's dict has it.
+fn view_json(view: &View) -> Value {
+    let prefill = view.prefill.as_ref().map(|p| {
+        json!({"frac": p.frac, "done": p.done, "total": p.total, "rate": p.rate, "eta": p.eta, "elapsed": p.elapsed})
+    });
+    let gpu = view.gpu.as_ref().map(|g| serde_json::from_str::<Value>(&g.dumps()).unwrap());
+    floats(&json!({
+        "backend": view.backend, "up": view.up, "broken": view.broken, "state": view.state, "prefill": prefill,
+        "live_tps": view.live_tps, "last_tps": view.last_tps, "gpu": gpu, "ctx": view.ctx.map(|(u, t)| [u, t]),
+    }))
+}
+
+/// A page or command output as recorded: null for none, a string as it is, anything else as its JSON.
+fn answer(value: &Value) -> Option<String> {
+    match value {
+        Value::Null => None,
+        Value::String(raw) => Some(raw.clone()),
+        other => Some(other.to_string()),
+    }
+}
+
+/// The model view over its recorded timeline: polls, whether it's active, and what it draws.
+fn qwen(a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
+    let config = config_with(&json!({"qwen": a["config"]}));
+    let host = TestHost::default();
+    let (mut servers, mut shown) = (Servers::default(), Qwen::default());
+    let mut results = Vec::new();
+    for step in a["steps"].as_array().unwrap() {
+        host.now.set(step[0].as_f64().unwrap());
+        let answers = &step[1];
+        for (url, page) in answers["pages"].as_object().into_iter().flatten() {
+            host.pages.borrow_mut().insert(url.clone(), answer(page));
+        }
+        if let Some(procs) = answers["procs"].as_object() {
+            host.files.borrow_mut().retain(|path, _| !path.starts_with("/proc/"));
+            for (pid, cmdline) in procs {
+                host.files.borrow_mut().insert(format!("/proc/{pid}/cmdline"), cmdline.as_str().unwrap().to_owned());
+            }
+        }
+        if let Some(status) = answers.get("status") {
+            let argv = vec!["qwen-status".to_owned(), "--json".to_owned()];
+            host.commands.borrow_mut().push((argv, answer(status)));
+        }
+        let mut done = serde_json::Map::new();
+        for action in step[2].as_array().unwrap() {
+            let now = host.now.get();
+            let result = match action.as_str().unwrap() {
+                "poll" => {
+                    let view = servers.poll(&host, &config);
+                    let recorded = view.as_ref().map_or(Value::Null, view_json);
+                    shown.set(view, now);
+                    json!([recorded, shown.next_poll()])
+                }
+                "active" => json!(shown.active(now, &config)),
+                _ => json!(shown.render(&config, fonts)?.map(|c| frame(&c))),
+            };
+            done.insert(action.as_str().unwrap().to_owned(), result);
+        }
+        results.push(Value::Object(done));
+    }
+    Ok(json!(results))
 }
 
 /// Writes MangoHud logs into `folder`: name -> [text, modified], or null to remove one.
@@ -267,6 +341,9 @@ fn run(call: &str, a: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError>
         }
         "unsharp_mask" | "autocontrast" | "equalize" | "thumbnail" | "lyrics" | "in_gap" | "lyrics_active"
         | "video" => music(call, a, fonts)?,
+        "qwen" => qwen(a, fonts)?,
+        "si_k" => json!(si_k(a["n"].as_f64().unwrap())),
+        "short_secs" => json!(short_secs(a["secs"].as_f64().unwrap())),
         "mangohud" => {
             let folder = scratch("mangohud");
             let mut mangohud = MangoHud::new(folder.clone());
@@ -425,6 +502,8 @@ fn video(a: &Value) -> Value {
 struct TestHost {
     files: RefCell<BTreeMap<String, String>>,
     commands: RefCell<Vec<(Vec<String>, Option<String>)>>,
+    /// What each URL answers (None: nothing does).
+    pages: RefCell<BTreeMap<String, Option<String>>>,
     now: Cell<f64>,
     monotonic: Cell<f64>,
 }
@@ -447,7 +526,10 @@ impl Host for TestHost {
         names.dedup();
         names
     }
-    fn run(&self, argv: &[&str]) -> Option<String> {
+    fn get(&self, url: &str) -> Option<String> {
+        self.pages.borrow().get(url).cloned().flatten()
+    }
+    fn run(&self, argv: &[&str], _: f64) -> Option<String> {
         let commands = self.commands.borrow();
         let found = commands.iter().rev().find(|(want, _)| want.iter().map(String::as_str).eq(argv.iter().copied()));
         found.map_or_else(|| Some(String::new()), |(_, out)| out.clone())
@@ -579,7 +661,9 @@ fn every_recorded_call_matches_the_python_daemon() {
         .filter_map(|case| {
             let call = case["call"].as_str().unwrap();
             let got = run(call, &case["args"], &fonts).unwrap_or_else(|e| json!(format!("error: {e}")));
-            (got != case["result"]).then(|| format!("{call} {}: got {got}, recorded {}", case["args"], case["result"]))
+            let recorded = if call == "qwen" { floats(&case["result"]) } else { case["result"].clone() };
+            let got = if call == "qwen" { floats(&got) } else { got };
+            (got != recorded).then(|| format!("{call} {}: got {got}, recorded {recorded}", case["args"]))
         })
         .collect();
     assert!(failures.is_empty(), "{} of {} calls differ:\n\n{}", failures.len(), cases.len(), failures.join("\n"));

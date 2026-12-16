@@ -139,6 +139,11 @@ def cases():
     out += lyrics_cases(cfg, fonts)
     out += video_cases(cfg)
     out.append(mangohud_case())
+    out += [qwen_case(fonts, *case) for case in QWEN_CASES]
+    for n in (0, 999, 999.5, 1000, 1499, 1500, 2500, 201234, 999999, 1000000, 1449999, 1450000, 23456789):
+        out.append({"call": "si_k", "args": {"n": n}, "result": oledd.si_k(n)})
+    for secs in (-5, 0, 42.9, 59, 60, 185, 599, 600, 3599, 3600, 3725.5, 90061):
+        out.append({"call": "short_secs", "args": {"secs": secs}, "result": oledd.short_secs(secs)})
     for name, text in CONFIGS.items():
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "config.toml")
@@ -317,6 +322,153 @@ def mangohud_case():
             write_logs(folder, logs)
             results.append([mango.read(now), sorted(os.listdir(folder))])
     return {"call": "mangohud", "args": {"steps": MANGOHUD_STEPS}, "result": results}
+
+
+HEALTH, METRICS, SLOTS = ("http://127.0.0.1:8099/health", "http://127.0.0.1:8099/metrics",
+                          "http://127.0.0.1:8090/slots")
+OMP = {"412": "bun\0/usr/lib/omp/omp\0--resume\0"}
+LIVE = {"state": "generating", "prompt_tokens": 40000}
+SEEN = {"prompt_tokens": 40000, "output_tokens": 160, "decode_tok_s": 61.5}
+GPU = {"gpu_util": 97, "gpu_power": 151.4, "gpu_temp": 71}
+STATUS = {"model_up": True, "ctx_size": 131072, "gen_tok_s": 24.9, "gpu": {"util_pct": 99, "power_w": 140.2, "temp_c": 70}}
+PREFILL = {"fraction": 0.4, "tokens_done": 979, "tokens_total": 2400, "tok_per_s": 850.5, "eta_s": 1.7, "elapsed_s": 1.1,
+           "complete": False}
+SLOT = {"n_prompt_tokens": 1000, "n_ctx": 131072, "is_processing": True, "next_token": [{"n_decoded": 0}]}
+ALL = ["poll", "active", "render"]
+# (name, qwen config, steps): each step is (now, what answers (pages by URL and qwen-status's output, None for
+# nothing; procs by pid), what to do)
+QWEN_CASES = [
+    ("strata", {"backend": "strata"}, [
+        (1000.0, {}, ALL),
+        (1001.0, {"procs": OMP}, ALL),
+        (1100.0, {}, ["active"]),
+        (1125.0, {}, ["active", "render"]),
+        (1130.0, {"procs": {}, "pages": {HEALTH: {"loaded": False},
+                                         METRICS: {"live": {"state": "idle"}, "engine": {"max_context": 262144}}}}, ALL),
+        (1131.0, {"pages": {METRICS: {"live": {"state": "reading"}}}}, ALL),
+        (1132.0, {"pages": {HEALTH: {"loaded": True, "max_context": 262144},
+                            METRICS: {"live": {"state": "reading", "prompt_total": 40000, "prompt_read": 0,
+                                               "elapsed_s": 3.2}}}}, ALL),
+        (1133.0, {"pages": {METRICS: {"live": {"state": "reading", "prompt_total": 40000, "prompt_read": 12000,
+                                               "prefill_tok_s_mean": 3000, "elapsed_s": 4.2}}}}, ALL),
+        (1134.0, {"pages": {METRICS: {"live": {**LIVE, "generated": 10}, "hardware": GPU, "requests": []}}}, ALL),
+        (1135.0, {"pages": {METRICS: {"live": {**LIVE, "generated": 90}, "hardware": GPU}}}, ALL),
+        (1136.5, {"pages": {METRICS: {"live": {**LIVE, "generated": 150}, "hardware": GPU}}}, ALL),
+        (1137.0, {"pages": {METRICS: {"live": {"state": "idle"}, "hardware": {**GPU, "gpu_util": 3.5},
+                                      "requests": [SEEN]}}}, ALL),
+        (1146.0, {}, ["active"]),
+        (1148.0, {}, ["active", "render"]),
+        (1149.0, {"pages": {METRICS: None}}, ALL),
+        (1150.0, {"pages": {HEALTH: "not json", METRICS: [1, 2]}}, ALL),
+        (1151.0, {"pages": {HEALTH: [1], METRICS: {"live": {"state": "generating", "generated": 5}, "requests": "x",
+                                                   "engine": {"max_context": 8192}}}}, ALL),
+    ]),
+    ("llama", {"backend": "llama"}, [
+        (2000.0, {"status": {"model_up": False, "proxy_up": False}}, ALL),
+        (2001.0, {"status": {"model_up": False, "proxy_up": True}}, ALL),
+        (2002.0, {"pages": {SLOTS: [SLOT]}, "status": {**STATUS, "prefill": PREFILL}}, ALL),
+        (2003.0, {"pages": {SLOTS: [{**SLOT, "next_token": [{"n_decoded": 20}]}]},
+                  "status": {**STATUS, "prefill": {**PREFILL, "complete": True}}}, ALL),
+        (2004.0, {"pages": {SLOTS: [{**SLOT, "is_processing": False, "next_token": []}]}}, ALL),
+        (2005.0, {"pages": {SLOTS: []}, "status": {**STATUS, "gen_tok_s": None, "gpu": {}}}, ALL),
+        (2006.0, {"pages": {SLOTS: {"n_prompt_tokens": 5, "n_ctx": 0, "is_processing": False,
+                                    "next_token": {"a": 1}}}}, ALL),
+        (2007.0, {"pages": {SLOTS: None}, "status": {**STATUS, "prefill": PREFILL}}, ALL),
+        (2008.0, {"pages": {SLOTS: [{**SLOT, "next_token": [None]}]}, "status": {**STATUS, "prefill": PREFILL}}, ALL),
+        (2009.0, {"status": "not json"}, ALL),
+        (2010.0, {"status": [1, 2]}, ALL),
+        (2011.0, {"status": None}, ALL),
+    ]),
+    ("no-slots", {"backend": "llama", "slots_url": ""}, [
+        (2500.0, {"status": {**STATUS, "prefill": {"tokens_done": 979, "complete": False}}}, ALL),
+        (2501.0, {"status": {**STATUS, "prefill": {**PREFILL, "complete": True}, "ctx_size": 0}}, ALL),
+    ]),
+    ("auto", {}, [
+        (3000.0, {"status": {"model_up": True}}, ALL),
+        (3001.0, {"status": {"model_up": False, "proxy_up": True}}, ALL),
+        (3002.0, {"status": {"model_up": False, "proxy_up": False}, "procs": {"77": "/usr/bin/omp\0"}}, ALL),
+        (3003.0, {"pages": {HEALTH: {}}, "procs": {}}, ALL),
+        (3004.0, {"pages": {HEALTH: None}, "status": None}, ALL),
+        (3005.0, {}, ["active", "render"]),
+    ]),
+    ("disabled", {"enabled": False, "strata_url": "http://127.0.0.1:8099/"}, [
+        (4000.0, {"pages": {HEALTH: {"loaded": True}, METRICS: {"live": {"state": "reading"}}}}, ALL),
+    ]),
+    ("no-server-urls", {"strata_url": "", "command": "missing-status"}, [
+        (4100.0, {}, ALL),
+    ]),
+]
+
+
+def qwen_case(fonts, name, config, steps):
+    """The model view over a scripted run of what the servers answered: each poll through QwenSource's own loop, with
+    a stop event that ends it after one round and keeps the wait it chose."""
+    import urllib.error
+    import urllib.request
+    cfg = oledd.load_config("/nonexistent")
+    cfg["qwen"].update(config)
+    pages, procs, status, clock, waits = {}, {}, [None], [0.0], []
+
+    def urlopen(url, timeout=None):
+        body = pages.get(url)
+        if body is None:
+            raise urllib.error.URLError("Connection refused")
+        return io.BytesIO((body if isinstance(body, str) else json.dumps(body)).encode())
+
+    def run(argv, *rest, **kwargs):
+        if argv[0] in ("fc-query", "fc-match"):
+            return fontconfig(argv)
+        if list(argv) != ["qwen-status", "--json"] or status[0] is None:
+            raise FileNotFoundError(2, "No such file or directory", argv[0])
+        out = status[0] if isinstance(status[0], str) else json.dumps(status[0])
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    real_listdir, real_open = os.listdir, open
+
+    def listdir(path="."):
+        return [*procs, "self", "cpuinfo"] if path == "/proc" else real_listdir(path)
+
+    def opened(path, *rest, **kwargs):
+        parts = str(path).split("/")
+        if str(path).startswith("/proc/") and parts[-1] == "cmdline":
+            if parts[2] not in procs:
+                raise FileNotFoundError(2, "No such file or directory", str(path))
+            return io.BytesIO(procs[parts[2]].encode())
+        return real_open(path, *rest, **kwargs)
+
+    stop = types.SimpleNamespace(is_set=lambda: False, wait=lambda t: waits.append(t) or True)
+    patches = [mock.patch("urllib.request.urlopen", urlopen), mock.patch("subprocess.run", run),
+               mock.patch("time.time", lambda: clock[0]), mock.patch("os.listdir", listdir),
+               mock.patch.object(oledd, "open", opened, create=True),
+               mock.patch.object(threading.Thread, "start", lambda self: None)]
+    for patch in patches:
+        patch.start()
+    try:
+        source = oledd.QwenSource(types.SimpleNamespace(cfg=cfg, fonts=fonts, stop=stop))
+        results = []
+        for now, answers, actions in steps:
+            clock[0] = now
+            pages.update(answers.get("pages", {}))
+            if "procs" in answers:
+                procs.clear()
+                procs.update(answers["procs"])
+            if "status" in answers:
+                status[0] = answers["status"]
+            done = {}
+            for action in actions:
+                if action == "poll":
+                    source._loop()
+                    done["poll"] = [json.loads(json.dumps(source._view)), waits[-1]]
+                elif action == "active":
+                    done["active"] = source.active(now)
+                else:
+                    img = source.render(now)
+                    done["render"] = None if img is None else frame(img)
+            results.append(done)
+    finally:
+        for patch in reversed(patches):
+            patch.stop()
+    return {"call": "qwen", "args": {"name": name, "config": config, "steps": steps}, "result": results}
 
 
 def frames_file(path, count, seed):
@@ -598,9 +750,9 @@ class FakeEvent:
 
 
 PANEL = bytes([0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x09, 0xF2, 0x96, 0x82, 0x02, 0xB1, 0x02, 0xC0])
-# hotkeys and absence detection off (they read real input devices), and the views not in Rust yet
-LOOP_CONFIG = {"display": {"afk_minutes": 0}, "hotkeys": {"enabled": False}, "game": {"mangohud_logs": "$DIR/mangohud"},
-               "qwen": {"enabled": False}}
+# hotkeys and absence detection off (they read real input devices); the model servers are never polled here (that's
+# a thread of its own), so the model view stays quiet
+LOOP_CONFIG = {"display": {"afk_minutes": 0}, "hotkeys": {"enabled": False}, "game": {"mangohud_logs": "$DIR/mangohud"}}
 
 
 def toml(sections):
