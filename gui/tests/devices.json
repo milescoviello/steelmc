@@ -1474,122 +1474,123 @@
    "firmware": "1.2"
   }
  },
+ "start": {
+  "list": [
+   [
+    "title",
+    "Plugged in"
+   ],
+   [
+    "button",
+    "SteelSeries Rival 3",
+    false,
+    true
+   ],
+   [
+    "label",
+    "Settings here, experimental"
+   ],
+   [
+    "button",
+    "Apex Pro Gen 3",
+    false,
+    true
+   ],
+   [
+    "label",
+    "On the Keyboard tab"
+   ],
+   [
+    "button",
+    "1038:9999",
+    false,
+    true
+   ],
+   [
+    "label",
+    "Not supported yet"
+   ],
+   [
+    "button",
+    "SteelSeries Apex Pro TKL Wireless",
+    false,
+    true
+   ],
+   [
+    "label",
+    "Settings here, tried on a real one"
+   ],
+   [
+    "button",
+    "Arctis Nova 7",
+    false,
+    true
+   ],
+   [
+    "label",
+    "Settings here, experimental"
+   ],
+   [
+    "button",
+    "Arctis Nova Pro Wireless",
+    false,
+    true
+   ],
+   [
+    "label",
+    "Its settings are on its transmitter, Arctis Nova Pro base station"
+   ],
+   [
+    "button",
+    "Arctis Nova Pro",
+    false,
+    true
+   ],
+   [
+    "label",
+    "Its settings are on its transmitter"
+   ],
+   [
+    "button",
+    "SteelSeries Aerox 9 Wireless",
+    false,
+    true
+   ],
+   [
+    "label",
+    "On the Mouse tab"
+   ],
+   [
+    "button",
+    "Arctis 9 dongle",
+    false,
+    true
+   ],
+   [
+    "label",
+    "Part of a device above"
+   ]
+  ],
+  "current": null,
+  "inputs": [],
+  "detail": [
+   [
+    "label",
+    "Pick a device on the left."
+   ]
+  ],
+  "status": [
+   "",
+   ""
+  ]
+ },
  "cases": [
   {
    "name": "lists-what-is-plugged-in",
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     }
    ]
   },
@@ -1598,116 +1599,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -2100,116 +1992,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -2792,116 +2575,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -3115,116 +2789,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -3446,116 +3011,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -3608,116 +3064,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -3746,116 +3093,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -3904,116 +3142,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -4048,116 +3177,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -4380,116 +3400,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -4707,116 +3618,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -5206,116 +4008,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -5527,116 +4220,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -6588,116 +5172,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -7115,116 +5590,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -7427,116 +5793,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [
@@ -7834,116 +6091,7 @@
    "steps": [
     {
      "calls": [],
-     "view": {
-      "list": [
-       [
-        "title",
-        "Plugged in"
-       ],
-       [
-        "button",
-        "SteelSeries Rival 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Apex Pro Gen 3",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Keyboard tab"
-       ],
-       [
-        "button",
-        "1038:9999",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Not supported yet"
-       ],
-       [
-        "button",
-        "SteelSeries Apex Pro TKL Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, tried on a real one"
-       ],
-       [
-        "button",
-        "Arctis Nova 7",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Settings here, experimental"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter, Arctis Nova Pro base station"
-       ],
-       [
-        "button",
-        "Arctis Nova Pro",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Its settings are on its transmitter"
-       ],
-       [
-        "button",
-        "SteelSeries Aerox 9 Wireless",
-        false,
-        true
-       ],
-       [
-        "label",
-        "On the Mouse tab"
-       ],
-       [
-        "button",
-        "Arctis 9 dongle",
-        false,
-        true
-       ],
-       [
-        "label",
-        "Part of a device above"
-       ]
-      ],
-      "current": null,
-      "inputs": [],
-      "detail": [
-       [
-        "label",
-        "Pick a device on the left."
-       ]
-      ],
-      "status": [
-       "",
-       ""
-      ]
-     }
+     "view": {}
     },
     {
      "step": [

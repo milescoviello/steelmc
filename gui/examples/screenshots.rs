@@ -5,6 +5,8 @@ use eframe::egui::{self, Context, UserData, ViewportCommand};
 use serde_json::Value;
 use std::path::PathBuf;
 use steelmc_app::headset::{self, HeadsetDevice};
+use steelmc_app::keyboard::device::{Call as KeyCall, KeyboardDevice, KeyboardError, Reading};
+use steelmc_app::keyboard::screen::Screen;
 use steelmc_app::mouse::{Call, MouseDevice};
 use steelmc_app::other::input::at;
 use steelmc_app::other::{GearDevices, Scan};
@@ -79,6 +81,58 @@ impl GearDevices for SampleGear {
     }
 }
 
+/// The keyboard the recordings start from, which takes every change.
+struct SampleKeyboard(Json);
+
+impl KeyboardDevice for SampleKeyboard {
+    fn read(&mut self) -> Result<Reading, KeyboardError> {
+        let mut data: Value = serde_json::from_str(&self.0.dumps()).expect("JSON");
+        data.as_object_mut().expect("an object").remove("bindings");
+        Ok((data, at(&self.0, "bindings").clone().into()))
+    }
+
+    fn call(&mut self, _call: &KeyCall) -> Result<String, KeyboardError> {
+        Ok(String::new())
+    }
+
+    fn stream_command(&self) -> Option<Vec<String>> {
+        None
+    }
+}
+
+/// apex-oledd with three bars on the screen, like its system stats.
+struct SampleScreen;
+
+impl Screen for SampleScreen {
+    fn frame(&mut self) -> Result<Value, KeyboardError> {
+        let mut fb = vec![0u8; 640];
+        for (page, used) in [(0usize, 0.12), (2, 0.4), (4, 0.36)] {
+            for x in 0..(100.0 * used) as usize + 2 {
+                fb[page * 128 + 20 + x] = 0x7e;
+            }
+        }
+        Ok(serde_json::json!({"ok": true, "fb": steelmc_common::base64(&fb), "source": "idle", "blanked": false,
+                              "blank_reason": null, "released": false, "forced_mode": null}))
+    }
+
+    fn set_mode(&mut self, _mode: &str) -> Result<(), KeyboardError> {
+        Ok(())
+    }
+
+    fn toggle_power(&mut self) -> Result<(), KeyboardError> {
+        Ok(())
+    }
+
+    fn show_message(&mut self, _text: &str) -> Result<(), KeyboardError> {
+        Ok(())
+    }
+}
+
+fn key_center(app: &App, name: &str) -> (i32, i32) {
+    let i = app.keyboard.caps.iter().position(|(n, _)| n == name).expect("a key");
+    app.keyboard.geometry[i].center()
+}
+
 /// A check that finds nothing new, so no screenshot looks online.
 struct NoUpdate;
 
@@ -104,11 +158,31 @@ fn recorded_device(name: &str) -> Value {
 /// Each shot: its file name, and what to set up before taking it.
 type Shot = (&'static str, fn(&mut App));
 
-const SHOTS: [Shot; 6] = [
+const SHOTS: [Shot; 9] = [
     ("sample-mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
         app.mouse.show_lost("The mouse isn't connected. It's off, asleep or out of range: move it and retry.");
+    }),
+    ("sample-keyboard.png", |app| {
+        app.tab = Tab::Keyboard;
+        app.keyboard.pick(Some(&["W", "A", "S", "D"]));
+        "61 keys checked. Rest offset 10 to 32 counts, noise up to 1.8, typical range 2488.\nNothing looks wrong."
+            .clone_into(&mut app.keyboard.report);
+        let depths = serde_json::json!({"F": 3.2, "J": 0.7});
+        app.keyboard.show_depths(depths.as_object().expect("an object"));
+    }),
+    ("sample-keyboard-drag.png", |app| {
+        app.keyboard.show_depths(&serde_json::Map::new());
+        app.keyboard.pick(Some(&[]));
+        let (from, to) = (key_center(app, "UP"), key_center(app, "F"));
+        app.keyboard.begin_drag(from);
+        app.keyboard.continue_drag(to);
+    }),
+    ("sample-keyboard-bindings.png", |app| {
+        app.keyboard.end_drag();
+        app.keyboard.set_mode("bindings");
+        app.keyboard.pick(Some(&["CAPS"]));
     }),
     ("sample-headset.png", |app| app.tab = Tab::Headset),
     ("sample-devices.png", |app| app.tab = Tab::Other),
@@ -178,6 +252,8 @@ fn main() -> eframe::Result {
         Box::new(move |cc| {
             let devices = Devices {
                 mouse: Box::new(SampleMouse(recorded_device("mouse.json"))),
+                keyboard: Box::new(SampleKeyboard(at(&ordered_device("keyboard.json"), "keyboard").clone())),
+                screen: Box::new(SampleScreen),
                 headset: Box::new(SampleHeadset(recorded_device("headset.json"))),
                 gear: Box::new(SampleGear(ordered_device("devices.json"))),
                 updates: Box::new(NoUpdate),

@@ -175,7 +175,7 @@ fn step(p: &mut DevicesPage, state: &Arc<Mutex<State>>, s: &Value) {
     }
 }
 
-fn run(device: &Json, case: &Value) -> Vec<String> {
+fn run(device: &Json, start: &Map<String, Value>, case: &Value) -> Vec<String> {
     let state = Arc::new(Mutex::new(State {
         found: at(device, "found").as_list().unwrap_or_default().to_vec(),
         covered: at(device, "covered").clone(),
@@ -192,7 +192,7 @@ fn run(device: &Json, case: &Value) -> Vec<String> {
     );
     page.refresh();
     page.pump();
-    let mut shown = Map::new();
+    let mut shown = start.clone();
     let mut problems = Vec::new();
     for (i, recorded) in case["steps"].as_array().unwrap().iter().enumerate() {
         if i > 0 {
@@ -217,5 +217,5 @@ fn every_recorded_devices_case() {
     let recording = support::load("devices.json");
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/devices.json");
     let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
-    support::check_all(&recording.cases, |case| run(at(&ordered, "device"), case));
+    support::check_all(&recording.cases, |case| run(at(&ordered, "device"), &recording.start, case));
 }

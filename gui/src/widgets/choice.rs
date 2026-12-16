@@ -1,6 +1,6 @@
 //! Drop-down lists: a raised box with the picked item and an arrow, and a plain list under it when opened.
 
-use super::paint::{Look, arrow, elide, fill, raised, snap, text_color, text_width};
+use super::paint::{Look, arrow, fill, raised, snap, text_color, text_width};
 use crate::theme::{EDGE, MUTED, OFF_TEXT, PRIMARY, TEXT, WELL, body_font};
 use eframe::egui::{
     Align2, Id, Key, Popup, PopupCloseBehavior, Rect, Response, Sense, Ui, WidgetInfo, WidgetType, pos2, vec2,
@@ -82,10 +82,11 @@ fn combo_in<T: PartialEq + Clone>(ui: &mut Ui, id: Id, rect: Rect, choice: &mut 
     let response = ui.interact(rect, id, if enabled { Sense::click() } else { Sense::hover() });
     response.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, enabled, choice.text()));
     raised(ui, rect, &response, enabled, Look::Normal);
-    let font = body_font();
-    let shown = elide(ui, choice.text(), &font, rect.width() - 12.0 - ARROW - 2.0);
+    // cut off at the arrow, as Qt does, rather than shortened with an ellipsis
+    let room = Rect::from_min_max(rect.min, pos2(rect.right() - ARROW - 2.0, rect.bottom()));
+    let at = pos2(rect.left() + 13.0, rect.center().y - 0.5);
+    ui.painter().with_clip_rect(room).text(at, Align2::LEFT_CENTER, choice.text(), body_font(), text_color(enabled));
     let p = ui.painter();
-    p.text(pos2(rect.left() + 13.0, rect.center().y - 0.5), Align2::LEFT_CENTER, shown, font, text_color(enabled));
     arrow(p, pos2(rect.right() - ARROW / 2.0 - 1.0, rect.center().y), false, if enabled { MUTED } else { OFF_TEXT });
     let before = choice.index;
     if enabled && response.has_focus() {
