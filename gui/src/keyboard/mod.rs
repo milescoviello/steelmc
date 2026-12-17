@@ -124,6 +124,8 @@ pub struct KeyboardPage {
     pub ss_color: String,
     pub effect: Choice<usize>,
     pub effect_color: String,
+    /// The effect reaches the Aerox 9 Wireless's zones too.
+    pub effect_mouse: bool,
     pub features: Vec<(String, bool)>,
     pub jobs_label: String,
     pub turn_off: Vec<(String, String)>,
@@ -221,6 +223,7 @@ impl KeyboardPage {
             ss_color: "ff2000".to_owned(),
             effect: Choice::new(EFFECTS.iter().enumerate().map(|(i, (label, ..))| ((*label).to_owned(), i))),
             effect_color: "ffffff".to_owned(),
+            effect_mouse: false,
             features: FEATURES.iter().map(|(name, ..)| ((*name).to_owned(), false)).collect(),
             jobs_label: String::new(),
             turn_off: Vec::new(),

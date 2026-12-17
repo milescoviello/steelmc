@@ -238,3 +238,28 @@ fn every_recorded_keyboard_case() {
         run(at(&ordered, "device"), &recording.start, case, &cases[n - 1])
     });
 }
+
+/// The lighting effect can reach the mouse too: `--mouse` goes with it, and a running one is recognised with it.
+#[test]
+fn the_mouse_can_follow_the_lighting_effect() {
+    use steelmc_app::keyboard::words::EFFECTS;
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/keyboard.json");
+    let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (mut page, state) = support::keys::page(at(&ordered, "device"));
+    let ripple = EFFECTS.iter().position(|(_, args, _)| *args == Some(&["lights", "--effect", "ripple"][..])).unwrap();
+    page.effect.index = Some(ripple);
+    page.effect_mouse = true;
+    state.lock().unwrap().calls.clear();
+    page.apply_effect();
+    page.pump();
+    assert_eq!(state.lock().unwrap().calls, [json!(["lights", ["lights", "--effect", "ripple", "--mouse"], null])]);
+
+    // opened while that runs, the page shows the effect, with the mouse
+    let running = at(&ordered, "device").dumps().replacen(
+        r#""command": "lights --keep""#,
+        r#""command": "lights --effect ripple --mouse""#,
+        1,
+    );
+    let (page, _) = support::keys::page(&Json::parse(&running).unwrap());
+    assert_eq!((page.effect.index, page.effect_mouse), (Some(ripple), true));
+}

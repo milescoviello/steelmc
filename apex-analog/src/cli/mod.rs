@@ -384,6 +384,9 @@ enum Command {
         off: bool,
         #[command(flatten)]
         light: LightArgs,
+        /// the Aerox 9 Wireless too: its three zones take the colours of the keyboard's left, middle and right
+        #[arg(long)]
+        mouse: bool,
         /// updates per second
         #[arg(long)]
         hz: Option<f64>,
@@ -646,8 +649,8 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         Command::Gamesense { port, watch: _ } => gamesense::gamesense(ctx, port),
         Command::Magnet => extras::magnet(ctx),
         Command::Typeprint { action } => extras::typeprint(ctx, action),
-        Command::Lights { keys, off, light, hz, watch: _ } => {
-            live::lights(ctx, off, keys.as_deref(), &light.options(), hz)
+        Command::Lights { keys, off, light, mouse, hz, watch: _ } => {
+            live::lights(ctx, off, keys.as_deref(), &light.options(), mouse, hz)
         }
         Command::Paint { stay } => live::paint(ctx, stay),
         Command::Record { hz } => live::record(ctx, hz),

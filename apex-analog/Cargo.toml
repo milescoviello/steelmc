@@ -11,6 +11,7 @@ repository.workspace = true
 name = "apex_analog"
 
 [dependencies]
+aerox = { path = "../aerox" }
 clap.workspace = true
 rustix = { version = "1", features = ["event", "fs", "process", "stdio", "termios", "time"] }
 sha1_smol = "1"

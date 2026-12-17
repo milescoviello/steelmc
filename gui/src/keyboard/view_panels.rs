@@ -4,7 +4,7 @@ use super::KeyboardPage;
 use super::plate::DEPTHS;
 use super::screen::{HEIGHT, WIDTH};
 use super::view_plate::show_screen;
-use super::words::FEATURES;
+use super::words::{EFFECTS, FEATURES};
 use crate::layout::at;
 use crate::pick::picker;
 use crate::widgets::button::Button;
@@ -239,6 +239,10 @@ impl KeyboardPage {
                     self.effect_color = color;
                 }
             });
+        });
+        let effect_running = self.effect.value().is_some_and(|i| EFFECTS[*i].1.is_some());
+        ui.add_enabled_ui(effect_running, |ui| {
+            checkbox(ui, &mut self.effect_mouse, "The mouse too");
         });
         let (_, place) = ui.allocate_space(vec2(width, 30.0));
         if Button::new("Use this lighting").show_in(ui, place).clicked() {

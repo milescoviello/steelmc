@@ -419,6 +419,7 @@ pub fn lights(
     off: bool,
     keys: Option<&str>,
     o: &LightOptions,
+    mouse: bool,
     hz: Option<f64>,
 ) -> Result<i32, Error> {
     if off {
@@ -429,7 +430,13 @@ pub fn lights(
         ctx.say("Back to your normal lighting.");
         return Ok(0);
     }
-    let mut effect = make_effect(ctx, o)?;
+    let effect = make_effect(ctx, o)?;
+    let mut lighting: Box<dyn Lighting> = if mouse {
+        let sync = crate::mouse_sync::MouseSync::new(Box::new(crate::mouse_sync::Aerox9));
+        Box::new(crate::mouse_sync::MouseToo { effect, sync })
+    } else {
+        effect
+    };
     let names: Keys = match keys {
         Some(k) => as_keys(key_names(&Keys::Text(k.to_owned()))?.as_ref()),
         None if USES_DEPTH.contains(&o.effect) => Keys::All,
@@ -445,7 +452,7 @@ pub fn lights(
         screen.draw(&lines);
     }
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(60.0);
-    run_loop(ctx, hz, &names, |_, _, _| Ok(()), Some(effect.as_mut()), None)?;
+    run_loop(ctx, hz, &names, |_, _, _| Ok(()), Some(lighting.as_mut()), None)?;
     drop(screen);
     Ok(0)
 }
