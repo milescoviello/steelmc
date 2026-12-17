@@ -1,0 +1,14 @@
+# A systemd user unit for the apex-analog daemon, in place of the autostart entry:
+#   systemctl --user enable --now apex-analog
+# or apex-analog autostart on --systemd, which writes its own copy. It restarts the daemon if it fails and logs to
+# the journal (journalctl --user -u apex-analog). The daemon brings back the lights and recording by itself.
+[Unit]
+Description=apex-analog: key depth for the Apex Pro keyboards
+
+[Service]
+ExecStart=/usr/bin/apex-analog daemon
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

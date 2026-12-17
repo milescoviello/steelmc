@@ -21,6 +21,8 @@ contents:
     dst: /usr/lib/udev/rules.d/
   - src: build/root/usr/lib/modules-load.d/steelmc.conf
     dst: /usr/lib/modules-load.d/steelmc.conf
+  - src: build/root/usr/lib/systemd/user/*
+    dst: /usr/lib/systemd/user/
   - src: build/root/usr/share/applications/net.local.steelmc.desktop
     dst: /usr/share/applications/net.local.steelmc.desktop
   - src: build/root/usr/share/doc/steelmc/

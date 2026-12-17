@@ -46,6 +46,16 @@ impl Paths {
         self.config.join("autostart").join("apex-analog.desktop")
     }
 
+    /// `~/.config/systemd/user/apex-analog.service`, the systemd user unit that runs the daemon.
+    pub fn unit(&self) -> PathBuf {
+        self.config.join("systemd/user/apex-analog.service")
+    }
+
+    /// The link that enables the unit at login, where `systemctl --user enable` puts it.
+    pub fn unit_enabled(&self) -> PathBuf {
+        self.config.join("systemd/user/default.target.wants/apex-analog.service")
+    }
+
     /// The daemon's socket.
     pub fn socket(&self) -> PathBuf {
         self.runtime.join("apex-analog.sock")

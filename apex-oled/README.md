@@ -95,7 +95,13 @@ git clone https://github.com/milescoviello/steelmc ~/steelmc
 ```
 
 That builds `apex-oled` and `apex-oledd` into `~/.local/bin`, installs a udev
-rule so they don't need root, and drops a config file and an autostart entry.
+rule so they don't need root, and drops a config file and an autostart entry,
+which runs the daemon under `apex-oledd-supervise`. `install.sh --systemd`
+starts it with a systemd user unit instead (`apex-oledd.service`): systemd
+restarts it if it crashes, gives up on a crash loop, and it logs to the journal
+(`journalctl --user -u apex-oledd`). Each run takes away what the other way
+left. The packages and `make install` ship the unit, not enabled:
+`systemctl --user enable --now apex-oledd`.
 
 ## CLI
 

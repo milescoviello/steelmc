@@ -3,14 +3,21 @@
 # It builds them with Rust's cargo and installs what's missing to build and run them (cargo, and libjpeg-turbo,
 # FreeType and raqm, which the keyboard's screen draws with) with your distro's own packages, adds the udev rules so
 # the devices open without sudo, and loads uinput at boot. Each step is safe to run again. --yes answers yes to every
-# question.
+# question. --systemd starts the keyboard screen's daemon with a systemd user unit instead of an autostart entry.
 set -eu
 
 repo=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 bin="$HOME/.local/bin"
 apps="$HOME/.local/share/applications"
 yes=0
-[ "${1:-}" = "--yes" ] && yes=1
+systemd=""
+for arg in "$@"; do
+    case "$arg" in
+        --yes) yes=1 ;;
+        --systemd) systemd=--systemd ;;
+        *) echo "Usage: ./install.sh [--yes] [--systemd]"; exit 2 ;;
+    esac
+done
 
 ask() {  # ask "question": true for yes
     [ "$yes" = 1 ] && return 0
@@ -63,7 +70,7 @@ sh "$repo/aerox/install.sh"
 sh "$repo/arctis/install.sh" || echo "arctis wasn't installed."
 sh "$repo/devices/install.sh"
 sh "$repo/apex-analog/install.sh"
-bash "$repo/apex-oled/install.sh"
+bash "$repo/apex-oled/install.sh" $systemd
 
 # apex-analog's virtual controllers need uinput; this loads it at every boot, not just now.
 if [ ! -e /etc/modules-load.d/steelmc.conf ] && [ ! -e /usr/lib/modules-load.d/steelmc.conf ]; then
