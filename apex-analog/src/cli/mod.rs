@@ -134,6 +134,9 @@ enum Command {
     /// start the daemon at login, which brings back your lights and recording
     Autostart {
         action: admin::Autostart,
+        /// start it with a systemd user unit instead, which restarts it if it fails and logs to the journal
+        #[arg(long)]
+        systemd: bool,
         /// what to run, like: lights --effect ripple
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         command_args: Vec<String>,
@@ -609,7 +612,7 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         Command::Off { name } => admin::off(ctx, &name),
         Command::Stop => admin::stop(ctx),
         Command::Help { topic } => admin::help(ctx, topic.as_deref()),
-        Command::Autostart { action, command_args } => admin::autostart(ctx, action, &command_args),
+        Command::Autostart { action, systemd, command_args } => admin::autostart(ctx, action, systemd, &command_args),
         Command::Info { json } => info::info(ctx, json),
         Command::Actuation { keys, mm, deep } => settings::actuation(ctx, keys.as_deref(), mm, deep),
         Command::Rapid { keys, state, distance, json } => settings::rapid(ctx, keys.as_deref(), state, distance, json),

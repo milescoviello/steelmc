@@ -1,0 +1,18 @@
+# A systemd user unit for apex-oledd, in place of the autostart entry and apex-oledd-supervise:
+#   systemctl --user enable --now apex-oledd
+# It restarts the daemon if it crashes, gives up on a crash loop, and logs to the journal
+# (journalctl --user -u apex-oledd).
+[Unit]
+Description=apex-oledd: the SteelSeries Apex Pro keyboard's screen
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+ExecStart=/usr/bin/apex-oledd
+Restart=on-failure
+RestartSec=5
+# 3: another copy already owns the screen
+RestartPreventExitStatus=3
+
+[Install]
+WantedBy=default.target

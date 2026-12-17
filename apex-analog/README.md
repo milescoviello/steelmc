@@ -260,9 +260,12 @@ Macros are saved on this computer and only run while `apex-analog` does. A recor
 ## Start at login
 
 ```
-apex-analog autostart on     # start the daemon at login, which brings back the lights and recording
+apex-analog autostart on             # start the daemon at login, which brings back the lights and recording
+apex-analog autostart on --systemd   # the same through a systemd user unit
 apex-analog autostart off
 ```
+
+`--systemd` writes `~/.config/systemd/user/apex-analog.service` and enables it, as `systemctl --user enable` would: systemd restarts the daemon if it fails, and it logs to the journal (`journalctl --user -u apex-analog`). Turning one way on takes the other away, so the daemon never starts twice. The packages and `make install` also ship the unit, not enabled: `systemctl --user enable --now apex-analog`.
 
 The lights it brings back are whatever was last chosen, `lights --keep` until something else is. `apex-analog off lights` keeps them off.
 

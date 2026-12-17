@@ -145,26 +145,33 @@ pub fn help(ctx: &mut Context, topic: Option<&str>) -> Result<i32, Error> {
     Ok(0)
 }
 
-pub fn autostart(ctx: &mut Context, action: Autostart, command: &[String]) -> Result<i32, Error> {
-    let path = ctx.paths.autostart();
-    let failed = |e: std::io::Error| Error::Apex(format!("{}: {e}", path.display()));
+/// Starting at login, through a desktop autostart entry or a systemd user unit; turning one on takes the other away,
+/// so the daemon never starts twice.
+pub fn autostart(ctx: &mut Context, action: Autostart, systemd: bool, command: &[String]) -> Result<i32, Error> {
     match action {
         Autostart::Off => {
-            if path.exists() {
-                std::fs::remove_file(&path).map_err(failed)?;
-            }
+            remove(&ctx.paths.autostart())?;
+            remove_unit(&ctx.paths)?;
             ctx.say(
                 "It won't start at login any more. A copy that's already running keeps going until apex-analog stop.",
             );
         }
-        Autostart::Status => match std::fs::read_to_string(&path) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => ctx.say("Off."),
-            Err(e) => return Err(failed(e)),
-            Ok(text) => {
-                let exec = text.lines().find_map(|l| l.strip_prefix("Exec=")).map_or("unknown", str::trim);
-                ctx.say(&format!("On: {exec}"));
+        Autostart::Status => autostart_status(ctx)?,
+        Autostart::On if systemd => {
+            if !command.is_empty() && command != ["daemon"] {
+                return Err(Error::Invalid(
+                    "With --systemd it runs the daemon, which brings back your lights and recording by itself. Other \
+                     commands start at login through the desktop entry: apex-analog autostart on COMMAND"
+                        .to_owned(),
+                ));
             }
-        },
+            write_unit(ctx)?;
+            remove(&ctx.paths.autostart())?;
+            ctx.say(
+                "At your next login systemd will start the daemon, restart it if it fails, and log to the journal \
+                 (journalctl --user -u apex-analog). To start it now: systemctl --user start apex-analog",
+            );
+        }
         Autostart::On => {
             let command = if command.is_empty() { vec!["daemon".to_owned()] } else { command.to_vec() };
             let entry = format!(
@@ -173,12 +180,67 @@ pub fn autostart(ctx: &mut Context, action: Autostart, command: &[String]) -> Re
                 ctx.program,
                 command.join(" ")
             );
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir).map_err(failed)?;
-            }
-            std::fs::write(&path, entry).map_err(failed)?;
+            write(&ctx.paths.autostart(), &entry)?;
+            remove_unit(&ctx.paths)?;
             ctx.say(&format!("At your next login it will run: apex-analog {}", command.join(" ")));
         }
     }
     Ok(0)
+}
+
+fn autostart_status(ctx: &mut Context) -> Result<(), Error> {
+    if ctx.paths.unit_enabled().exists() {
+        ctx.say("On, through systemd: apex-analog daemon");
+        return Ok(());
+    }
+    let path = ctx.paths.autostart();
+    match std::fs::read_to_string(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => ctx.say("Off."),
+        Err(e) => return Err(file_error(&path, &e)),
+        Ok(text) => {
+            let exec = text.lines().find_map(|l| l.strip_prefix("Exec=")).map_or("unknown", str::trim);
+            ctx.say(&format!("On: {exec}"));
+        }
+    }
+    Ok(())
+}
+
+/// The unit, and the link that enables it, as `systemctl --user enable` would make it.
+fn write_unit(ctx: &Context) -> Result<(), Error> {
+    let unit = format!(
+        "[Unit]\nDescription=apex-analog: key depth for the Apex Pro keyboards\n\n[Service]\nExecStart={} daemon\n\
+         Restart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n",
+        ctx.program
+    );
+    write(&ctx.paths.unit(), &unit)?;
+    let link = ctx.paths.unit_enabled();
+    remove(&link)?;
+    if let Some(dir) = link.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| file_error(dir, &e))?;
+    }
+    std::os::unix::fs::symlink("../apex-analog.service", &link).map_err(|e| file_error(&link, &e))
+}
+
+fn remove_unit(paths: &crate::config::Paths) -> Result<(), Error> {
+    remove(&paths.unit_enabled())?;
+    remove(&paths.unit())
+}
+
+fn write(path: &std::path::Path, text: &str) -> Result<(), Error> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| file_error(dir, &e))?;
+    }
+    std::fs::write(path, text).map_err(|e| file_error(path, &e))
+}
+
+/// Takes a file away; one that isn't there is fine.
+fn remove(path: &std::path::Path) -> Result<(), Error> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(file_error(path, &e)),
+        _ => Ok(()),
+    }
+}
+
+fn file_error(path: &std::path::Path, e: &std::io::Error) -> Error {
+    Error::Apex(format!("{}: {e}", path.display()))
 }

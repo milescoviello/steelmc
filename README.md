@@ -25,7 +25,7 @@ cd steelmc
 ./install.sh
 ```
 
-It installs anything missing with the distro's own packages (Rust's cargo, which builds everything here, and libjpeg-turbo, FreeType and raqm for the keyboard's screen) on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo, Void and Alpine. It asks for the password once for the udev rules, so the devices open without sudo, and it puts SteelMC in the app menu. Everything is built from the clone, so `git pull` and `./install.sh` update it. `./install.sh --yes` doesn't ask anything. To install just some tools, run the `install.sh` in their folders.
+It installs anything missing with the distro's own packages (Rust's cargo, which builds everything here, and libjpeg-turbo, FreeType and raqm for the keyboard's screen) on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo, Void and Alpine. It asks for the password once for the udev rules, so the devices open without sudo, and it puts SteelMC in the app menu. Everything is built from the clone, so `git pull` and `./install.sh` update it. `./install.sh --yes` doesn't ask anything, and `./install.sh --systemd` starts the keyboard screen's daemon with a systemd user unit instead of an autostart entry. To install just some tools, run the `install.sh` in their folders.
 
 **Any distro, system-wide:** `make && sudo make install` builds the app and the tools and puts them under `/usr/local`, and `sudo make uninstall` takes them out again. Packagers: `make && make DESTDIR="$pkgdir" PREFIX=/usr install`. `packaging/aur` has the Arch packages.
 
