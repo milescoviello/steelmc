@@ -45,7 +45,7 @@ Run `steelmc`, or find SteelMC in the application menu.
 
 ![The headset page, with sample data](docs/headset.png)
 
-**Other devices:** lists every SteelSeries device plugged in. For the ones the definitions in `devices/` cover, it reads battery, connection and ChatMix and shows a control for every setting, and says whether its commands were checked against its own firmware. Changes there are experimental.
+**Other devices:** lists every SteelSeries device plugged in. For the ones the definitions in `devices/` cover, it reads battery, connection and ChatMix and shows a control for every setting, and says whether its commands were checked against its own firmware. Changes there are experimental. **Check each setting** tries them one at a time with you watching, puts each back, and ends with a report to send, which is how a device moves up in [DEVICES.md](DEVICES.md).
 
 ![Another device's settings, with sample data](docs/devices.png)
 

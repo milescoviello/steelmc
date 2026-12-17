@@ -2,6 +2,8 @@
 //! experimental unless the model has been tried on a real one.
 
 pub mod device;
+pub mod guided;
+mod guided_view;
 pub mod input;
 pub mod view;
 
@@ -22,9 +24,13 @@ pub trait GearDevices: Send {
     fn status(&mut self, pid: &str) -> Result<Json, Error>;
     /// Send a setting (`None` for an action), which the crate also remembers.
     fn set(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error>;
+    /// Send a setting without remembering it, as a guided check does.
+    fn apply(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error>;
     fn save(&mut self, pid: &str) -> Result<(), Error>;
     /// A link to a new issue with what Linux knows about the device filled in.
     fn report_url(&mut self, found: &Json) -> Result<String, Error>;
+    /// The same, with a guided check's results as what was tried.
+    fn check_report_url(&mut self, found: &Json, tried: &str) -> Result<String, Error>;
 }
 
 /// What the right-hand panel shows for the device picked on the left.
@@ -82,6 +88,8 @@ pub struct DevicesPage {
     pub inputs: Vec<Setting>,
     pub readout: String,
     pub status: Status,
+    /// A guided check under way on the device shown.
+    pub guided: Option<guided::Guided>,
 }
 
 impl DevicesPage {
@@ -104,6 +112,7 @@ impl DevicesPage {
             inputs: Vec::new(),
             readout: String::new(),
             status: Status::default(),
+            guided: None,
         }
     }
 
@@ -177,6 +186,7 @@ impl DevicesPage {
     }
 
     pub fn show_device(&mut self, found: Option<Json>) {
+        self.end_check();
         self.inputs.clear();
         self.readout.clear();
         self.current.clone_from(&found);
@@ -275,17 +285,23 @@ impl DevicesPage {
         let Some(found) = self.current.clone() else { return };
         self.submit(move |gear| {
             let url = gear.report_url(&found);
-            Box::new(move |page: &mut DevicesPage| match url {
-                Ok(url) if (page.open_url)(&url) => {
-                    page.status
-                        .say("The report is open in your browser. Nothing is sent until you press Submit there.", "");
-                }
-                Ok(_) => page
-                    .status
-                    .say("Couldn't open a browser: steelmc-devices report in a terminal prints the link.", "bad"),
-                Err(e) => page.say_failed(&e),
-            })
+            Box::new(move |page: &mut DevicesPage| page.opened_report(url))
         });
+    }
+
+    /// Opens a report's link in the browser, and says how that went.
+    fn opened_report(&mut self, url: Result<String, Error>) {
+        match url {
+            Ok(url) if (self.open_url)(&url) => {
+                self.status
+                    .say("The report is open in your browser. Nothing is sent until you press Submit there.", "");
+            }
+            Ok(_) => {
+                self.status
+                    .say("Couldn't open a browser: steelmc-devices report in a terminal prints the link.", "bad");
+            }
+            Err(e) => self.say_failed(&e),
+        }
     }
 }
 

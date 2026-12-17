@@ -482,7 +482,7 @@ fn check_command<T: Transport>(
     let last = remembered(&system.remembered, &pid);
     let plan = check::plan(covered, &last);
     let outcomes = check::run(&mut gear, &plan, owner);
-    let tried = format!("Guided check (steelmc-devices check):\n\n{}", check::results_table(&plan, &outcomes));
+    let tried = check::tried_text(&plan, &outcomes);
     let text = format!("{}\n\nRead: {}", report(&found, &last, system), reads.join("; "));
     owner.say(&format!(
         "\n{tried}\n\n{text}\n\nTo send it, open this and press Submit on GitHub (nothing is sent before that):\n{}",
