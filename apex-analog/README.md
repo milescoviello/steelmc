@@ -175,7 +175,20 @@ kb.set_all_colors(0, 0, 0)?;
 kb.clear_colors()?;
 ```
 
-## Change keyboard settings
+## Light the keys from games
+
+```
+apex-analog gamesense                # in the background, in the lights' place
+apex-analog off gamesense
+```
+
+Many games send lighting events through GameSense, SteelSeries' documented API. `apex-analog gamesense` answers them, and lights the keys as the game asks: zones like the function keys or WASD, bars that fill, counts, flashes, and pictures across the whole keyboard. When the game quits, or sends nothing for a while, the keyboard's own lighting comes back.
+
+- It listens on 127.0.0.1 only, and turns away web pages from other sites. Nothing listens until it's started.
+- Windows games under Wine or Proton look for it in `coreProps.json` in their prefix. It writes one into `~/.wine` and into each game's prefix in Steam's default library when it starts, and takes them away when it stops. It leaves alone any it didn't write. A game that was already running needs a restart to find it.
+- It sends only the colour commands `paint` sends. Events for the keyboard's screen aren't shown yet.
+- It takes the place of `lights` and `auto`, and like them it comes back at login if it was on.
+
 
 No GG needed.
 
@@ -395,6 +408,7 @@ Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland.
 - Sent to the real keyboard and read back correctly: `actuation`, `rapid`, rapid tap's `1A` and `1B` (A/D and W/S, last pressed wins, felt right in a game), `preset use`, and `save` (the keyboard answered again after 0.5 s with its settings intact).
 - `bindings` read all three layers and the wheel on the real keyboard, and they matched the firmware's defaults. `bind` changed keys on the normal and SteelSeries layers and the wheel, read them back, and put them back. Setting where a deeper press starts, a deeper-press binding, and moving the SteelSeries layer to another key and back were also sent and read back. A real press of a rebound key and a binding kept through `save` and a replug haven't been tried yet.
 - Ran on the real keyboard without errors, with key presses and music simulated: every lighting effect, `paint`, `auto`, `type`, `midi`, every `map` preset, and frames through the real `apex-oledd`. Whether they look and feel right still needs someone watching.
+- GameSense was checked against the examples and rules in its public documentation, over real HTTP, but not yet with a game sending events.
 - `rev` read real UDP packets in BeamNG's format from its own source, but hasn't received them from a running game. A `save` that changes a setting hasn't been followed by a replug yet.
 
 ## Safety

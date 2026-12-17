@@ -26,6 +26,7 @@ your terminal back, and several can run at once. Add --watch to keep one in the 
                          --effect ripple, music, stats, rev or heatmap
   * auto                 switch presets and lighting by the focused window
   * oled                 key depth on the keyboard's own screen
+  * gamesense            light the keys from games that send GameSense events
     paint                set key colours from any program
 
   Keyboard settings, no GG needed

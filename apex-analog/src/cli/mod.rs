@@ -3,6 +3,7 @@
 mod admin;
 mod binds;
 mod extras;
+mod gamesense;
 mod info;
 mod live;
 mod modes;
@@ -342,6 +343,15 @@ enum Command {
         #[arg(long)]
         watch: bool,
     },
+    /// light the keys from games that send GameSense events, on 127.0.0.1. It takes the lights' place
+    Gamesense {
+        /// the port to listen on; a free one if left out. Games under Wine and Proton are told which
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        /// stay in this terminal instead of running in the background
+        #[arg(long)]
+        watch: bool,
+    },
     /// switch presets and lighting by the focused window (KDE, needs kdotool)
     Auto {
         /// rules file (default ~/.config/apex-analog/auto.json)
@@ -596,6 +606,7 @@ fn job_name(command: &Command) -> Option<&'static str> {
         Command::Overlay { watch: false, .. } => Some("overlay"),
         Command::Oled { watch: false, .. } => Some("oled"),
         Command::Auto { watch: false, example: false, .. } => Some("auto"),
+        Command::Gamesense { watch: false, .. } => Some("gamesense"),
         Command::Gamepad { args } if !args.watch => Some("gamepad"),
         Command::Map { args } if !args.watch => Some("map"),
         Command::Midi { args } if !args.watch => Some("midi"),
@@ -632,6 +643,7 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         Command::Overlay { port, keys, hz, watch: _ } => extras::overlay(ctx, port, &keys, hz),
         Command::Oled { map, hz, watch: _ } => extras::oled(ctx, map, hz),
         Command::Auto { config, example, hz, watch: _ } => extras::auto(ctx, config.as_deref(), example, hz),
+        Command::Gamesense { port, watch: _ } => gamesense::gamesense(ctx, port),
         Command::Magnet => extras::magnet(ctx),
         Command::Typeprint { action } => extras::typeprint(ctx, action),
         Command::Lights { keys, off, light, hz, watch: _ } => {

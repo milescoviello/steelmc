@@ -1,8 +1,11 @@
 //! GameSense: the documented API games use to send lighting events to SteelSeries keyboards. A game registers its
 //! events and binds handlers to them, then posts values; this keeps what it was told and works out every key's
-//! colour at any moment. Serving the requests and sending the colours are the job's.
+//! colour at any moment. `serve` answers games over HTTP, `discovery` tells them where, and `paint` sends the colours.
 
 pub mod color;
+pub mod discovery;
+pub mod paint;
+pub mod serve;
 pub mod zones;
 
 use crate::lights::Rgb;
