@@ -186,7 +186,8 @@ Many games send lighting events through GameSense, SteelSeries' documented API. 
 
 - It listens on 127.0.0.1 only, and turns away web pages from other sites. Nothing listens until it's started.
 - Windows games under Wine or Proton look for it in `coreProps.json` in their prefix. It writes one into `~/.wine` and into each game's prefix in Steam's default library when it starts, and takes them away when it stops. It leaves alone any it didn't write. A game that was already running needs a restart to find it.
-- It sends only the colour commands `paint` sends. Events for the keyboard's screen aren't shown yet.
+- It sends only the colour commands `paint` sends.
+- Events for the keyboard's screen go to apex-oledd, which draws them over its own views for as long as the game says: text with the value, progress bars, and pictures. Icons aren't shown, and of the GoLisp a game can put in `arg`, only the plain value is understood. Without apex-oledd running, the keys still light, and it says once that the screen needs it.
 - It takes the place of `lights` and `auto`, and like them it comes back at login if it was on.
 
 

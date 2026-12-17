@@ -1,6 +1,7 @@
 //! GameSense over HTTP, on 127.0.0.1 only: each request a game posts is answered from the shared state, one request a
 //! connection. Web pages from other sites are turned away; games send no Origin.
 
+use super::screen::Shown;
 use super::{GameSense, Reply};
 use crate::Error;
 use crate::lights::Rgb;
@@ -42,10 +43,19 @@ impl Server {
         self.address
     }
 
+    /// Seconds since it started, the clock games' events are timed by.
+    pub fn now(&self) -> f64 {
+        self.started.elapsed().as_secs_f64()
+    }
+
     /// Every key's colour for the game showing now, or None when none is.
     pub fn lighting(&self) -> Option<Vec<(u8, Rgb)>> {
-        let now = self.started.elapsed().as_secs_f64();
-        self.state.lock().ok()?.lighting(now)
+        self.state.lock().ok()?.lighting(self.now())
+    }
+
+    /// What the game showing puts on the screen now, or None.
+    pub fn screen(&self) -> Option<Shown> {
+        self.state.lock().ok()?.screen(self.now())
     }
 }
 
