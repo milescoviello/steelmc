@@ -257,7 +257,7 @@ apex-analog auto --example > ~/.config/apex-analog/auto.json     # then edit it
 apex-analog auto
 ```
 
-It follows the focused window and applies that app's preset and lighting. It needs KDE and `kdotool`.
+It follows the focused window and applies that app's preset and lighting. It asks the desktop which window that is: KDE through `kdotool`, Hyprland through `hyprctl`, Sway through `swaymsg`, and other X11 sessions through `xdotool`. GNOME on Wayland doesn't tell other programs, so there it says so. Run from a systemd unit, it needs the session's variables (`WAYLAND_DISPLAY`, `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`) in the user manager, as most desktops put them.
 
 ## Macros
 

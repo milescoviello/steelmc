@@ -352,7 +352,7 @@ enum Command {
         #[arg(long)]
         watch: bool,
     },
-    /// switch presets and lighting by the focused window (KDE, needs kdotool)
+    /// switch presets and lighting by the focused window (KDE, Hyprland, Sway or X11)
     Auto {
         /// rules file (default ~/.config/apex-analog/auto.json)
         #[arg(long)]
