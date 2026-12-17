@@ -126,6 +126,17 @@ producers don't race to be the last writer:
 | `lyrics` | 20 | current synced lyric, else a now-playing card |
 | `idle` | 0 | RAM/VRAM capacity bars over CPU and GPU rows |
 
+### GPU readings
+
+An NVIDIA card's come from `nvidia-smi`, asked only while the card is awake
+(its `power/runtime_status`). Without an awake NVIDIA card, an AMD one's come
+from amdgpu's own files: `gpu_busy_percent`, `mem_info_vram_used` and
+`mem_info_vram_total`, and its hwmon's temperature and power. Those are read
+only while the card isn't runtime-suspended, since reading them would wake
+it. While a card looks idle it's asked once a minute at most, because asking
+keeps it from powering down. The AMD readings haven't been tried on AMD
+hardware yet.
+
 ### FPS in the game view
 
 A game's frame rate is invisible from outside the process, so it comes from

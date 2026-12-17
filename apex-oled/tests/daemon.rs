@@ -12,7 +12,7 @@ use apex_oled::daemon::layout::{
 };
 use apex_oled::daemon::nowplaying::{Lyrics, Video, in_gap, thumbnail};
 use apex_oled::daemon::qwen::{Qwen, Servers, View, short_secs, si_k};
-use apex_oled::daemon::sensors::{Host, Sensors, Slow};
+use apex_oled::daemon::sensors::{Gpu, Host, Sensors, Slow};
 use apex_oled::panel::{HEIGHT, WIDTH, pack};
 use apex_oled::text::{Canvas, FontChain, FontConfig};
 use serde_json::{Value, json};
@@ -621,6 +621,8 @@ struct TestHost {
     pages: RefCell<BTreeMap<String, Option<String>>>,
     now: Cell<f64>,
     monotonic: Cell<f64>,
+    /// Every file read, in order.
+    reads: RefCell<Vec<String>>,
 }
 
 impl TestHost {
@@ -633,6 +635,7 @@ impl TestHost {
 
 impl Host for TestHost {
     fn read(&self, path: &str) -> Option<String> {
+        self.reads.borrow_mut().push(path.to_owned());
         self.files.borrow().get(path).cloned()
     }
     fn readable(&self, path: &str) -> bool {
@@ -959,4 +962,92 @@ fn run_loop(args: &Value, fonts: &Fonts<'_, '_>) -> Result<Value, FontError> {
         log
     });
     Ok(json!({"log": log, "sent": *sent.borrow(), "replies": replies}))
+}
+
+const AMD: &str = "/sys/bus/pci/devices/0000:03:00.0";
+
+/// A made-up AMD card with amdgpu's files: 37% busy, 2 of 8 GiB of VRAM, 54 °C, 120.5 W; and its power state, if
+/// it has one.
+fn amd_card(status: Option<&str>) -> TestHost {
+    let host = TestHost::default();
+    let mut files = vec![
+        ("class", "0x030000\n"),
+        ("vendor", "0x1002\n"),
+        ("gpu_busy_percent", "37\n"),
+        ("mem_info_vram_used", "2147483648\n"),
+        ("mem_info_vram_total", "8589934592\n"),
+        ("hwmon/hwmon4/temp1_input", "54000\n"),
+        ("hwmon/hwmon4/power1_average", "120500000\n"),
+    ];
+    files.extend(status.map(|s| ("power/runtime_status", s)));
+    for (name, text) in files {
+        host.files.borrow_mut().insert(format!("{AMD}/{name}"), text.to_owned());
+    }
+    host
+}
+
+const AMD_READING: Gpu = Gpu { temp: 54, watts: 120.5, util: 37, vram_used: 2.0, vram_total: 8.0 };
+
+fn polled(host: &TestHost, slow: &mut Slow) -> Option<Gpu> {
+    slow.poll_gpu(host);
+    slow.gpu()
+}
+
+#[test]
+fn an_awake_amd_card_is_read_from_amdgpus_files() {
+    assert_eq!(polled(&amd_card(Some("active")), &mut Slow::default()), Some(AMD_READING));
+}
+
+#[test]
+fn an_amd_gpu_without_power_management_is_read() {
+    assert_eq!(polled(&amd_card(None), &mut Slow::default()), Some(AMD_READING));
+}
+
+#[test]
+fn a_suspended_amd_card_is_left_asleep() {
+    let host = amd_card(Some("suspended"));
+    assert_eq!(polled(&host, &mut Slow::default()), None);
+    let figures: Vec<String> = host
+        .reads
+        .borrow()
+        .iter()
+        .filter(|p| p.contains("gpu_busy") || p.contains("mem_info") || p.contains("hwmon"))
+        .cloned()
+        .collect();
+    assert!(figures.is_empty(), "reading these would wake it: {figures:?}");
+}
+
+#[test]
+fn an_amd_card_missing_a_figure_gives_no_reading() {
+    let host = amd_card(Some("active"));
+    host.files.borrow_mut().remove(&format!("{AMD}/hwmon/hwmon4/temp1_input"));
+    assert_eq!(polled(&host, &mut Slow::default()), None);
+}
+
+#[test]
+fn an_idle_amd_card_is_read_once_a_minute() {
+    let host = amd_card(Some("active"));
+    host.files.borrow_mut().insert(format!("{AMD}/gpu_busy_percent"), "0\n".to_owned());
+    let mut slow = Slow::default();
+    host.monotonic.set(100.0);
+    assert_eq!(polled(&host, &mut slow).map(|g| g.util), Some(0));
+    host.files.borrow_mut().insert(format!("{AMD}/gpu_busy_percent"), "50\n".to_owned());
+    host.monotonic.set(130.0);
+    assert_eq!(polled(&host, &mut slow).map(|g| g.util), Some(0), "not asked again within the minute");
+    host.monotonic.set(161.0);
+    assert_eq!(polled(&host, &mut slow).map(|g| g.util), Some(50));
+}
+
+#[test]
+fn an_awake_nvidia_card_comes_before_an_amd_one() {
+    let host = amd_card(Some("active"));
+    let nvidia = "/sys/bus/pci/devices/0000:01:00.0";
+    for (name, text) in [("class", "0x030000"), ("vendor", "0x10de"), ("power/runtime_status", "active")] {
+        host.files.borrow_mut().insert(format!("{nvidia}/{name}"), text.to_owned());
+    }
+    let query = "--query-gpu=temperature.gpu,power.draw,utilization.gpu,memory.used,memory.total";
+    let argv = ["nvidia-smi", query, "--format=csv,noheader,nounits"].map(str::to_owned).to_vec();
+    host.commands.borrow_mut().push((argv, Some("62, 80.5, 97, 6144, 8192\n".to_owned())));
+    let want = Gpu { temp: 62, watts: 80.5, util: 97, vram_used: 6.0, vram_total: 8.0 };
+    assert_eq!(polled(&host, &mut Slow::default()), Some(want));
 }
