@@ -242,7 +242,9 @@ impl KeyboardPage {
     /// Show the lighting that's really running, not just the last thing picked here.
     fn show_effect(&mut self, command: Option<&str>) {
         let words: Vec<&str> = command.map(|c| c.split_whitespace().collect()).unwrap_or_default();
-        let plain: Vec<&str> = words.iter().copied().filter(|w| !is_hex_color(w) && *w != "--color").collect();
+        let plain: Vec<&str> =
+            words.iter().copied().filter(|w| !is_hex_color(w) && *w != "--color" && *w != "--mouse").collect();
+        self.effect_mouse = words.contains(&"--mouse");
         self.effect.index = Some(0);
         for (i, (_, args, _)) in EFFECTS.iter().enumerate() {
             if args.is_some_and(|a| !words.is_empty() && a == plain.as_slice()) {

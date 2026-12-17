@@ -21,6 +21,7 @@ pub mod lights;
 pub mod mapper;
 pub mod mapping;
 pub mod midi;
+pub mod mouse_sync;
 pub mod net;
 pub mod oled;
 pub mod press;

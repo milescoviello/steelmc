@@ -141,8 +141,11 @@ apex-analog lights --keep            # keep the normal lighting: pressed keys gl
 apex-analog lights --color 00C8FF --fade 0.5
 apex-analog lights --base 0A0A14     # keep the rest of the board dimly lit instead of dark
 apex-analog lights --keys WASD
+apex-analog lights --mouse           # the Aerox 9 Wireless too
 apex-analog lights --off             # normal lighting again, if something quit without restoring it
 ```
+
+With `--mouse`, any effect reaches the Aerox 9 Wireless too: its three zones take the average colour of the keyboard's left, middle and right thirds, up to five times a second, and go back to the mouse's own lighting when the effect stops. The mouse is opened only for each change, so the app and `aerox` can still reach it. If it's asleep or out of range, the keyboard carries on and the job's log says why once.
 
 More effects, also available on `gamepad`, `map` and `midi` with `--lights --effect NAME`:
 
@@ -420,7 +423,7 @@ Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland.
 
 ## Safety
 
-Unless something that sets colours or settings runs, this only reads the keyboard. Every command it can send is listed here, and each one's firmware handler was read first. Only `apex-analog save` reaches flash, and none of them reset the keyboard.
+Unless something that sets colours or settings runs, this only reads the keyboard. Every command it can send is listed here, and each one's firmware handler was read first. Only `apex-analog save` reaches flash, and none of them reset the keyboard. `lights --mouse` sends the mouse only aerox's two temporary zone-colour commands, which its README lists; nothing that reaches its flash.
 
 These thirteen only copy memory into the reply:
 

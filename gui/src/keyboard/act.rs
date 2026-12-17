@@ -62,7 +62,8 @@ impl KeyboardPage {
         let index = self.effect.index.unwrap_or(0);
         let (label, args, default) = EFFECTS[index];
         let color = default.filter(|d| *d != self.effect_color).map(|_| self.effect_color.clone());
-        let args = args.map(|a| a.iter().map(|w| (*w).to_owned()).collect());
+        let mouse = self.effect_mouse.then(|| "--mouse".to_owned());
+        let args = args.map(|a| a.iter().map(|w| (*w).to_owned()).chain(mouse).collect());
         self.apply(Call::Lights(args, color), format!("Lighting set: {}.", label.to_lowercase()));
     }
 

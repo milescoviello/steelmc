@@ -117,6 +117,8 @@ pub struct Keyboard<L: Link> {
     pub keys: Vec<&'static str>,
     /// The rate key depths are streamed at, once a program says it streams.
     rate: Option<f64>,
+    /// The colour each key was last set to here, by HID usage; empty once the keyboard's own lighting is back.
+    shown: BTreeMap<u8, [u8; 3]>,
 }
 
 impl<L: Link> Keyboard<L> {
@@ -136,6 +138,7 @@ impl<L: Link> Keyboard<L> {
             calibration: BTreeMap::new(),
             keys: Vec::new(),
             rate: None,
+            shown: BTreeMap::new(),
         };
         keyboard.load_calibration()?;
         Ok(keyboard)
@@ -156,6 +159,7 @@ impl<L: Link> Keyboard<L> {
             calibration: self.calibration,
             keys: self.keys,
             rate: self.rate,
+            shown: self.shown,
         }
     }
 
@@ -629,8 +633,14 @@ impl<L: Link> Keyboard<L> {
             let mut payload = vec![0x3A, part.len() as u8];
             payload.extend(part.iter().flatten());
             self.send_light(&payload)?;
+            self.shown.extend(part.iter().map(|[hid, r, g, b]| (*hid, [*r, *g, *b])));
         }
         Ok(())
+    }
+
+    /// The colour each key was last set to here, by HID usage.
+    pub fn shown_colors(&self) -> &BTreeMap<u8, [u8; 3]> {
+        &self.shown
     }
 
     fn send_light(&mut self, payload: &[u8]) -> Result<(), Error> {
@@ -665,7 +675,9 @@ impl<L: Link> Keyboard<L> {
 
     /// Back to the keyboard's normal lighting.
     pub fn clear_colors(&mut self) -> Result<(), Error> {
-        self.send_light(&[0x3B])
+        self.send_light(&[0x3B])?;
+        self.shown.clear();
+        Ok(())
     }
 }
 
