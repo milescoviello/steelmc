@@ -11,6 +11,7 @@ pub mod config;
 pub mod curve;
 pub mod daemon;
 pub mod effects;
+pub mod gamesense;
 pub mod holder;
 pub mod inputs;
 pub mod keyboard;
