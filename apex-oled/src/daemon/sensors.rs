@@ -45,7 +45,7 @@ fn glob(host: &dyn Host, dir: &str, prefix: &str, suffix: &str) -> Vec<String> {
     found
 }
 
-/// What nvidia-smi said about the dGPU.
+/// What the GPU's driver says about it: nvidia-smi, or amdgpu's own files.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Gpu {
     pub temp: i64,
@@ -54,6 +54,12 @@ pub struct Gpu {
     /// GiB.
     pub vram_used: f64,
     pub vram_total: f64,
+}
+
+/// The GPU to read: an NVIDIA one, or the AMD one at this /sys path.
+enum Card {
+    Nvidia,
+    Amd(String),
 }
 
 /// The graphical session's state, from logind.
@@ -251,22 +257,44 @@ impl Slow {
         false
     }
 
-    /// Asks nvidia-smi, only while the card is awake, and while it looks idle only once a minute.
+    /// An AMD card that isn't runtime-suspended, which reading its files would wake. An integrated one, or one
+    /// whose power isn't managed, has no such state to check.
+    fn amd_awake(host: &dyn Host) -> Option<String> {
+        glob(host, "/sys/bus/pci/devices", "", "").into_iter().find(|device| {
+            let class = read(host, &format!("{device}/class")).unwrap_or_default();
+            let display = class.get(..6).is_some_and(|c| c == "0x0300" || c == "0x0302" || c == "0x0380");
+            let status = read(host, &format!("{device}/power/runtime_status"));
+            read(host, &format!("{device}/vendor")).as_deref() == Some("0x1002")
+                && display
+                && matches!(status.as_deref(), None | Some("active" | "unsupported"))
+        })
+    }
+
+    /// Reads the card that's awake: an NVIDIA one through nvidia-smi, else an AMD one through amdgpu's files. While
+    /// it looks idle, only once a minute: asking keeps a card from powering down.
     pub fn poll_gpu(&mut self, host: &dyn Host) {
-        if !Slow::gpu_awake(host) {
+        let card = if Slow::gpu_awake(host) {
+            Card::Nvidia
+        } else if let Some(device) = Slow::amd_awake(host) {
+            Card::Amd(device)
+        } else {
             (self.gpu, self.gpu_polled) = (None, None);
             return;
-        }
+        };
         let now = host.monotonic();
         let busy = self.gpu.is_some_and(|g| g.util > 0) || self.gamemode;
         if self.gpu_polled.is_some_and(|polled| !busy && now - polled < GPU_IDLE_INTERVAL) {
             return;
         }
         self.gpu_polled = Some(now);
-        let query = "--query-gpu=temperature.gpu,power.draw,utilization.gpu,memory.used,memory.total";
-        self.gpu = host
-            .run(&["nvidia-smi", query, "--format=csv,noheader,nounits"], COMMAND_LIMIT)
-            .and_then(|out| parse_gpu(&out));
+        self.gpu = match card {
+            Card::Amd(device) => amd_gpu(host, &device),
+            Card::Nvidia => {
+                let query = "--query-gpu=temperature.gpu,power.draw,utilization.gpu,memory.used,memory.total";
+                host.run(&["nvidia-smi", query, "--format=csv,noheader,nounits"], COMMAND_LIMIT)
+                    .and_then(|out| parse_gpu(&out))
+            }
+        };
     }
 
     /// LockedHint and IdleHint for the graphical session.
@@ -350,6 +378,22 @@ fn meminfo(host: &dyn Host, keys: &[&str; 2]) -> Option<[Option<i64>; 2]> {
         }
     }
     Some(found)
+}
+
+/// amdgpu's figures for the card at `device`: how busy it is, VRAM in bytes, and its hwmon's temperature (m°C) and
+/// power (µW). None when any of them is missing.
+fn amd_gpu(host: &dyn Host, device: &str) -> Option<Gpu> {
+    let hwmon = glob(host, &format!("{device}/hwmon"), "hwmon", "").into_iter().next()?;
+    let figure = |path: &str| read_int(host, path);
+    let power = figure(&format!("{hwmon}/power1_average")).or_else(|| figure(&format!("{hwmon}/power1_input")))?;
+    let gib = |bytes: i64| bytes as f64 / f64::from(1u32 << 30);
+    Some(Gpu {
+        temp: figure(&format!("{hwmon}/temp1_input"))? / 1000,
+        watts: power as f64 / 1e6,
+        util: figure(&format!("{device}/gpu_busy_percent"))?,
+        vram_used: gib(figure(&format!("{device}/mem_info_vram_used"))?),
+        vram_total: gib(figure(&format!("{device}/mem_info_vram_total"))?),
+    })
 }
 
 /// nvidia-smi's csv: temperature, watts, utilization, memory used and total in MiB.
