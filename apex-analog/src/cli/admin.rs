@@ -12,10 +12,11 @@ use steelmc_common::py_repr;
 const HELP: &str = include_str!("help.txt");
 
 /// What each long-running command occupies. Starting another in the same slot replaces it.
-pub const SLOTS: [(&str, &str); 10] = [
+pub const SLOTS: [(&str, &str); 11] = [
     ("shortcuts", "shortcuts"),
     ("lights", "lights"),
     ("auto", "lights"),
+    ("gamesense", "lights"),
     ("gamepad", "input"),
     ("map", "input"),
     ("midi", "input"),

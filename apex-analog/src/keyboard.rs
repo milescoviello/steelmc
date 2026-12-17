@@ -647,6 +647,16 @@ impl<L: Link> Keyboard<L> {
         self.send_colors(&items)
     }
 
+    /// Sets keys' colours by HID usage, until changed, cleared, or the keyboard is replugged. A key the lighting has no
+    /// LED for is refused, and then nothing is sent.
+    pub fn set_hid_colors(&mut self, colors: &[(u8, [u8; 3])]) -> Result<(), Error> {
+        if let Some((hid, _)) = colors.iter().find(|(hid, _)| !keys::LED_HIDS.contains(hid)) {
+            return Err(Error::Invalid(format!("The keyboard has no LED for HID usage {hid:#04x}.")));
+        }
+        let items: Vec<[u8; 4]> = colors.iter().map(|(hid, [r, g, b])| [*hid, *r, *g, *b]).collect();
+        self.send_colors(&items)
+    }
+
     /// Every key on the board, including the ones with no sensor.
     pub fn set_all_colors(&mut self, r: u8, g: u8, b: u8) -> Result<(), Error> {
         let items: Vec<[u8; 4]> = keys::LED_HIDS.iter().map(|&hid| [hid, r, g, b]).collect();
