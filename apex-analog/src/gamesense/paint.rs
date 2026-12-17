@@ -1,6 +1,7 @@
-//! A game's colours on the keyboard: only the keys that changed are sent, and the keyboard's own lighting comes back
-//! once no game is showing.
+//! A game's colours on the keyboard, and its frames on the screen: only what changed is sent, and the keyboard's own
+//! lighting and screen come back once no game is showing.
 
+use super::screen::Shown;
 use crate::lights::Rgb;
 use crate::{Error, Keyboard, Link};
 
@@ -57,6 +58,43 @@ impl Painter {
         }
         self.shown.clear();
         self.showing = false;
+        Ok(())
+    }
+}
+
+/// Where screen frames go.
+pub trait Display {
+    fn show(&mut self, shown: &Shown, seconds: f64) -> Result<(), Error>;
+    /// Back to the screen's own views.
+    fn clear(&mut self) -> Result<(), Error>;
+}
+
+/// How long each hand-off to the screen lasts. It's renewed every second while a game shows it, so the screen's own
+/// views come back soon after this stops.
+pub const HOLD: f64 = 3.0;
+const RENEW: f64 = 1.0;
+
+/// A game's frames on the screen: sent when they change, renewed while they stay, cleared once nothing shows.
+#[derive(Debug, Default)]
+pub struct ScreenPainter {
+    shown: Option<Shown>,
+    sent: f64,
+}
+
+impl ScreenPainter {
+    pub fn update(&mut self, shown: Option<Shown>, now: f64, out: &mut dyn Display) -> Result<(), Error> {
+        match shown {
+            Some(shown) if self.shown.as_ref() != Some(&shown) || now - self.sent >= RENEW => {
+                out.show(&shown, HOLD)?;
+                (self.shown, self.sent) = (Some(shown), now);
+            }
+            Some(_) => {}
+            None => {
+                if self.shown.take().is_some() {
+                    out.clear()?;
+                }
+            }
+        }
         Ok(())
     }
 }

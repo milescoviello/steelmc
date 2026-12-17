@@ -5,11 +5,13 @@
 pub mod color;
 pub mod discovery;
 pub mod paint;
+pub mod screen;
 pub mod serve;
 pub mod zones;
 
 use crate::lights::Rgb;
 use color::{Lighting, bitmap_keys, parse};
+use screen::{Shown, Shows};
 use serde_json::{Value, json};
 
 /// How long a game stays shown with no events, unless it asks for another time, in seconds.
@@ -50,6 +52,7 @@ pub struct Event {
     pub name: String,
     pub value_optional: bool,
     pub handlers: Vec<Lighting>,
+    pub screens: Vec<Shows>,
     pub value: Option<f64>,
     pub frame: Value,
     /// When the last value came, in seconds.
@@ -161,19 +164,27 @@ impl GameSense {
         if bind && given.is_empty() {
             return error(6);
         }
-        let mut handlers = Vec::new();
+        let (mut handlers, mut screens) = (Vec::new(), Vec::new());
         for handler in &given {
-            match object(Some(handler)).as_ref().map(parse) {
-                Some(Ok(Some(lighting))) => handlers.push(lighting),
-                Some(Ok(None)) => {}
-                Some(Err(why)) => return Reply { status: 400, body: json!({ "error": why }).to_string() },
-                None => {
-                    return Reply { status: 400, body: json!({ "error": "a handler must be an object" }).to_string() };
-                }
+            let refuse = |why: String| Reply { status: 400, body: json!({ "error": why }).to_string() };
+            let Some(handler) = object(Some(handler)) else { return refuse("a handler must be an object".to_owned()) };
+            match (screen::parse(&handler), parse(&handler)) {
+                (Ok(Some(shows)), _) => screens.push(shows),
+                (Ok(None), Ok(Some(lighting))) => handlers.push(lighting),
+                (Ok(None), Ok(None)) => {}
+                (Err(why), _) | (_, Err(why)) => return refuse(why),
             }
         }
         let value_optional = body.get("value_optional").and_then(Value::as_bool).unwrap_or(false);
-        let event = Event { name: name.clone(), value_optional, handlers, value: None, frame: Value::Null, since: 0.0 };
+        let event = Event {
+            name: name.clone(),
+            value_optional,
+            handlers,
+            screens,
+            value: None,
+            frame: Value::Null,
+            since: 0.0,
+        };
         let events = &mut self.game_mut(&game).events;
         match events.iter_mut().find(|e| e.name == name) {
             // registering again keeps the handlers an earlier bind gave it
@@ -282,11 +293,7 @@ impl GameSense {
     /// Every key's colour at `now` for the game showing, backgrounds first and each event's zone over them, in the
     /// order they were registered. None when no game is showing: it stopped, or sent nothing for its timeout.
     pub fn lighting(&mut self, now: f64) -> Option<Vec<(u8, Rgb)>> {
-        let game = self.games.iter().find(|g| Some(&g.name) == self.active.as_ref())?;
-        if now - game.seen > game.timeout {
-            self.active = None;
-            return None;
-        }
+        let game = self.showing(now)?;
         let mut keys: Vec<(u8, Rgb)> = Vec::new();
         let mut put = |more: Vec<(u8, Rgb)>| {
             for (hid, rgb) in more {
@@ -312,6 +319,27 @@ impl GameSense {
             }
         }
         Some(keys)
+    }
+}
+
+impl GameSense {
+    /// The game showing at `now`: one that's gone quiet past its timeout stops showing.
+    fn showing(&mut self, now: f64) -> Option<&Game> {
+        let at = self.games.iter().position(|g| Some(&g.name) == self.active.as_ref())?;
+        if now - self.games[at].seen > self.games[at].timeout {
+            self.active = None;
+            return None;
+        }
+        Some(&self.games[at])
+    }
+
+    /// What the game showing puts on the screen at `now`: the event that last wrote to it, until its frames have run
+    /// their course. None when nothing does.
+    pub fn screen(&mut self, now: f64) -> Option<Shown> {
+        let game = self.showing(now)?;
+        let wrote = |e: &&Event| !e.screens.is_empty() && (e.value.is_some() || e.value_optional && !e.frame.is_null());
+        let latest = game.events.iter().filter(wrote).max_by(|a, b| a.since.total_cmp(&b.since))?;
+        latest.screens.first()?.at(latest.value.unwrap_or(0.0), &latest.frame, now - latest.since)
     }
 }
 

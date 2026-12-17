@@ -151,12 +151,30 @@ pub fn socket_path(runtime: &Path) -> std::path::PathBuf {
 
 /// Hands a frame to apex-oledd for `seconds`, unless replaced sooner.
 pub fn send(frame: &Frame, seconds: f64, path: &Path) -> std::io::Result<()> {
-    let message = Json::obj([
-        ("cmd", Json::from("notify")),
-        ("secs", Json::Float(seconds)),
-        ("invert", Json::Bool(false)),
-        ("fb", Json::Str(base64(&frame.data))),
-    ]);
+    call(
+        &Json::obj([
+            ("cmd", Json::from("notify")),
+            ("secs", Json::Float(seconds)),
+            ("invert", Json::Bool(false)),
+            ("fb", Json::Str(base64(&frame.data))),
+        ]),
+        path,
+    )
+}
+
+/// Hands lines of text to apex-oledd to draw in its own fonts for `seconds`, unless replaced sooner.
+pub fn send_lines(lines: &[String], seconds: f64, path: &Path) -> std::io::Result<()> {
+    let lines = Json::List(lines.iter().map(|l| Json::from(l.as_str())).collect());
+    call(&Json::obj([("cmd", Json::from("notify")), ("secs", Json::Float(seconds)), ("lines", lines)]), path)
+}
+
+/// Takes away what was handed to apex-oledd, so it shows its own views again.
+pub fn clear(path: &Path) -> std::io::Result<()> {
+    call(&Json::obj([("cmd", Json::from("clear"))]), path)
+}
+
+/// One message to apex-oledd, and its answer read away.
+fn call(message: &Json, path: &Path) -> std::io::Result<()> {
     let mut client = UnixStream::connect(path)?;
     client.set_read_timeout(Some(Duration::from_millis(500)))?;
     client.set_write_timeout(Some(Duration::from_millis(500)))?;
