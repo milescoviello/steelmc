@@ -156,6 +156,7 @@ impl AutoProfiles {
                 None => {}
             }
         }
+        self.run_device_settings(&rule);
         if let Some(mut effect) = self.effect.take() {
             effect.stop(kb)?;
         }
@@ -186,6 +187,26 @@ impl AutoProfiles {
             self.effect = Some(effect);
         }
         Ok(())
+    }
+}
+
+impl AutoProfiles {
+    /// The mouse's and the headset's settings for an app, through their own tools: `"mouse": "dpi 800"` runs
+    /// `aerox dpi 800`, and `"headset"` runs `arctis`. Each takes one command or a list of them.
+    fn run_device_settings(&mut self, rule: &Value) {
+        for (key, program) in [("mouse", "aerox"), ("headset", "arctis")] {
+            let commands: Vec<&str> = match &rule[key] {
+                Value::String(one) => vec![one.as_str()],
+                Value::Array(many) => many.iter().filter_map(Value::as_str).collect(),
+                _ => Vec::new(),
+            };
+            for args in commands.into_iter().map(str::trim).filter(|a| !a.is_empty()) {
+                let command = format!("{program} {args}");
+                if self.inputs.borrow_mut().run(&command).is_none() {
+                    self.err.push(format!("Couldn't run: {command}"));
+                }
+            }
+        }
     }
 }
 
