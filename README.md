@@ -8,6 +8,7 @@ Configure SteelSeries gear on Linux with no vendor software. Not affiliated with
 |---|---|---|
 | [`devices`](devices/README.md) | `steelmc-devices`: which SteelSeries devices are plugged in, and settings for 80 more mice, 55 more headsets, 108 more keyboards (71 of them in MSI laptops), 28 MSI lighting devices, 11 mousepads, 2 microphones and 2 speakers: DPI, polling, lighting, buttons, actuation, rapid trigger, sidetone, EQ, battery, ChatMix | Any, and most Rival, Sensei, Prime, Kana, Kinzu and Aerox mice, Apex keyboards, Arctis headsets, QcK Prism pads and Alias mics |
 | [`gui`](gui) | `steelmc`: one window for all of it | All of these |
+| [`tray`](tray) | `steelmc-tray`: each wireless device's battery in the tray, and a notification when one runs low | Wireless mice and headsets |
 | [`aerox`](aerox/README.md) | `aerox`: battery, DPI, polling, sleep, button bindings, lighting | Aerox 9 Wireless mouse |
 | [`arctis`](arctis/README.md) | `arctis`: battery, ChatMix, sidetone, mic gain, EQ, surround and the sleep timer | Arctis 9 Wireless headset |
 | [`apex-analog`](apex-analog/README.md) | `apex-analog`: live key depth, actuation, rapid trigger, rapid tap, key bindings, lighting, shortcuts, and using key depth as analog input | Apex Pro Gen 3 keyboard |
@@ -73,6 +74,8 @@ Run `steelmc`, or find SteelMC in the application menu.
 ![Keys filling as they're pressed, with the screen's mode menu open](docs/real-live-depth.png)
 
 The last three are from a slightly older build, where the enlarged screen view was cut off at the sides.
+
+**Battery in the tray:** `steelmc-tray` puts each wireless device's battery in the tray: the Aerox 9 Wireless, the Arctis 9 (its voltage, since it gives no percentage), and any other device whose definition reads its battery. It looks once a minute, and with `notify-send` (libnotify) installed it says so when one falls to 20%, and again at 10%. Clicking it opens SteelMC. `steelmc-tray autostart on` starts it at login, and `steelmc-tray --once` just prints the levels. On a desktop without a tray, the notifications still come.
 
 ## Safety
 

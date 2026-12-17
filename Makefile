@@ -30,9 +30,9 @@ UNITS = apex-analog/apex-analog.service apex-oled/apex-oledd.service
 # Tools in Rust, built into $(TARGETDIR)/release and installed into $(BINDIR)
 CARGO     ?= cargo
 TARGETDIR ?= $(or $(CARGO_TARGET_DIR),target)
-RUST_TOOLS = steelmc arctis apex-analog aerox steelmc-devices apex-oled steelmc-update
+RUST_TOOLS = steelmc arctis apex-analog aerox steelmc-devices apex-oled steelmc-update steelmc-tray
 # the programs they build (apex-oled builds two)
-RUST_BINS = steelmc arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update
+RUST_BINS = steelmc arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update steelmc-tray
 # command name -> file under $(LIBDIR)
 COMMANDS = apex-oledd-supervise:apex-oled/apex-oledd-supervise
 

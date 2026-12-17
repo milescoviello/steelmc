@@ -26,6 +26,7 @@ pkgbase = steelmc-git
 	optdepends = libpulse: the music lighting effect (parec)
 	optdepends = wireplumber: volume shortcuts (wpctl)
 	optdepends = brightnessctl: brightness shortcuts
+	optdepends = libnotify: low battery notifications (steelmc-tray)
 	provides = steelmc
 	conflicts = steelmc
 	source = steelmc::git+https://github.com/milescoviello/steelmc.git
