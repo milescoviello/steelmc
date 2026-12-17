@@ -39,6 +39,7 @@ scripts:
 # desktop's font with fontconfig's fc-match.
 overrides:
   deb:
+    recommends: [libnotify-bin]
     # Debian calls TurboJPEG libturbojpeg0; Ubuntu 22.04 and 24.04 call it libturbojpeg
     depends: ["libturbojpeg0 | libturbojpeg", libfreetype6, libraqm0, libxkbcommon0, fontconfig,
               libegl1, libwayland-client0, libwayland-egl1, libwayland-cursor0,

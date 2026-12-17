@@ -12,7 +12,8 @@ makedepends=('git' 'cargo')
 optdepends=('kdotool: switch setups by the focused window on KDE (apex-analog auto)'
             'libpulse: the music lighting effect (parec)'
             'wireplumber: volume shortcuts (wpctl)'
-            'brightnessctl: brightness shortcuts')
+            'brightnessctl: brightness shortcuts'
+            'libnotify: low battery notifications (steelmc-tray)')
 provides=('steelmc')
 conflicts=('steelmc')
 install=steelmc.install

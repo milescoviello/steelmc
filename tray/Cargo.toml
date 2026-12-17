@@ -1,0 +1,20 @@
+[package]
+name = "steelmc-tray"
+description = "A tray icon with the battery of SteelSeries wireless mice and headsets, and alerts when one runs low"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+aerox = { path = "../aerox" }
+arctis = { path = "../arctis" }
+clap.workspace = true
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+steelmc-common.workspace = true
+steelmc-devices = { path = "../devices" }
+steelmc-hid.workspace = true
+
+[lints]
+workspace = true

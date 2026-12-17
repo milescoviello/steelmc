@@ -12,7 +12,8 @@ makedepends=('cargo')
 optdepends=('kdotool: switch setups by the focused window on KDE (apex-analog auto)'
             'libpulse: the music lighting effect (parec)'
             'wireplumber: volume shortcuts (wpctl)'
-            'brightnessctl: brightness shortcuts')
+            'brightnessctl: brightness shortcuts'
+            'libnotify: low battery notifications (steelmc-tray)')
 install=steelmc.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')  # set by updpkgsums once v1.0.0 is tagged
