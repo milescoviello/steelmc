@@ -28,6 +28,7 @@ pub mod profile;
 pub mod remote;
 pub mod typer;
 pub mod vdev;
+pub mod window;
 
 pub use keyboard::Keyboard;
 pub use keys::Keys;

@@ -77,15 +77,15 @@ impl Inputs for System {
     }
 
     fn window_title(&mut self) -> Result<String, String> {
-        let tool = which("kdotool").unwrap_or_else(|| {
-            std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/kdotool")
+        let desktop = crate::window::desktop(|name| std::env::var(name).ok())?;
+        let (program, args) = crate::window::command(desktop);
+        // kdotool usually comes from cargo install, which leaves it in ~/.cargo/bin
+        let tool = which(program).unwrap_or_else(|| {
+            std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin").join(program)
         });
-        let out = Command::new(tool)
-            .args(["getactivewindow", "getwindowname"])
-            .stderr(Stdio::null())
-            .output()
-            .map_err(|e| e.to_string())?;
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        let out =
+            Command::new(tool).args(args).stderr(Stdio::null()).output().map_err(|e| format!("{program}: {e}"))?;
+        Ok(crate::window::title(desktop, &String::from_utf8_lossy(&out.stdout)))
     }
 
     fn key_events(&mut self) -> Option<Box<dyn KeySource>> {
