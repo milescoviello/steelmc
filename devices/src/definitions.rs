@@ -26,6 +26,24 @@ impl Covered<'_> {
     pub fn name(&self) -> String {
         self.product.get("name").map(Json::py_str).unwrap_or_default()
     }
+
+    /// Whether an owner's report covered this setting: the product was tried on a real one, and the setting isn't
+    /// marked `untried` (one added after the report).
+    pub fn tried(&self, setting: &str) -> bool {
+        let added_since = self.family.get("settings").and_then(|s| s.get(setting)).and_then(|s| s.get("untried"));
+        self.product.get("tested_in").is_some_and(Json::truthy) && !added_since.is_some_and(Json::truthy)
+    }
+
+    /// What was added since the product was tried on a real one, as each setting's `untried` names it.
+    pub fn untried(&self) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        for (_, spec) in self.family.get("settings").and_then(Json::as_obj).unwrap_or_default() {
+            if let Some(name) = spec.get("untried").and_then(Json::as_str).filter(|n| !names.iter().any(|m| m == n)) {
+                names.push(name.to_owned());
+            }
+        }
+        names
+    }
 }
 
 /// Every definition, read once.

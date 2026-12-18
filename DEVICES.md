@@ -112,7 +112,7 @@ A device moves up a level only on a report that shows each setting applied and s
 | Apex 9 TKL | 1038:1634 | experimental | 1.19.9 | not yet |
 | Apex Pro Mini Wireless (dongle) | 1038:1624 | experimental | 3.24.1 | not yet |
 | Apex Pro Mini Wireless | 1038:1626 | experimental | 3.24.1 | not yet |
-| Apex Pro TKL Wireless (dongle) | 1038:1630 | tested | 3.24.1 | every setting, on 2026-12-12, firmware 0381 ([#52](https://github.com/milescoviello/steelmc/issues/52)) |
+| Apex Pro TKL Wireless (dongle) | 1038:1630 | tested | 3.24.1 | every setting but key colour, on 2026-12-12, firmware 0381 ([#52](https://github.com/milescoviello/steelmc/issues/52)) |
 | Apex Pro TKL Wireless | 1038:1632 | experimental | 3.24.1 | not yet |
 | Apex Pro TKL Wireless (2024) (dongle) | 1038:1644 | experimental | 3.24.1 | not yet |
 | Apex Pro TKL Wireless (2024) | 1038:1646 | experimental | 3.24.1 | not yet |

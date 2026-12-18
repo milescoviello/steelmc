@@ -28,11 +28,22 @@ fn every_device_the_definitions_cover_has_a_row() {
 }
 
 #[test]
-fn a_tested_device_says_what_was_tried_when_and_on_which_firmware() {
+fn a_tested_device_says_what_was_tried_when_on_which_firmware_and_what_came_since() {
     let row = table_in_devices_md().lines().find(|l| l.contains("1038:1630")).unwrap().to_owned();
     assert_eq!(
         row,
-        "| Apex Pro TKL Wireless (dongle) | 1038:1630 | tested | 3.24.1 | every setting, on 2026-12-12, firmware 0381 \
-         ([#52](https://github.com/milescoviello/steelmc/issues/52)) |"
+        "| Apex Pro TKL Wireless (dongle) | 1038:1630 | tested | 3.24.1 | every setting but key colour, on 2026-12-12, \
+         firmware 0381 ([#52](https://github.com/milescoviello/steelmc/issues/52)) |"
     );
+}
+
+#[test]
+fn a_setting_added_after_the_report_counts_as_untried() {
+    let definitions = Definitions::load();
+    let dongle = definitions.find("1630").unwrap();
+    assert!(dongle.tried("actuation"));
+    assert!(!dongle.tried("color") && !dongle.tried("color_reset"));
+    assert_eq!(dongle.untried(), ["key colour"]);
+    let cable = definitions.find("1632").unwrap();
+    assert!(!cable.tried("actuation"));
 }

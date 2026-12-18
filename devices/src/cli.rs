@@ -198,10 +198,16 @@ fn settings(out: &mut dyn Write, json: bool, pid: &str, Covered { family, produc
         return;
     }
     let name = field(product, "name").py_str();
+    let untried = Covered { family, product }.untried();
     let mut lines = vec![match product.get("tested_in").filter(|t| t.truthy()) {
-        Some(issue) => {
+        Some(issue) if untried.is_empty() => {
             format!("{name} (1038:{pid}). Every setting here was tried on a real one, and worked ({}).", issue.py_str())
         }
+        Some(issue) => format!(
+            "{name} (1038:{pid}). Every setting here but {} was tried on a real one, and worked ({}).",
+            untried.join(" and "),
+            issue.py_str()
+        ),
         None => {
             format!("{name} (1038:{pid}). Changing settings is experimental: it hasn't been tried on a real one here.")
         }
@@ -323,8 +329,7 @@ fn gear_command<T: Transport>(
             } else {
                 ""
             };
-            let tried = covered.product.get("tested_in").is_some_and(Json::truthy);
-            let report = if tried {
+            let report = if covered.tried(setting) {
                 "If it didn't take, please report it."
             } else {
                 "This is experimental: if it didn't take, please report it."
@@ -459,10 +464,13 @@ fn check_command<T: Transport>(
     let mut gear = Gear::open(&pid, covered, system, open, pause)?;
     let comes_back = if gear.has_save() { " Anything left changed comes back when it loses power." } else { "" };
     let tried = covered.product.get("tested_in").is_some_and(Json::truthy);
-    let experimental = if tried {
-        ""
-    } else {
-        " Changing its settings is experimental: nobody has tried them on a real one here yet."
+    let untried = covered.untried();
+    let experimental = match (tried, untried.as_slice()) {
+        (true, []) => String::new(),
+        (true, added) => format!(" These haven't been tried on a real one here yet: {}.", added.join(", ")),
+        (false, _) => {
+            " Changing its settings is experimental: nobody has tried them on a real one here yet.".to_owned()
+        }
     };
     owner.say(&format!(
         "Checking the {} (1038:{pid}).{experimental} First what it reports, then each setting, one at a time: it's \
