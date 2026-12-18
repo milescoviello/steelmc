@@ -376,7 +376,7 @@
   "input": null,
   "trace": [],
   "stdout": "",
-  "stderr": "apex-oled: No Apex Pro Gen 3 OLED interface found - is the keyboard connected?\n",
+  "stderr": "apex-oled: No Apex keyboard screen found - is the keyboard connected?\n",
   "status": 1,
   "system": [
    [
@@ -569,7 +569,7 @@
   "input": null,
   "trace": [],
   "stdout": "",
-  "stderr": "apex-oled: No Apex Pro Gen 3 OLED interface found - is the keyboard connected?\n",
+  "stderr": "apex-oled: No Apex keyboard screen found - is the keyboard connected?\n",
   "status": 1,
   "system": [
    [
@@ -1005,7 +1005,7 @@
   "input": null,
   "trace": [],
   "stdout": "",
-  "stderr": "apex-oled: No Apex Pro Gen 3 OLED interface found - is the keyboard connected?\n",
+  "stderr": "apex-oled: No Apex keyboard screen found - is the keyboard connected?\n",
   "status": 1,
   "system": [
    [
@@ -1796,7 +1796,7 @@
   "input": null,
   "trace": [],
   "stdout": "3 frames, 30.0 fps, 0.1s\n",
-  "stderr": "apex-oled: No Apex Pro Gen 3 OLED interface found - is the keyboard connected?\n",
+  "stderr": "apex-oled: No Apex keyboard screen found - is the keyboard connected?\n",
   "status": 1,
   "system": [
    [
@@ -4971,7 +4971,7 @@
   "input": null,
   "trace": [],
   "stdout": "",
-  "stderr": "apex-oled: No Apex Pro Gen 3 OLED interface found - is the keyboard connected?\n",
+  "stderr": "apex-oled: No Apex keyboard screen found - is the keyboard connected?\n",
   "status": 1,
   "system": [
    [
@@ -6097,7 +6097,7 @@
   "input": null,
   "trace": [],
   "stdout": "",
-  "stderr": "apex-oled: No Apex Pro Gen 3 OLED interface found - is the keyboard connected?\n",
+  "stderr": "apex-oled: No Apex keyboard screen found - is the keyboard connected?\n",
   "status": 1,
   "system": [
    [

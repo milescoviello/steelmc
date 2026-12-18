@@ -15,7 +15,8 @@ A device moves up a level only on a report that shows each setting applied and s
 |---|---|---|---|---|---|
 | Apex Pro Gen 3 | 1038:1640 | apex-analog, apex-oled | supported | 4.16.8 | Settings sent and read back, key depth, bindings, lighting and saving (2026-11); the Rust version's reads, stream and virtual devices (2026-12); the screen with the earlier Python version, not yet with the Rust one. [More](apex-analog/README.md#whats-been-tested) |
 | Apex Pro TKL Gen 3 | 1038:1642 | apex-oled | supported (the screen) | | Frames shown on the screen and handed back to the keyboard's own, with the earlier Python version (2026-10); not yet with the Rust one. Its other settings are in the definitions below, as Apex Pro TKL (2024). [More](apex-oled/README.md#the-protocol) |
-| Apex Pro, Apex Pro TKL | 1038:1610, 1038:1614 | apex-analog | experimental | 4.16.8 | not yet |
+| Apex Pro, Apex Pro TKL | 1038:1610, 1038:1614 | apex-analog, apex-oled | experimental | 4.16.8 | not yet |
+| Apex 7, Apex 7 TKL, Apex 7 (2024) | 1038:1612, 1038:1618, 1038:1652 | apex-oled (the screen) | experimental | 4.16.8 | not yet. Their other settings are in the definitions below |
 | Aerox 9 Wireless | 1038:1858 (dongle), 1038:185a (cable) | aerox | supported | 1.2.4 | Through the dongle: every setting changed and read back in its memory, one save, and a key bound to a side button (2026-11); the Rust version's reads (2026-12). By cable: not yet. [More](aerox/README.md#tested) |
 | Aerox 9 Wireless WOW Edition | 1038:1874, 1038:1876 | aerox | read-only | 1.5.2 | not yet |
 | Arctis 9 Wireless | 1038:12c2 | arctis | supported | 1.1 (transmitter) | Every read; sidetone, mic gain, surround, EQ and sleep changed, read back and put back, with the headset off (2026-11); the Rust version's reads (2026-12). Saving: not yet. [More](arctis/README.md#whats-been-tested) |

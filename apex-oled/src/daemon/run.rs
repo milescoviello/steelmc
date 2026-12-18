@@ -301,6 +301,7 @@ impl Daemon<'_, '_, '_, '_> {
             let display = Display::open(device, hidraw, &mut *open).map_err(|NoPanel(e)| e)?;
             if panel.fails == 0 {
                 log.push(format!("opened {}", display.path.display()));
+                log.extend(display.note());
             }
             panel.display = Some(display);
             panel.last_fb = None;

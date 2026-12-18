@@ -1,6 +1,12 @@
-# SteelSeries Apex Pro Gen 3 - let the logged-in user drive the OLED via hidraw.
+# SteelSeries Apex keyboards - let the logged-in user drive the OLED via hidraw.
 # Interface 1 (vendor usage page 0xFFC0) carries the 642-byte framebuffer
 # feature report. Matching the parent USB device covers all its hidraw nodes;
 # the normal keyboard input path is unaffected.
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1640", MODE="0660", GROUP="input", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1642", MODE="0660", GROUP="input", TAG+="uaccess"
+# Earlier Apex keyboards whose firmware takes frames the same way, not yet tried here: the Apex Pro and Apex Pro TKL
+# (every node, as apex-analog's rule), and the Apex 7 and Apex 7 TKL on interface 1 only, their screen's. The Apex 7
+# (2024)'s interface isn't confirmed, so it has no rule yet.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1610|1614", MODE="0660", GROUP="input", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1612|1618", ENV{STEELMC_APEX_OLED}="1"
+ENV{STEELMC_APEX_OLED}=="1", ATTRS{bInterfaceNumber}=="01", MODE="0660", GROUP="input", TAG+="uaccess"

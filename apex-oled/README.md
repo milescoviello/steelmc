@@ -1,6 +1,8 @@
 # apex-oled
 
-Drive the 128×40 OLED on a **SteelSeries Apex Pro Gen 3** keyboard from Linux.
+Drive the 128×40 OLED on a **SteelSeries Apex Pro Gen 3** keyboard from Linux,
+and, not yet tried on a real one, on the earlier Apex Pro, Apex Pro TKL,
+Apex 7, Apex 7 TKL and Apex 7 (2024).
 
 No SteelSeries GG, no hidapi, no kernel module, no root. One Rust program
 talking to `/dev/hidrawN`, and a daemon that shares the panel.
@@ -61,6 +63,17 @@ OmniLED's validated `devices.lua` entry for that PID (interface 1, prepend
 observed on the panel, and the `0x82` output report verified to return the
 panel to the firmware screen. The TKL write is *persistent*: unlike the
 full size's transient write, the image stays until overwritten or reset.
+
+The earlier boards run firmware 4.16.8, as the Apex Pro Gen 3 does, and take the
+same 642-byte report. On the Apex Pro (`1038:1610`) and Apex Pro TKL
+(`1038:1614`) the firmware's frame handler (command `0x61`) is the Gen 3's. On
+the Apex 7 (`1038:1612`), Apex 7 TKL (`1038:1618`) and Apex 7 (2024)
+(`1038:1652`) it is too, apart from where it keeps its state in RAM: it checks
+the same mode, copies the same 640 bytes and hands them to the screen. Nobody
+has tried them here yet, so the tool says so when it opens one; please report
+how it went in [#29](https://github.com/milescoviello/steelmc/issues/29). The
+udev rule covers all but the Apex 7 (2024), whose screen interface isn't
+confirmed: it needs root, or a rule of your own, until someone reports it.
 
 ## Install
 

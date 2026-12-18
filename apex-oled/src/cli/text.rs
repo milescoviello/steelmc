@@ -253,7 +253,7 @@ pub(super) fn info<T: Transport>(sink: &Sink<T>, world: &mut World<'_, T>, out: 
     let status = ask(world, &[("cmd", "status".into())]);
     let (path, report) = match &sink.panel {
         Some(panel) => (Some(panel.path.clone()), Some(panel.report_len)),
-        None => find_device(&world.hidraw).map_or((None, None), |(p, n)| (Some(p), Some(n))),
+        None => find_device(&world.hidraw).map_or((None, None), |(p, n, _)| (Some(p), Some(n))),
     };
     let mut lines = vec![
         format!("device      : {}", path.map_or_else(|| "None".to_owned(), |p| p.display().to_string())),
