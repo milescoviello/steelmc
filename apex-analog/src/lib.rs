@@ -24,6 +24,7 @@ pub mod midi;
 pub mod mouse_sync;
 pub mod net;
 pub mod oled;
+pub mod pace;
 pub mod press;
 pub mod profile;
 pub mod remote;

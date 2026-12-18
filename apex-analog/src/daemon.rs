@@ -41,6 +41,8 @@ const READ_CACHE: Duration = Duration::from_millis(3);
 const STREAM_FOR: Duration = Duration::from_secs(1);
 /// How long a request waits for its frame before the keyboard counts as not answering.
 const FRAME_WAIT: Duration = Duration::from_secs(1);
+/// How often the frame reader looks at the settings again.
+const SETTINGS_EVERY: Duration = Duration::from_secs(2);
 /// Reads of one bank before the keyboard counts as not answering, as a program asking on its own tries.
 const BANK_TRIES: usize = 10;
 /// Most mistakes in a job show up straight away.
@@ -200,8 +202,13 @@ impl Daemon {
     /// while.
     fn read_frames(&self) {
         let (lock, ready) = &self.frames;
+        let mut pace = crate::pace::Pace::default();
+        let mut idle_rate = (Instant::now(), self.idle_rate());
         loop {
             let started = Instant::now();
+            if started.duration_since(idle_rate.0) >= SETTINGS_EVERY {
+                idle_rate = (started, self.idle_rate());
+            }
             let (banks, hz) = {
                 let mut frames = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 frames.asks.retain(|(when, _, _)| when.elapsed() < STREAM_FOR);
@@ -213,6 +220,10 @@ impl Daemon {
                 (banks, frames.asks.iter().map(|(_, hz, _)| *hz).fold(0.0, f64::max))
             };
             let read = self.read_banks(&banks);
+            let hz = match &read {
+                Ok(frame) => pace.next(frame, started, hz, idle_rate.1),
+                Err(_) => hz,
+            };
             let lost = matches!(read, Err(Error::Disconnected(_)));
             {
                 let mut frames = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -229,6 +240,11 @@ impl Daemon {
             let period = Duration::from_secs_f64(1.0 / hz);
             std::thread::sleep(period.saturating_sub(started.elapsed()));
         }
+    }
+
+    /// Whether reading slows down while every key is at rest, as `apex-analog idle-rate` sets it.
+    fn idle_rate(&self) -> bool {
+        self.state().get("idle_rate").and_then(Value::as_bool).unwrap_or(false)
     }
 
     fn read_banks(&self, banks: &BTreeSet<u8>) -> Result<BTreeMap<u8, Vec<u8>>, Error> {

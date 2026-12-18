@@ -132,6 +132,10 @@ enum Command {
     Stop,
     /// everything it can do, or the details of one command
     Help { topic: Option<String> },
+    /// read the keys less often while none is pressed: less power, but the first press after a pause can be seen up
+    /// to 0.1 s late
+    #[command(name = "idle-rate")]
+    IdleRate { action: admin::Setting },
     /// start the daemon at login, which brings back your lights and recording
     Autostart {
         action: admin::Autostart,
@@ -515,6 +519,7 @@ fn needs_daemon(command: &Command) -> bool {
             | Command::Status
             | Command::Off { .. }
             | Command::Autostart { .. }
+            | Command::IdleRate { .. }
             | Command::Help { .. }
             | Command::Macro { .. }
     )
@@ -627,6 +632,7 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         Command::Stop => admin::stop(ctx),
         Command::Help { topic } => admin::help(ctx, topic.as_deref()),
         Command::Autostart { action, systemd, command_args } => admin::autostart(ctx, action, systemd, &command_args),
+        Command::IdleRate { action } => admin::idle_rate(ctx, action),
         Command::Info { json } => info::info(ctx, json),
         Command::Actuation { keys, mm, deep } => settings::actuation(ctx, keys.as_deref(), mm, deep),
         Command::Rapid { keys, state, distance, json } => settings::rapid(ctx, keys.as_deref(), state, distance, json),

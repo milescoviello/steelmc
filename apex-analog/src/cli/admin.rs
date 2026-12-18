@@ -30,6 +30,36 @@ pub fn slot_of(command: &str) -> Option<&'static str> {
     SLOTS.iter().find(|(c, _)| *c == command).map(|(_, slot)| *slot)
 }
 
+/// A setting turned on or off, or asked about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Setting {
+    On,
+    Off,
+    Status,
+}
+
+/// Whether the daemon reads the keys less often while every key is at rest. It looks at this every few seconds.
+pub fn idle_rate(ctx: &mut Context, action: Setting) -> Result<i32, Error> {
+    let path = ctx.paths.config("daemon.json");
+    let mut state = match crate::config::load_json(&path) {
+        Ok(Value::Object(state)) => state,
+        _ => serde_json::Map::new(),
+    };
+    if action != Setting::Status {
+        state.insert("idle_rate".to_owned(), Value::Bool(action == Setting::On));
+        crate::config::write_private(&path, &crate::config::to_json(&Value::Object(state.clone())))
+            .map_err(|e| file_error(&path, &e))?;
+    }
+    let on = state.get("idle_rate").and_then(Value::as_bool).unwrap_or(false);
+    ctx.say(if on {
+        "On: once no key has moved for 2 s, the keys are read 10 times a second, and at full speed again from the \
+         first one that moves. A press after a pause can be seen up to 0.1 s late."
+    } else {
+        "Off: the keys are read as fast as the programs following them ask, all the time."
+    });
+    Ok(0)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum Autostart {
     On,

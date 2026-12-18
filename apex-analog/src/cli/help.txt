@@ -51,5 +51,6 @@ your terminal back, and several can run at once. Add --watch to keep one in the 
     off NAME             one thing: gamepad, lights, overlay, oled, stream, recording, or all
     stop                 the daemon and everything it runs
     autostart on|off     start the daemon at login
+    idle-rate on|off     read the keys less often while none is pressed
 
 Details on any command: apex-analog help COMMAND
