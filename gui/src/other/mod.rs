@@ -205,8 +205,15 @@ impl DevicesPage {
             return;
         };
         let tried = at(&product, "tested_in");
-        let tried = if tried.truthy() {
+        let untried = steelmc_devices::definitions::Covered { family: &family, product: &product }.untried();
+        let tried = if tried.truthy() && untried.is_empty() {
             format!("Every setting here was tried on a real one, and worked ({}). ", tried.py_str())
+        } else if tried.truthy() {
+            format!(
+                "Every setting here but {} was tried on a real one, and worked ({}). ",
+                untried.join(" and "),
+                tried.py_str()
+            )
         } else {
             "Changing settings here is experimental: nobody has tried them on a real one yet. ".to_owned()
         };

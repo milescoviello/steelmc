@@ -63,19 +63,25 @@ fn row((pid, covered): (&str, Covered<'_>)) -> String {
     let name = covered.name().replace('|', "\\|");
     let firmware = text("firmware_checked").unwrap_or_else(|| "not read".to_owned());
     let (changes, tried) = match text("tested_in") {
-        Some(report) => ("tested".to_owned(), tried(&report, text("tested_on"), text("tested_firmware"))),
+        Some(report) => {
+            ("tested".to_owned(), tried(&report, text("tested_on"), text("tested_firmware"), &covered.untried()))
+        }
         None => (covered.family.get("changes").map(Json::py_str).unwrap_or_default(), "not yet".to_owned()),
     };
     format!("| {name} | 1038:{pid} | {changes} | {firmware} | {tried} |\n")
 }
 
-/// "every setting, on 2026-12-12, firmware 0381 (#52)", the report linked.
-fn tried(report: &str, on: Option<String>, firmware: Option<String>) -> String {
+/// "every setting, on 2026-12-12, firmware 0381 (#52)", the report linked, and the settings added since, which it
+/// didn't cover.
+fn tried(report: &str, on: Option<String>, firmware: Option<String>, added: &[String]) -> String {
     let link = match report.strip_prefix('#') {
         Some(number) => format!("[{report}]({ISSUES}{number})"),
         None => report.to_owned(),
     };
-    let mut words = vec!["every setting".to_owned()];
+    let mut words = vec![match added {
+        [] => "every setting".to_owned(),
+        added => format!("every setting but {}", added.join(" and ")),
+    }];
     words.extend(on.map(|date| format!("on {date}")));
     words.extend(firmware.map(|version| format!("firmware {version}")));
     format!("{} ({link})", words.join(", "))
