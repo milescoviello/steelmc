@@ -1,0 +1,25 @@
+# Changelog
+
+## 0.1.0
+
+The first release. Every program here is written in Rust.
+
+- **`steelmc`**, the app, has pages for:
+  - the mouse: buttons, DPI stages, polling, sleep and lighting;
+  - the headset;
+  - the keyboard: live key depth, actuation and rapid trigger, rapid tap, bindings on three layers, shortcuts, the screen mirrored, and a game controller made from keys;
+  - every other SteelSeries device plugged in, with a guided check that tries each setting and ends with a report.
+- **`apex-analog`** handles the Apex Pro Gen 3's analog keys and much more:
+  - the keys as a controller, mouse, MIDI or pressure typing;
+  - lighting effects, also across the Aerox 9 Wireless;
+  - per-app setups on KDE, Hyprland, Sway and X11;
+  - GameSense for games that light SteelSeries keyboards;
+  - a typing profile, and network outputs;
+  - an optional slower idle read (`idle-rate`).
+- **`apex-oled`** and its daemon `apex-oledd` drive the keyboard's screen: system stats (NVIDIA and AMD), lyrics, video, a game's FPS, a local model's speed, notifications, and custom frames or text in any script. The earlier Apex Pro and Apex 7 boards are experimental.
+- **`aerox`** (Aerox 9 Wireless) and **`arctis`** (Arctis 9 Wireless) are the mouse's and headset's own tools.
+- **`steelmc-devices`** lists every SteelSeries device plugged in. Its definitions cover hundreds more models, and [DEVICES.md](DEVICES.md) says how sure each one is.
+- **`steelmc-tray`** puts wireless batteries in the tray, with an alert when one runs low.
+- **`steelmc-audio`** makes Game and Chat outputs balanced by a headset's ChatMix dial, and EQ for the headset and its mic, through PipeWire.
+- **`steelmc-update`** checks every download against `SHA256SUMS`.
+- **Packages:** .deb, .rpm and Arch, for x86_64 and aarch64, on glibc 2.28 or newer. Optional systemd user units are included for the two daemons.
