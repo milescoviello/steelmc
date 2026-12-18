@@ -27,6 +27,7 @@ pkgbase = steelmc-git
 	optdepends = wireplumber: volume shortcuts (wpctl)
 	optdepends = brightnessctl: brightness shortcuts
 	optdepends = libnotify: low battery notifications (steelmc-tray)
+	optdepends = pipewire: Game and Chat outputs and EQ (steelmc-audio)
 	provides = steelmc
 	conflicts = steelmc
 	source = steelmc::git+https://github.com/milescoviello/steelmc.git

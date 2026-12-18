@@ -39,12 +39,14 @@ scripts:
 # desktop's font with fontconfig's fc-match.
 overrides:
   deb:
-    recommends: [libnotify-bin]
+    recommends: [libnotify-bin, pipewire-bin]
     # Debian calls TurboJPEG libturbojpeg0; Ubuntu 22.04 and 24.04 call it libturbojpeg
     depends: ["libturbojpeg0 | libturbojpeg", libfreetype6, libraqm0, libxkbcommon0, fontconfig,
               libegl1, libwayland-client0, libwayland-egl1, libwayland-cursor0,
               libgl1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon-x11-0]
   rpm:
+    # PipeWire's tools for steelmc-audio: Fedora's name; openSUSE's are in pipewire-tools
+    recommends: [pipewire-utils]
     # Fedora's names; openSUSE calls them libturbojpeg0, libfreetype6 and libraqm0. The window's needs by file, which
     # each distro's package provides under its own name.
     depends: ["(turbojpeg or libturbojpeg0)", "(freetype or libfreetype6)", "(libraqm or libraqm0)",
