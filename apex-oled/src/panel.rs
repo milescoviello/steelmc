@@ -1,4 +1,4 @@
-//! The 128x40 OLED on an Apex Pro Gen 3: finding its interface, packing a frame, and sending it.
+//! The 128x40 OLED on an Apex keyboard: finding its interface, packing a frame, and sending it.
 //!
 //! The panel is a feature report on the keyboard's vendor interface (usage page 0xFFC0). Its framebuffer is 128x40
 //! at 1 bit per pixel in SSD1306 page-major order: 5 pages of 128 columns, one byte per column, where bit N is the
@@ -14,8 +14,21 @@ pub const PAGES: usize = HEIGHT / 8;
 pub const FB_LEN: usize = WIDTH * PAGES;
 
 const VENDOR: u16 = 0x1038;
-/// Apex Pro Gen 3 full size, and TKL.
-const PRODUCTS: [u16; 2] = [0x1640, 0x1642];
+/// The keyboards whose screen this drives, and whether each has been tried on a real one here. The untried ones run
+/// firmware 4.16.8, whose frame handler (0x61) is the Apex Pro Gen 3's: the same on the Apex Pro and Apex Pro TKL,
+/// and on the Apex 7 line the same but for where its state sits in RAM.
+pub const KEYBOARDS: [(u16, &str, bool); 7] = [
+    (0x1640, "Apex Pro Gen 3", true),
+    (0x1642, "Apex Pro TKL Gen 3", true),
+    (0x1610, "Apex Pro", false),
+    (0x1614, "Apex Pro TKL", false),
+    (0x1612, "Apex 7", false),
+    (0x1618, "Apex 7 TKL", false),
+    (0x1652, "Apex 7 (2024)", false),
+];
+
+/// Where an owner of a keyboard not yet tried here can say how it went.
+pub const REPORT: &str = "https://github.com/milescoviello/steelmc/issues/29";
 
 /// What goes around the framebuffer in the feature report, by the report's length in the HID descriptor: the full-size
 /// board takes 0x61 before and 0x00 after, the TKL 38 83 00 00 before.
@@ -46,19 +59,34 @@ fn descriptor(hidraw: &Path, node: &Path) -> Vec<u8> {
     std::fs::read(hidraw.join(name).join("device/report_descriptor")).unwrap_or_default()
 }
 
-/// The hidraw node carrying the panel, and its feature report length.
-pub fn find_device(hidraw: &Path) -> Option<(PathBuf, usize)> {
+/// Which of the keyboards a uevent names.
+fn product(uevent: &str) -> Option<u16> {
+    let uevent = uevent.to_uppercase();
+    KEYBOARDS
+        .iter()
+        .map(|(pid, _, _)| *pid)
+        .find(|p| uevent.contains(&format!("HID_ID=0003:{:08X}:{p:08X}", u32::from(VENDOR))))
+}
+
+/// The hidraw node carrying the panel, its feature report length, and the keyboard's product ID.
+pub fn find_device(hidraw: &Path) -> Option<(PathBuf, usize, u16)> {
     for node in nodes(hidraw) {
         let (Ok(uevent), Ok(descriptor)) = (node.uevent(), node.report_descriptor()) else { continue };
-        let uevent = uevent.to_uppercase();
-        if !PRODUCTS.iter().any(|p| uevent.contains(&format!("HID_ID=0003:{:08X}:{p:08X}", u32::from(VENDOR)))) {
-            continue;
-        }
+        let Some(pid) = product(&uevent) else { continue };
         if let Some(length) = feature_len(&descriptor).filter(|n| framing(*n).is_some()) {
-            return Some((node.dev, length));
+            return Some((node.dev, length, pid));
         }
     }
     None
+}
+
+/// What to say before using the screen of a keyboard not yet tried here.
+pub fn untried_note(pid: u16) -> Option<String> {
+    let (_, name, _) = KEYBOARDS.iter().find(|(p, _, tried)| *p == pid && !tried)?;
+    Some(format!(
+        "the screen on the {name} hasn't been tried here yet. Its firmware takes frames as the Apex Pro Gen 3's does; \
+         please say how it went at {REPORT}"
+    ))
 }
 
 /// A 1-bit frame, row by row: true is a lit pixel.
@@ -97,6 +125,8 @@ pub struct Display<T: Transport> {
     device: T,
     pub path: PathBuf,
     pub report_len: usize,
+    /// The keyboard's product ID, when it's one of these.
+    pub product: Option<u16>,
 }
 
 impl<T: Transport> Display<T> {
@@ -107,11 +137,17 @@ impl<T: Transport> Display<T> {
         open: impl FnOnce(&Path) -> Result<T, OpenError>,
     ) -> Result<Display<T>, NoPanel> {
         let found = match path {
-            Some(path) => feature_len(&descriptor(hidraw, path)).map(|n| (path.to_owned(), n)),
-            None => find_device(hidraw),
+            Some(path) => {
+                let pid =
+                    std::fs::read_to_string(hidraw.join(path.file_name().unwrap_or_default()).join("device/uevent"))
+                        .ok()
+                        .and_then(|uevent| product(&uevent));
+                feature_len(&descriptor(hidraw, path)).map(|n| (path.to_owned(), n, pid))
+            }
+            None => find_device(hidraw).map(|(path, n, pid)| (path, n, Some(pid))),
         };
-        let Some((path, report_len)) = found.filter(|(_, n)| framing(*n).is_some()) else {
-            return Err(NoPanel("No Apex Pro Gen 3 OLED interface found - is the keyboard connected?".to_owned()));
+        let Some((path, report_len, product)) = found.filter(|(_, n, _)| framing(*n).is_some()) else {
+            return Err(NoPanel("No Apex keyboard screen found - is the keyboard connected?".to_owned()));
         };
         let device = open(&path).map_err(|e| match e {
             OpenError::Permission(path) => NoPanel(format!(
@@ -122,7 +158,12 @@ impl<T: Transport> Display<T> {
             OpenError::Busy(path) => NoPanel(format!("{} is in use by another program.", path.display())),
             OpenError::Other(path, e) => NoPanel(format!("Cannot open {}: {e}", path.display())),
         })?;
-        Ok(Display { device, path, report_len })
+        Ok(Display { device, path, report_len, product })
+    }
+
+    /// What to say before using it, when it's a keyboard not yet tried here.
+    pub fn note(&self) -> Option<String> {
+        self.product.and_then(untried_note)
     }
 
     /// Sends one packed frame.
@@ -138,7 +179,7 @@ impl<T: Transport> Display<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::{FB_LEN, HEIGHT, WIDTH, feature_len, pack, unpack};
+    use super::{FB_LEN, HEIGHT, WIDTH, feature_len, pack, product, unpack, untried_note};
 
     #[test]
     fn packing_is_page_major_and_round_trips() {
@@ -158,5 +199,14 @@ mod tests {
         assert_eq!(feature_len(&full), Some(642));
         assert_eq!(feature_len(&full[..12]), None, "no feature item");
         assert_eq!(feature_len(&[0x05, 0x01, 0x09, 0x06]), None, "not the vendor page");
+    }
+
+    #[test]
+    fn earlier_apex_keyboards_are_found_and_said_to_be_untried() {
+        assert_eq!(product("DRIVER=hid-generic\nHID_ID=0003:00001038:00001612\n"), Some(0x1612));
+        assert_eq!(product("HID_ID=0003:00001038:00001620"), None);
+        assert!(untried_note(0x1612).unwrap().starts_with("the screen on the Apex 7 hasn't been tried here yet"));
+        assert_eq!(untried_note(0x1640), None);
+        assert_eq!(untried_note(0x1234), None);
     }
 }

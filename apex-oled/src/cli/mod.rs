@@ -340,12 +340,20 @@ fn without_panel<T: Transport>(args: &Args, world: &mut World<'_, T>, out: &mut 
     })
 }
 
-fn run<T: Transport>(args: &Args, world: &mut World<'_, T>, out: &mut dyn Write) -> Result<(), Fail> {
+fn run<T: Transport>(
+    args: &Args,
+    world: &mut World<'_, T>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<(), Fail> {
     if let Some(done) = without_panel(args, world, out) {
         return done;
     }
     let common = &args.common;
     let mut sink = Sink::new(common, world)?;
+    if let Some(note) = sink.panel.as_ref().and_then(Display::note) {
+        let _ = writeln!(err, "apex-oled: {note}");
+    }
     match &args.command {
         Command::Image { file } => image(file, common, &mut sink, world),
         Command::Clear => {
@@ -398,7 +406,7 @@ pub fn main_with<T: Transport>(
             return e.exit_code();
         }
     };
-    match run(&args, world, out) {
+    match run(&args, world, out, err) {
         Ok(()) => 0,
         Err(Fail(message)) => {
             let _ = writeln!(err, "{message}");
