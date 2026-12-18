@@ -13,7 +13,8 @@ optdepends=('kdotool: switch setups by the focused window on KDE (apex-analog au
             'libpulse: the music lighting effect (parec)'
             'wireplumber: volume shortcuts (wpctl)'
             'brightnessctl: brightness shortcuts'
-            'libnotify: low battery notifications (steelmc-tray)')
+            'libnotify: low battery notifications (steelmc-tray)'
+            'pipewire: Game and Chat outputs and EQ (steelmc-audio)')
 provides=('steelmc')
 conflicts=('steelmc')
 install=steelmc.install

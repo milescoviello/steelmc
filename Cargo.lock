@@ -2880,6 +2880,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "steelmc-audio"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "serde_json",
+ "signal-hook",
+ "steelmc-common",
+ "steelmc-devices",
+ "steelmc-hid",
+]
+
+[[package]]
 name = "steelmc-common"
 version = "0.1.0"
 

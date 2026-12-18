@@ -8,6 +8,7 @@ Configure SteelSeries gear on Linux with no vendor software. Not affiliated with
 |---|---|---|
 | [`devices`](devices/README.md) | `steelmc-devices`: which SteelSeries devices are plugged in, and settings for 80 more mice, 55 more headsets, 108 more keyboards (71 of them in MSI laptops), 28 MSI lighting devices, 11 mousepads, 2 microphones and 2 speakers: DPI, polling, lighting, buttons, actuation, rapid trigger, sidetone, EQ, battery, ChatMix | Any, and most Rival, Sensei, Prime, Kana, Kinzu and Aerox mice, Apex keyboards, Arctis headsets, QcK Prism pads and Alias mics |
 | [`gui`](gui) | `steelmc`: one window for all of it | All of these |
+| [`audio`](audio/README.md) | `steelmc-audio`: separate Game and Chat outputs balanced by the headset's ChatMix dial, and EQ for the headset's output and mic, through PipeWire | Arctis headsets whose dial needs software mixing, and any output or mic for the EQ |
 | [`tray`](tray) | `steelmc-tray`: each wireless device's battery in the tray, and a notification when one runs low | Wireless mice and headsets |
 | [`aerox`](aerox/README.md) | `aerox`: battery, DPI, polling, sleep, button bindings, lighting | Aerox 9 Wireless mouse |
 | [`arctis`](arctis/README.md) | `arctis`: battery, ChatMix, sidetone, mic gain, EQ, surround and the sleep timer | Arctis 9 Wireless headset |

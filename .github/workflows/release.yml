@@ -106,7 +106,7 @@ jobs:
           esac
       - name: every command starts
         run: |
-          for c in arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update steelmc-tray; do
+          for c in arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update steelmc-tray steelmc-audio; do
             "/usr/bin/$c" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
           done
       - name: the app opens, and stays open

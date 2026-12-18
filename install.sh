@@ -79,7 +79,7 @@ fi
 
 mkdir -p "$bin" "$apps"
 # in a clone, steelmc-update pulls, then runs this script again
-for program in steelmc steelmc-update steelmc-tray; do
+for program in steelmc steelmc-update steelmc-tray steelmc-audio; do
     built=$(sh "$repo/build-rust.sh" "$program")
     rm -f "$bin/$program"  # an older install linked a Python file here
     install -m 0755 "$built" "$bin/$program"
