@@ -2,6 +2,8 @@
 
 Configure SteelSeries gear on Linux with no vendor software. Not affiliated with SteelSeries.
 
+Project page: [milescoviello.com/projects/steelmc](https://milescoviello.com/projects/steelmc/)
+
 ![The keyboard page, with sample data: a key bound on the SteelSeries layer, and the keyboard's screen mirrored](docs/bindings.png)
 
 | Folder | What it is | Device |
