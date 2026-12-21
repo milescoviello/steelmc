@@ -391,7 +391,7 @@ apex-analog gamepad --watch          # stay in this terminal and show live value
 
 `gamepad`, `map`, `midi` and `type` share one slot because they all take over the keyboard, so starting one replaces another. `lights` and `auto` share another. The lights setting and typing recording come back at login; a controller never does, so the keys can't start the day not typing.
 
-**Reading less while idle:** with `apex-analog idle-rate on`, once no key has moved for 2 seconds the daemon reads the keys 10 times a second instead of as fast as the running commands ask, and goes back to full speed from the first frame where one moves. That cuts USB traffic and CPU time while idle, but the first press after a pause can be seen up to 0.1 s late, which shows in its timing in `profile` and in how fast a controller reacts to it. It's off by default, and `apex-analog idle-rate off` turns it off again.
+**Reading less while idle:** with `apex-analog idle-rate on`, once no key has moved for 2 seconds the daemon reads the keys 10 times a second instead of as fast as the running commands ask, and goes back to full speed from the first frame where one moves (a sensor wandering at rest, under 0.13 mm, doesn't count). With `lights --effect heatmap` and `record` running, the daemon and the two use 2.3% of one CPU core between them at full speed and 0.5% while idle. That cuts USB traffic and CPU time while idle, but the first press after a pause can be seen up to 0.1 s late, which shows in its timing in `profile` and in how fast a controller reacts to it. It's off by default, and `apex-analog idle-rate off` turns it off again.
 
 `apex-analog help` lists everything, `apex-analog help COMMAND` gives the details of one, and `apex-analog --version` prints the version.
 
