@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`apex-analog idle-rate`** now holds while no key is touched: sensors wandering at rest brought the full read rate back every few seconds.
+
 ## 0.1.0
 
 The first release. Every program here is written in Rust.
