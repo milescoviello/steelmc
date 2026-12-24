@@ -1,8 +1,7 @@
-//! The `steelmc-devices` command line.
-
 use crate::check::{self, Owner};
 use crate::definitions::{Covered, DEDICATED, Definitions, catalog};
 use crate::gear::{Gear, remembered};
+use crate::polling;
 use crate::scan::{Found, describe, interfaces, probe_report, report, report_url, report_url_with, scan};
 use crate::{Error, System, VERSION};
 use clap::{Parser, Subcommand};
@@ -12,7 +11,6 @@ use std::time::Duration;
 use steelmc_common::Json;
 use steelmc_hid::{OpenError, Transport, hex};
 
-/// Kinds of device with no interface that can carry keystrokes.
 const NO_TYPING: [&str; 5] = ["speakers", "microphone", "mousepad", "accessory", "lighting"];
 
 #[derive(Debug, Parser)]
@@ -77,14 +75,12 @@ enum Command {
     UdevRules,
 }
 
-/// The product ID in 1038:1824 or 1824.
 fn product_id(id: &str) -> String {
     id.to_lowercase().rsplit(':').next().unwrap_or_default().to_owned()
 }
 
-/// One rule per covered product, for the one interface its definition talks to. A product whose interface is only a
-/// guess gets none, since a wrong guess could open the interface its keystrokes travel on, unless it's a kind of device
-/// that can't type at all: then every one of its HID interfaces is opened, and the program picks the right one itself.
+/// A product whose interface is only a guess gets no rule, since a wrong guess could open the interface its keystrokes
+/// travel on, unless it's a kind of device that can't type at all.
 pub fn udev_rules(definitions: &Definitions) -> String {
     let mut lines = vec![
         "# steelmc-devices: let the logged-in user reach the interface each device's definition uses, and only that one."
@@ -114,7 +110,6 @@ pub fn udev_rules(definitions: &Definitions) -> String {
     lines.join("\n") + "\n"
 }
 
-/// One line of `settings`: a setting's name, label, and what values it takes.
 pub fn describe_setting(name: &str, s: &Json) -> String {
     let field = |key: &str| s.get(key).map(Json::py_str).unwrap_or_default();
     let item = |key: &str, i: usize| {
@@ -166,7 +161,6 @@ pub fn describe_setting(name: &str, s: &Json) -> String {
     format!("  {name:22} {}: {values}", field("label"))
 }
 
-/// The family and product a command names, or why there's none.
 fn covered<'a>(definitions: &'a Definitions, id: &str) -> Result<(String, Covered<'a>), Error> {
     let pid = product_id(id);
     if DEDICATED.contains(&pid.as_str()) {
@@ -300,7 +294,6 @@ fn show<T: Transport>(
     Ok(())
 }
 
-/// `settings`, `show`, `set` and `save`: the commands that need a definition, and all but `settings` a device.
 fn gear_command<T: Transport>(
     command: &Command,
     json: bool,
@@ -353,7 +346,6 @@ fn gear_command<T: Transport>(
     }
 }
 
-/// A found device as JSON: everything but where it is in /sys, and its interfaces when probing.
 fn found_json(found: &Found, with_interfaces: bool) -> Json {
     let mut info = found.info.clone();
     if with_interfaces {
@@ -362,7 +354,6 @@ fn found_json(found: &Found, with_interfaces: bool) -> Json {
     info
 }
 
-/// `list`, `probe` and `report`, which only read /sys.
 fn listing(
     command: Option<&Command>,
     json: bool,
@@ -425,8 +416,8 @@ fn listing(
     }
 }
 
-/// The owner at a terminal: told things on `out`, answering on `input`.
 struct Terminal<'a> {
+    pid: &'a str,
     out: &'a mut dyn Write,
     input: &'a mut dyn BufRead,
 }
@@ -445,9 +436,12 @@ impl Owner for Terminal<'_> {
             Ok(_) => Some(line),
         }
     }
+
+    fn measure_polling(&mut self) -> Result<u32, Error> {
+        polling::measure(self.pid, polling::LONG_ENOUGH)
+    }
 }
 
-/// `check`: what the device reports, then each setting tried with the owner, then a report for an issue.
 fn check_command<T: Transport>(
     id: &str,
     definitions: &Definitions,
@@ -499,8 +493,6 @@ fn check_command<T: Transport>(
     Ok(())
 }
 
-/// Runs a command line: `open` opens a hidraw node, `pause` waits between reports, and `input` is where a check's
-/// answers come from.
 pub fn main_with<T: Transport>(
     command_line: impl IntoIterator<Item = impl Into<std::ffi::OsString> + Clone>,
     system: &System,
@@ -529,7 +521,7 @@ pub fn main_with<T: Transport>(
             2
         }
         Some(Command::Check { id }) => {
-            let mut owner = Terminal { out, input };
+            let mut owner = Terminal { pid: &product_id(id), out, input };
             match check_command(id, &definitions, system, open, pause, &mut owner) {
                 Ok(()) => 0,
                 Err(e) => {

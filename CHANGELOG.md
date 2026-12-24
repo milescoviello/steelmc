@@ -6,7 +6,7 @@
 - **The screen on the Apex Pro, Apex Pro TKL, Apex 7 and Apex 7 TKL** was garbled: these keyboards take the pixels row by row, not in the Gen 3's order.
 - **The screen on the Apex Pro TKL Gen 3** no longer sits one pixel to the right.
 - **`apex-analog idle-rate`** now holds while no key is touched: sensors wandering at rest brought the full read rate back every few seconds.
-- **The guided device check** says how to see each setting, tries a colour far from the one it puts back, and no longer asks about a polling rate or timer, which there's nothing to see of.
+- **The guided device check** says how to see each setting, tries a colour far from the one it puts back, and no longer asks about a timer, which there's nothing to see of. It measures a mouse's polling rate while the mouse is moved, and leaving a check part way always puts the setting back.
 - **Commands checked against their own firmware** for 35 more models, among them the Rival 3, Rival 310, Sensei TEN, Arctis Nova 7 and Arctis Nova Pro. All of them were there, and nothing sent to these devices changes.
 - **The Arctis Pro and its GameDAC** are no longer treated as an Arctis 7, whose commands they don't take. The GameDAC gets its own settings: sidetone, high gain, equalizer preset and line out mode.
 - **High gain on the Arctis Nova Pro**: on set low gain, and off did nothing.

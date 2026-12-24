@@ -73,7 +73,7 @@ A wireless headset shows up on USB as two devices when its headset is plugged in
 steelmc-devices check 1824
 ```
 
-walks a device's owner through every setting its definition has. First it reads what the device reports (firmware, battery, status). Then, one setting at a time and only when they say yes, it sets a small change, asks whether it took, and puts it back: to the value last set here, the definition's default, or the device's own saved lighting. Where nothing is known to put back, it says so before asking. Button mappings are left alone, since a test mapping could leave a button doing nothing. Nothing is saved to the device, and what was last set here stays as it was. At the end it prints the results with the device report, and a link that opens an issue with both filled in.
+walks a device's owner through every setting its definition has. First it reads what the device reports (firmware, battery, status). Then, one setting at a time and only when they say yes, it sets a small change, asks whether it took, and puts it back: to the value last set here, the definition's default, or the device's own saved lighting. A mouse's polling rate can't be seen, so it's measured from how often Linux gets a movement while the mouse is moved. That only reads, and most accounts need one command first, which the check shows. Where nothing is known to put back, it says so before asking. Button mappings are left alone, since a test mapping could leave a button doing nothing. Nothing is saved to the device, and what was last set here stays as it was. At the end it prints the results with the device report, and a link that opens an issue with both filled in.
 
 ## Changing a definition
 

@@ -25,6 +25,7 @@ pub trait GearDevices: Send {
     fn save(&mut self, pid: &str) -> Result<(), Error>;
     fn report_url(&mut self, found: &Json) -> Result<String, Error>;
     fn check_report_url(&mut self, found: &Json, tried: &str) -> Result<String, Error>;
+    fn measure_polling(&mut self, pid: &str) -> Result<u32, Error>;
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,7 +94,6 @@ impl DevicesPage {
         }
     }
 
-    /// Apply finished calls, and the ones they start in turn when those finish straight away.
     pub fn pump(&mut self) {
         loop {
             let done = self.runner.finished();

@@ -2,11 +2,11 @@ use std::collections::VecDeque;
 use std::io;
 use std::time::Duration;
 use steelmc_common::Json;
-use steelmc_devices::System;
 use steelmc_devices::check::{Back, Look, Outcome, Owner, Restored, Trial, plan, results_table, run};
 use steelmc_devices::definitions::Definitions;
 use steelmc_devices::encode::frames;
 use steelmc_devices::gear::Gear;
+use steelmc_devices::{Error, System};
 use steelmc_hid::Transport;
 
 mod support;
@@ -23,7 +23,6 @@ impl Transport for Device {
     }
 
     fn read(&mut self, len: usize, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
-        // nothing arrives unasked; an answer arrives when one is waited for
         Ok((timeout > Duration::ZERO).then(|| vec![0; len]))
     }
 
@@ -37,9 +36,11 @@ impl Transport for Device {
     }
 }
 
+#[derive(Default)]
 struct Scripted {
     answers: VecDeque<&'static str>,
     told: Vec<String>,
+    rates: VecDeque<u32>,
 }
 
 impl Owner for Scripted {
@@ -50,6 +51,11 @@ impl Owner for Scripted {
     fn ask(&mut self, question: &str) -> Option<String> {
         self.told.push(question.to_owned());
         self.answers.pop_front().map(str::to_owned)
+    }
+
+    fn measure_polling(&mut self) -> Result<u32, Error> {
+        let rate = self.rates.pop_front().filter(|rate| *rate > 0);
+        rate.ok_or_else(|| Error::Message("It didn't move enough to tell.".to_owned()))
     }
 }
 
@@ -133,10 +139,11 @@ fn a_run_tries_what_the_owner_says_puts_it_back_and_stops_when_asked() {
     let mut device = Device::default();
     let mut gear = Gear::new(&mut device, "1612", covered, &system, |_| {});
     let plan = plan(covered, &Json::obj::<String>([]));
-    let mut owner = Scripted { answers: VecDeque::from(["\n", "y\n", "n\n", "\n", "n\n", "q\n"]), told: Vec::new() };
+    let mut owner =
+        Scripted { answers: VecDeque::from(["\n", "y\n", "n\n", "\n", "n\n", "q\n"]), ..Scripted::default() };
     let outcomes = run(&mut gear, &plan, &mut owner);
     drop(gear);
-    let took = |seen| Outcome::Sent { seen, back: Restored::Done };
+    let took = |seen| Outcome::Sent { seen, back: Restored::Done, measured: None };
     let stopped = Outcome::NotTried("not tried: the check was stopped".into());
     let want = vec![
         ("color".to_owned(), took(Some(true))),
@@ -166,7 +173,7 @@ fn a_run_tries_what_the_owner_says_puts_it_back_and_stops_when_asked() {
 fn a_check_asks_only_about_what_shows_and_says_how_to_see_it() {
     let plan = trials("183c", &Json::obj::<String>([]));
     let find = |name: &str| plan.iter().find(|(n, _)| n == name).and_then(|(_, t)| t.clone().ok()).unwrap();
-    assert_eq!(find("polling_rate").look, Look::NothingToSee);
+    assert_eq!(find("polling_rate").look, Look::PollingRate(125));
     assert_eq!(find("reactive_color").look, Look::Ask("Click its buttons: do the lights react in ff0000?".into()));
     let start_up = "This shows only on lights with no colour set. Did those change to off?";
     assert_eq!(find("default_lighting").look, Look::Ask(start_up.into()));
@@ -184,28 +191,51 @@ fn a_test_colour_is_far_from_the_one_that_goes_back() {
     assert_eq!(tried("0000ff"), "ff0000");
 }
 
-#[test]
-fn a_setting_with_nothing_to_see_goes_back_without_a_question() {
+fn check_of_polling(answers: &[&'static str], rates: &[u32]) -> (String, Vec<Vec<u8>>, Vec<String>) {
     let definitions = Definitions::load();
     let covered = definitions.find("183c").unwrap();
-    let system = system("unseen");
+    let system = system(&format!("polling-{}-{}", answers.len(), rates.len()));
     let mut device = Device::default();
     let mut gear = Gear::new(&mut device, "183c", covered, &system, |_| {});
-    let plan = plan(covered, &Json::obj::<String>([]));
-    let polling = plan.iter().position(|(n, _)| n == "polling_rate").unwrap();
-    let offered_before = plan[..polling].iter().filter(|(_, t)| t.is_ok()).count();
-    let answers = std::iter::repeat_n("n\n", offered_before).chain(["y\n", "q\n"]).collect();
-    let mut owner = Scripted { answers, told: Vec::new() };
+    let plan: Vec<_> =
+        trials("183c", &Json::obj::<String>([])).into_iter().filter(|(n, _)| n == "polling_rate").collect();
+    let answers = answers.iter().copied().collect();
+    let mut owner = Scripted { answers, rates: rates.iter().copied().collect(), ..Scripted::default() };
     let outcomes = run(&mut gear, &plan, &mut owner);
     drop(gear);
-    assert_eq!(outcomes[polling].1, Outcome::Sent { seen: None, back: Restored::Done });
-    assert!(
-        outcomes[polling + 1..].iter().all(|(_, o)| matches!(o, Outcome::NotTried(_))),
-        "q answered the next offer"
-    );
-    assert_eq!(device.sent, [vec![0, 0x2B, 4], vec![0, 0x2B, 1]]);
-    let table = results_table(&plan, &outcomes);
-    assert!(table.contains("| polling_rate | 125 | sent, nothing to see | 1000 (its default) |"), "{table}");
+    (results_table(&plan, &outcomes), device.sent, owner.told)
+}
+
+#[test]
+fn a_polling_rate_is_measured_while_the_mouse_moves_and_then_put_back() {
+    let there_and_back = [vec![0, 0x2B, 4], vec![0, 0x2B, 1]];
+    for (answers, rates, want) in [
+        (&["y\n", "\n"][..], &[124][..], "| polling_rate | 125 | yes, measured 124 Hz | 1000 (its default) |"),
+        (&["y\n", "\n"], &[998], "| polling_rate | 125 | no, measured 998 Hz | 1000 (its default) |"),
+        (&["y\n", "\n", "\n"], &[0, 125], "| polling_rate | 125 | yes, measured 125 Hz | 1000 (its default) |"),
+        (&["y\n", "n\n"], &[], "| polling_rate | 125 | sent, not measured | 1000 (its default) |"),
+        (&["y\n"], &[], "| polling_rate | 125 | sent, not measured | 1000 (its default) |"),
+    ] {
+        let (table, sent, told) = check_of_polling(answers, rates);
+        assert!(table.contains(want), "{table}");
+        assert_eq!(sent, there_and_back);
+        assert_eq!(told.iter().any(|t| t.contains("didn't move enough")), rates.contains(&0));
+    }
+}
+
+#[test]
+fn a_keyboards_polling_rate_has_nothing_to_measure() {
+    let definitions = Definitions::load();
+    let (pid, _) = definitions
+        .covered()
+        .find(|(_, c)| {
+            c.family.get("kind").and_then(Json::as_str) == Some("keyboard")
+                && c.family.get("settings").and_then(|s| s.get("polling_rate")).is_some()
+        })
+        .unwrap();
+    let plan = trials(pid, &Json::obj::<String>([]));
+    let polling = plan.into_iter().find(|(n, _)| n == "polling_rate").unwrap().1.unwrap();
+    assert_eq!(polling.look, Look::NothingToSee);
 }
 
 #[test]
@@ -216,8 +246,8 @@ fn the_results_read_as_a_table() {
         ("buttons".to_owned(), Err("not tried: a test mapping could leave a button doing nothing".to_owned())),
     ];
     let outcomes = vec![
-        ("idle_timeout".to_owned(), Outcome::Sent { seen: Some(true), back: Restored::Done }),
-        ("profile".to_owned(), Outcome::Sent { seen: None, back: Restored::Unknown }),
+        ("idle_timeout".to_owned(), Outcome::Sent { seen: Some(true), back: Restored::Done, measured: None }),
+        ("profile".to_owned(), Outcome::Sent { seen: None, back: Restored::Unknown, measured: None }),
         (
             "buttons".to_owned(),
             Outcome::NotTried("not tried: a test mapping could leave a button doing nothing".into()),
