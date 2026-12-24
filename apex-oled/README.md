@@ -1,8 +1,9 @@
 # apex-oled
 
 Drive the 128×40 OLED on a **SteelSeries Apex Pro Gen 3** keyboard from Linux,
-and, not yet tried on a real one, on the earlier Apex Pro, Apex Pro TKL,
-Apex 7, Apex 7 TKL and Apex 7 (2024).
+and, not yet tried on a real one, on the earlier Apex Pro, Apex Pro TKL
+(first and 2022), Apex 7, Apex 7 TKL, Apex 7 (2024) and Apex 5, and on both Apex
+Pro TKL Wireless models, by cable or through the dongle.
 
 No SteelSeries GG, no hidapi, no kernel module, no root. One Rust program
 talking to `/dev/hidrawN`, and a daemon that shares the panel.
@@ -25,8 +26,13 @@ framing differ by generation:
 
 ```
 full size  642 bytes = [0x61]            + 640-byte framebuffer + [0x00]
-TKL Gen 3  644 bytes = [0x38 0x83 0x00]  + 640-byte framebuffer + [0x00]
+TKL Gen 3, TKL (2022)  644 bytes = [0x38 0x83 0x00]  + 640-byte framebuffer + [0x00]
+TKL Wireless  641 bytes = [0x0C 0x01] + offset + length + a piece of the framebuffer
+              (each two bytes, low first; 0x4C through the dongle)
 ```
+
+The Apex Pro TKL Wireless models have their screen on interface 3, and copy each piece
+into its framebuffer in RAM, so a frame is eight reports of 80 bytes.
 
 640 bytes is 128×40 pixels at 1 bit each. Their order differs by model:
 
@@ -35,8 +41,9 @@ pages  5 pages × 128 columns, one byte per column (SSD1306 order),
        bit N of that byte = the pixel at y = page*8 + N
 rows   40 rows × 16 bytes, the leftmost pixel in each byte's top bit
 
-pages  Apex Pro Gen 3, Apex Pro TKL Gen 3, Apex 7 (2024)
-rows   Apex Pro, Apex Pro TKL, Apex 7, Apex 7 TKL
+pages  Apex Pro Gen 3, Apex Pro TKL Gen 3, Apex 7 (2024), Apex Pro TKL Wireless (2024)
+rows   Apex Pro, Apex Pro TKL, Apex Pro TKL (2022), Apex 7, Apex 7 TKL, Apex 5,
+       Apex Pro TKL Wireless
 ```
 
 **The wrong order renders as garbage.** That's the one non-obvious detail: if
@@ -82,7 +89,7 @@ the same mode, copies the same 640 bytes and hands them to the screen. steelmc
 is from each model's own drawing code. Nobody has tried it on a real one yet, so
 the tool says so when it opens one; please report how it went in
 [#29](https://github.com/milescoviello/steelmc/issues/29). The
-udev rule covers all but the Apex 7 (2024), whose screen interface isn't
+udev rule covers all of these but the Apex 7 (2024), whose screen interface isn't
 confirmed: it needs root, or a rule of your own, until someone reports it.
 
 ## Install

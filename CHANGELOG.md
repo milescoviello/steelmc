@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **More keyboard screens** with `apex-oled` and its daemon: the Apex Pro TKL Wireless and its 2024 model (cable or dongle), the Apex Pro TKL (2022) and the Apex 5. Experimental: not tried on a real one yet.
 - **The screen on the Apex Pro, Apex Pro TKL, Apex 7 and Apex 7 TKL** was garbled: these keyboards take the pixels row by row, not in the Gen 3's order.
 - **The screen on the Apex Pro TKL Gen 3** no longer sits one pixel to the right.
 - **`apex-analog idle-rate`** now holds while no key is touched: sensors wandering at rest brought the full read rate back every few seconds.

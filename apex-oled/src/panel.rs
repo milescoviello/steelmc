@@ -16,6 +16,12 @@ pub enum Order {
     Rows,
 }
 
+impl Keyboard {
+    fn takes(&self, report_len: usize) -> bool {
+        if self.piece_command.is_some() { report_len == PIECES_REPORT_LEN } else { framing(report_len).is_some() }
+    }
+}
+
 impl std::fmt::Display for Order {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
@@ -25,30 +31,62 @@ impl std::fmt::Display for Order {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Keyboard {
     pub pid: u16,
     pub name: &'static str,
     pub order: Order,
     pub tried_on_a_real_one: bool,
+    pub piece_command: Option<u8>,
 }
 
-/// The command that receives a frame is the same code in firmware 4.16.8 for every one of these, so it doesn't show
-/// the order. The firmware's own drawing into the same buffer does: it clears the top 12 rows as 192 bytes in a row on
-/// the boards marked `Rows`, and as one page and half of the next on the others (#101).
-pub static KEYBOARDS: [Keyboard; 7] = [
-    Keyboard { pid: 0x1640, name: "Apex Pro Gen 3", order: Order::Pages, tried_on_a_real_one: true },
-    Keyboard { pid: 0x1642, name: "Apex Pro TKL Gen 3", order: Order::Pages, tried_on_a_real_one: true },
-    Keyboard { pid: 0x1610, name: "Apex Pro", order: Order::Rows, tried_on_a_real_one: false },
-    Keyboard { pid: 0x1614, name: "Apex Pro TKL", order: Order::Rows, tried_on_a_real_one: false },
-    Keyboard { pid: 0x1612, name: "Apex 7", order: Order::Rows, tried_on_a_real_one: false },
-    Keyboard { pid: 0x1618, name: "Apex 7 TKL", order: Order::Rows, tried_on_a_real_one: false },
-    Keyboard { pid: 0x1652, name: "Apex 7 (2024)", order: Order::Pages, tried_on_a_real_one: false },
+const fn untried(pid: u16, name: &'static str, order: Order) -> Keyboard {
+    Keyboard { pid, name, order, tried_on_a_real_one: false, piece_command: None }
+}
+
+const FRAME_PIECE: u8 = 0x0C;
+const PASSED_ON_BY_THE_DONGLE: u8 = 0x40;
+
+const fn in_pieces(command: u8, keyboard: Keyboard) -> Keyboard {
+    Keyboard { piece_command: Some(command), ..keyboard }
+}
+
+/// Neither the frame command nor the firmware version tells the order: the command only copies bytes, and 1628 and 1642
+/// (1.19.7), 1632 and 1646 (3.24.1), and 1610 and 1640 (4.16.8) share both and differ. Each order here is from that
+/// firmware's own drawing code (#101).
+pub static KEYBOARDS: [Keyboard; 13] = [
+    Keyboard { tried_on_a_real_one: true, ..untried(0x1640, "Apex Pro Gen 3", Order::Pages) },
+    Keyboard { tried_on_a_real_one: true, ..untried(0x1642, "Apex Pro TKL Gen 3", Order::Pages) },
+    untried(0x1610, "Apex Pro", Order::Rows),
+    untried(0x1614, "Apex Pro TKL", Order::Rows),
+    untried(0x1628, "Apex Pro TKL (2022)", Order::Rows),
+    untried(0x1612, "Apex 7", Order::Rows),
+    untried(0x1618, "Apex 7 TKL", Order::Rows),
+    untried(0x1652, "Apex 7 (2024)", Order::Pages),
+    untried(0x161C, "Apex 5", Order::Rows),
+    in_pieces(FRAME_PIECE, untried(0x1632, "Apex Pro TKL Wireless", Order::Rows)),
+    in_pieces(FRAME_PIECE | PASSED_ON_BY_THE_DONGLE, untried(0x1630, "Apex Pro TKL Wireless (dongle)", Order::Rows)),
+    in_pieces(FRAME_PIECE, untried(0x1646, "Apex Pro TKL Wireless (2024)", Order::Pages)),
+    in_pieces(
+        FRAME_PIECE | PASSED_ON_BY_THE_DONGLE,
+        untried(0x1644, "Apex Pro TKL Wireless (2024, dongle)", Order::Pages),
+    ),
 ];
 
 pub const REPORT: &str = "https://github.com/milescoviello/steelmc/issues/29";
 
-pub fn framing(report_len: usize) -> Option<(&'static [u8], &'static [u8])> {
+const PIECES_REPORT_LEN: usize = 641;
+const PIECE: usize = 80;
+const PIECE_WRITE: u8 = 0x01;
+
+pub fn header(report_len: usize, keyboard: Option<&Keyboard>) -> Option<Vec<u8>> {
+    match keyboard.and_then(|k| k.piece_command) {
+        Some(command) => Some(vec![command, PIECE_WRITE]),
+        None => framing(report_len).map(|(head, _)| head.to_vec()),
+    }
+}
+
+fn framing(report_len: usize) -> Option<(&'static [u8], &'static [u8])> {
     match report_len {
         642 => Some((&[0x61], &[0x00])),
         644 => Some((&[0x38, 0x83, 0x00], &[0x00])),
@@ -81,7 +119,7 @@ pub fn find_device(hidraw: &Path) -> Option<(PathBuf, usize, &'static Keyboard)>
     for node in nodes(hidraw) {
         let (Ok(uevent), Ok(descriptor)) = (node.uevent(), node.report_descriptor()) else { continue };
         let Some(keyboard) = keyboard(&uevent) else { continue };
-        if let Some(length) = feature_len(&descriptor).filter(|n| framing(*n).is_some()) {
+        if let Some(length) = feature_len(&descriptor).filter(|n| keyboard.takes(*n)) {
             return Some((node.dev, length, keyboard));
         }
     }
@@ -109,6 +147,13 @@ pub fn unpack(frame: &[u8; FB_LEN]) -> Bitmap {
 fn by_rows(frame: &[u8; FB_LEN]) -> [u8; FB_LEN] {
     let lit = unpack(frame);
     std::array::from_fn(|i| lit[i * 8..i * 8 + 8].iter().fold(0, |byte, lit| byte << 1 | u8::from(*lit)))
+}
+
+fn piece_report(command: u8, offset: u16, piece: &[u8]) -> Vec<u8> {
+    let length = u16::try_from(piece.len()).expect("at most a frame");
+    let mut report = [&[0, command, PIECE_WRITE][..], &offset.to_le_bytes(), &length.to_le_bytes(), piece].concat();
+    report.resize(1 + PIECES_REPORT_LEN, 0);
+    report
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -143,7 +188,8 @@ impl<T: Transport> Display<T> {
             }
             None => find_device(hidraw).map(|(path, n, owner)| (path, n, Some(owner))),
         };
-        let Some((path, report_len, keyboard)) = found.filter(|(_, n, _)| framing(*n).is_some()) else {
+        let takes = |n: usize, k: Option<&Keyboard>| k.map_or_else(|| framing(n).is_some(), |k| k.takes(n));
+        let Some((path, report_len, keyboard)) = found.filter(|(_, n, k)| takes(*n, *k)) else {
             return Err(NoPanel("No Apex keyboard screen found - is the keyboard connected?".to_owned()));
         };
         let device = open(&path).map_err(|e| match e {
@@ -175,6 +221,12 @@ impl<T: Transport> Display<T> {
             Order::Pages => *frame,
             Order::Rows => by_rows(frame),
         };
+        if let Some(command) = self.keyboard.and_then(|k| k.piece_command) {
+            return (0..)
+                .step_by(PIECE)
+                .zip(frame.chunks(PIECE))
+                .try_for_each(|(offset, piece)| self.device.set_feature(&piece_report(command, offset, piece)));
+        }
         let (head, tail) = framing(self.report_len).expect("checked when opened");
         self.device.set_feature(&[&[0][..], head, &frame, tail].concat())
     }
@@ -259,18 +311,48 @@ mod tests {
     #[test]
     fn each_keyboard_gets_frames_in_its_own_order() {
         let frame = pack(&three_pixels());
-        for (pid, order) in [
-            (0x1640, Order::Pages),
-            (0x1652, Order::Pages),
-            (0x1610, Order::Rows),
-            (0x1614, Order::Rows),
-            (0x1612, Order::Rows),
-            (0x1618, Order::Rows),
+        let mut tkl = FULL_SIZE;
+        tkl[10] = 0x84;
+        let full_size: (&[u8], &[u8]) = (&[0, 0x61], &[0]);
+        let tkl_framing: (&[u8], &[u8]) = (&[0, 0x38, 0x83, 0], &[0]);
+        for (pid, order, descriptor, (head, tail)) in [
+            (0x1640, Order::Pages, FULL_SIZE, full_size),
+            (0x1652, Order::Pages, FULL_SIZE, full_size),
+            (0x1610, Order::Rows, FULL_SIZE, full_size),
+            (0x1614, Order::Rows, FULL_SIZE, full_size),
+            (0x1612, Order::Rows, FULL_SIZE, full_size),
+            (0x1618, Order::Rows, FULL_SIZE, full_size),
+            (0x161C, Order::Rows, FULL_SIZE, full_size),
+            (0x1642, Order::Pages, tkl, tkl_framing),
+            (0x1628, Order::Rows, tkl, tkl_framing),
         ] {
-            let mut display = plugged_in(pid, &FULL_SIZE);
+            let mut display = plugged_in(pid, &descriptor);
             display.send(&frame).unwrap();
             let pixels = if order == Order::Rows { by_rows(&frame) } else { frame };
-            assert_eq!(display.device.0, [[&[0, 0x61][..], &pixels, &[0]].concat()], "1038:{pid:04x}");
+            assert_eq!(display.device.0, [[head, &pixels, tail].concat()], "1038:{pid:04x}");
+        }
+    }
+
+    #[test]
+    fn a_tkl_wireless_gets_its_frame_in_eight_pieces() {
+        let from_its_report = "06c0ff0901a10106c1ff150026ff00750809f09540810209f19540910209f2968102b102c0";
+        let descriptor = steelmc_hid::unhex(from_its_report).unwrap();
+        let frame = pack(&three_pixels());
+        for (pid, command, pixels_sent) in [
+            (0x1632, 0x0C, by_rows(&frame)),
+            (0x1630, 0x4C, by_rows(&frame)),
+            (0x1646, 0x0C, frame),
+            (0x1644, 0x4C, frame),
+        ] {
+            let mut display = plugged_in(pid, &descriptor);
+            display.send(&frame).unwrap();
+            let sent = &display.device.0;
+            assert!(sent.len() == 8 && sent.iter().all(|r| r.len() == 642 && r[..3] == [0, command, 1]), "{sent:?}");
+            let offsets: Vec<u16> = sent.iter().map(|r| u16::from_le_bytes([r[3], r[4]])).collect();
+            assert_eq!(offsets, [0, 80, 160, 240, 320, 400, 480, 560]);
+            let pixels: Vec<u8> = sent.iter().flat_map(|r| r[7..7 + usize::from(r[5])].to_vec()).collect();
+            assert_eq!(pixels, pixels_sent, "1038:{pid:04x}");
+            assert!(sent.iter().all(|r| r[6] == 0 && r[87..].iter().all(|b| *b == 0)));
         }
     }
 
