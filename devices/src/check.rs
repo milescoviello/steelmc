@@ -1,43 +1,37 @@
-//! A guided check of a device the definitions cover, for its owner: read everything it reports, then try each
-//! setting it can change, one at a time and only when they say so, and put each back. Nothing is saved to the device.
-
 use crate::definitions::Covered;
-use crate::encode::frames;
+use crate::encode::{frames, parse_color};
 use crate::gear::Gear;
 use steelmc_common::Json;
 use steelmc_hid::Transport;
 
-/// The owner's side: what they're told and what they answer.
 pub trait Owner {
     fn say(&mut self, text: &str);
-    /// The line they type, or None when there's nothing more to read.
     fn ask(&mut self, question: &str) -> Option<String>;
 }
 
-/// What a setting is put back to after it's tried.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Back {
-    /// This value, and where it comes from: "last set here" or "its default".
     Value(String, &'static str),
-    /// The device's own action that brings its saved lighting back.
     Lighting(String),
-    /// An action that changes nothing to put back.
     Nothing,
-    /// Nothing known to put back.
     Unknown,
 }
 
-/// One setting to try: what to send, and what to put back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trial {
     pub setting: String,
     pub label: String,
-    /// None for an action, which takes no value.
     pub value: Option<String>,
     pub back: Back,
+    pub look: Look,
 }
 
-/// How putting a setting back went.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Look {
+    Ask(String),
+    NothingToSee,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Restored {
     Done,
@@ -46,29 +40,21 @@ pub enum Restored {
     Unknown,
 }
 
-/// How one setting went.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// Sent; whether the owner saw it take (None when they couldn't tell), and how it was put back.
-    Sent {
-        seen: Option<bool>,
-        back: Restored,
-    },
+    Sent { seen: Option<bool>, back: Restored },
     Failed(String),
     NotTried(String),
 }
 
-/// Kinds of setting that change the lighting, which the device's own lighting action can put back.
 const LIGHTING: [&str; 6] = ["color", "zones", "gradient", "gradient2", "reactive_color", "color_split"];
 
-/// Each setting of the device in its definition's order: a trial, or why it isn't tried.
 pub fn plan(covered: Covered<'_>, last_set: &Json) -> Vec<(String, Result<Trial, String>)> {
     let settings = covered.family.get("settings").and_then(Json::as_obj).unwrap_or_default();
     let reset = lighting_reset(settings);
     settings.iter().map(|(name, spec)| (name.clone(), trial(name, spec, last_set, reset.as_deref()))).collect()
 }
 
-/// The action that brings the device's saved lighting back, if it has one.
 fn lighting_reset(settings: &[(String, Json)]) -> Option<String> {
     settings.iter().find_map(|(name, spec)| {
         let label = spec.get("label").map(Json::py_str).unwrap_or_default();
@@ -104,12 +90,37 @@ fn trial(name: &str, spec: &Json, last_set: &Json, reset: Option<&str>) -> Resul
     } else {
         known.map_or(Back::Unknown, |(v, why)| Back::Value(v, why))
     };
-    Ok(Trial { setting: name.to_owned(), label, value, back })
+    let look = look(spec, &label, value.as_deref());
+    Ok(Trial { setting: name.to_owned(), label, value, back, look })
 }
 
-/// A small, visible change from `now` (what it's put back to), as the setting's value is typed.
+fn look(spec: &Json, label: &str, value: Option<&str>) -> Look {
+    let Some(value) = value else { return Look::Ask("Did that happen?".to_owned()) };
+    let label = label.to_lowercase();
+    if label.contains("polling rate") || label.contains("timer") || label.contains("minutes") {
+        return Look::NothingToSee;
+    }
+    Look::Ask(if kind(spec) == "reactive_color" {
+        format!("Click its buttons: do the lights react in {value}?")
+    } else if label == "default lighting" {
+        // the Rival 5's firmware shows it only on lights that no colour was sent to (#100)
+        format!("This shows only on lights with no colour set. Did those change to {value}?")
+    } else {
+        format!("Did it change to {value}?")
+    })
+}
+
+fn colour_unlike(now: Option<&str>) -> &'static str {
+    let Ok(now) = parse_color(now) else { return "ff0000" };
+    let distance = |colour: &str| {
+        let colour = parse_color(Some(colour)).expect("a colour written here");
+        now.iter().zip(colour).map(|(a, b)| i32::from(a.abs_diff(b)).pow(2)).sum::<i32>()
+    };
+    ["ff0000", "00ff00", "0000ff"].into_iter().rev().max_by_key(|c| distance(c)).expect("three colours")
+}
+
 fn try_value(spec: &Json, now: Option<&str>) -> Result<Option<String>, String> {
-    let colour = || if now.is_some_and(|c| c.eq_ignore_ascii_case("ff0000")) { "00ff00" } else { "ff0000" };
+    let colour = || colour_unlike(now);
     match kind(spec).as_str() {
         "choice" => other_name(spec.get("choices"), now).map(Some),
         "number" | "number_choice" => nudge(spec, now).map(Some),
@@ -129,7 +140,6 @@ fn try_value(spec: &Json, now: Option<&str>) -> Result<Option<String>, String> {
     }
 }
 
-/// The name after `now` among a setting's named values, or the first one.
 fn other_name(names: Option<&Json>, now: Option<&str>) -> Result<String, String> {
     let names: Vec<&str> = names.and_then(Json::as_obj).unwrap_or_default().iter().map(|(n, _)| n.as_str()).collect();
     let at = now.and_then(|now| names.iter().position(|n| n.eq_ignore_ascii_case(now)));
@@ -140,7 +150,6 @@ fn other_name(names: Option<&Json>, now: Option<&str>) -> Result<String, String>
     pick.filter(|p| Some(**p) != now).map(|p| (*p).to_owned()).ok_or_else(|| "not tried: it has one value".to_owned())
 }
 
-/// `now` one step up, or down at the top; the middle of the range when `now` isn't known.
 fn nudge(spec: &Json, now: Option<&str>) -> Result<String, String> {
     let (low, high, step) = range(spec).ok_or_else(|| "not tried: its range isn't in the definition".to_owned())?;
     let now = now.and_then(|n| n.trim().parse::<f64>().ok());
@@ -152,7 +161,6 @@ fn nudge(spec: &Json, now: Option<&str>) -> Result<String, String> {
     Ok(whole(next))
 }
 
-/// The first stage of `now` (like "800, 1600") one step up, or down at the top.
 fn nudge_first_stage(spec: &Json, now: Option<&str>) -> Result<String, String> {
     let (_, high, step) = range(spec).ok_or_else(|| "not tried: its range isn't in the definition".to_owned())?;
     let now = now.ok_or_else(|| "not tried: nothing to start from".to_owned())?;
@@ -172,7 +180,6 @@ fn whole(n: f64) -> String {
     if n.fract() == 0.0 { format!("{n:.0}") } else { format!("{n}") }
 }
 
-/// Everything the device reports about itself, each read on its own so one that fails doesn't hide the rest.
 pub fn read_all<T: Transport>(gear: &mut Gear<'_, T>, product: &Json) -> Vec<(&'static str, Result<Json, String>)> {
     vec![
         ("firmware", gear.firmware().map_err(|e| e.to_string())),
@@ -181,7 +188,6 @@ pub fn read_all<T: Transport>(gear: &mut Gear<'_, T>, product: &Json) -> Vec<(&'
     ]
 }
 
-/// Tries each planned setting with the owner, in order, until they stop.
 pub fn run<T: Transport>(
     gear: &mut Gear<'_, T>,
     plan: &[(String, Result<Trial, String>)],
@@ -206,12 +212,9 @@ pub fn run<T: Transport>(
     outcomes
 }
 
-/// Why a setting after a stop wasn't tried.
 pub const STOPPED: &str = "not tried: the check was stopped";
-/// Why a setting the owner said no to wasn't tried.
 pub const SKIPPED: &str = "not tried: skipped";
 
-/// The next setting to try: each one before it that can't be tried goes into `outcomes` with why. None at the end.
 pub fn next(plan: &[(String, Result<Trial, String>)], outcomes: &mut Vec<(String, Outcome)>) -> Option<usize> {
     while let Some((name, trial)) = plan.get(outcomes.len()) {
         match trial {
@@ -222,7 +225,6 @@ pub fn next(plan: &[(String, Result<Trial, String>)], outcomes: &mut Vec<(String
     None
 }
 
-/// Every setting left, once the owner stops: those it would have tried marked stopped, the rest with why.
 pub fn stop(plan: &[(String, Result<Trial, String>)], outcomes: &mut Vec<(String, Outcome)>) {
     for (name, trial) in &plan[outcomes.len().min(plan.len())..] {
         let why = trial.as_ref().err().cloned().unwrap_or_else(|| STOPPED.to_owned());
@@ -230,7 +232,6 @@ pub fn stop(plan: &[(String, Result<Trial, String>)], outcomes: &mut Vec<(String
     }
 }
 
-/// What a trial will do, for the owner to say yes or no to.
 pub fn describe(trial: &Trial, saves: bool) -> String {
     let what = match &trial.value {
         Some(value) => format!("sets it to {value}"),
@@ -248,7 +249,6 @@ pub fn describe(trial: &Trial, saves: bool) -> String {
     format!("{} ({}): {what}{after}.", trial.label, trial.setting)
 }
 
-/// One trial, if the owner says so; None when they stop the check.
 fn try_one<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial, owner: &mut dyn Owner) -> Option<Outcome> {
     let answer = owner.ask("Try it? [Y/n/q] ")?.trim().to_lowercase();
     if answer.starts_with('q') {
@@ -260,23 +260,19 @@ fn try_one<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial, owner: &mut dyn 
     if let Err(e) = gear.apply(&trial.setting, trial.value.as_deref()) {
         return Some(Outcome::Failed(e.to_string()));
     }
-    let seen = match owner.ask(&format!("{} [y/n/?] ", question(trial))).map(|a| a.trim().to_lowercase()) {
-        Some(a) if a.starts_with('y') => Some(true),
-        Some(a) if a.starts_with('n') => Some(false),
-        _ => None,
+    let seen = match &trial.look {
+        Look::Ask(question) => owner.ask(&format!("{question} [y/n/?] ")).and_then(|a| {
+            let answer = a.trim().to_lowercase();
+            (answer.starts_with(['y', 'n'])).then(|| answer.starts_with('y'))
+        }),
+        Look::NothingToSee => {
+            owner.say("Sent. There's nothing to see of this one.");
+            None
+        }
     };
     Some(Outcome::Sent { seen, back: put_back(gear, trial) })
 }
 
-/// What the owner is asked once a trial is sent.
-pub fn question(trial: &Trial) -> String {
-    match &trial.value {
-        Some(value) => format!("Did it change to {value}?"),
-        None => "Did that happen?".to_owned(),
-    }
-}
-
-/// The setting and value that put a trial back, or how it went without sending anything.
 pub fn back_command(trial: &Trial) -> Result<(String, Option<String>), Restored> {
     match &trial.back {
         Back::Value(value, _) => Ok((trial.setting.clone(), Some(value.clone()))),
@@ -295,19 +291,17 @@ fn put_back<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial) -> Restored {
     }
 }
 
-/// The results for an issue's "What you tried": a heading and the table.
 pub fn tried_text(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> String {
     format!("Guided check:\n\n{}", results_table(plan, outcomes))
 }
 
-/// Each setting's results: its name, what was tried, whether it took, and what was put back.
 pub fn result_rows(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> Vec<[String; 4]> {
     let mut rows = Vec::new();
     for ((name, trial), (_, outcome)) in plan.iter().zip(outcomes) {
         let tried =
             trial.as_ref().ok().map_or_else(String::new, |t| t.value.clone().unwrap_or_else(|| "ran it".into()));
         let (took, back) = match outcome {
-            Outcome::Sent { seen, back } => (seen_word(*seen).to_owned(), restored_word(back, trial)),
+            Outcome::Sent { seen, back } => (seen_word(*seen, trial).to_owned(), restored_word(back, trial)),
             Outcome::Failed(e) => (format!("failed: {e}"), String::new()),
             Outcome::NotTried(why) => (why.clone(), String::new()),
         };
@@ -316,15 +310,15 @@ pub fn result_rows(plan: &[(String, Result<Trial, String>)], outcomes: &[(String
     rows
 }
 
-/// The results as a table for an issue's "What you tried".
 pub fn results_table(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> String {
     let mut lines = vec!["| Setting | Tried | Took? | Put back |".to_owned(), "|---|---|---|---|".to_owned()];
     lines.extend(result_rows(plan, outcomes).iter().map(|[a, b, c, d]| format!("| {a} | {b} | {c} | {d} |")));
     lines.join("\n")
 }
 
-fn seen_word(seen: Option<bool>) -> &'static str {
+fn seen_word(seen: Option<bool>, trial: &Result<Trial, String>) -> &'static str {
     match seen {
+        None if trial.as_ref().is_ok_and(|t| t.look == Look::NothingToSee) => "sent, nothing to see",
         Some(true) => "yes",
         Some(false) => "no",
         None => "couldn't tell",

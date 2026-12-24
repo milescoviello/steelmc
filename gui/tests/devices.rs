@@ -1,5 +1,4 @@
-//! Every case recorded from gui.py's Other devices page (record_fixtures.py) must make the same calls and show the
-//! same here. The definitions keep their order, so the recording's device data is read with the workspace's own Json.
+//! The definitions keep their order, so the recording's device data is read with the workspace's own Json.
 
 mod support;
 
@@ -12,7 +11,7 @@ use steelmc_app::other::{Detail, DevicesPage, GearDevices, Scan, name_of};
 use steelmc_app::runner::Runner;
 use steelmc_common::Json;
 use steelmc_devices::Error;
-use steelmc_devices::check::{self, Back, Outcome, Restored, SKIPPED, Trial};
+use steelmc_devices::check::{self, Back, Look, Outcome, Restored, SKIPPED, Trial};
 use steelmc_devices::definitions::Covered;
 use support::{arg_bool, arg_i64, arg_str};
 
@@ -24,7 +23,6 @@ struct State {
     fail: Option<String>,
 }
 
-/// record_fixtures.py's Gear: the tests' devices, a status to read, and failures on demand.
 struct FakeGear(Arc<Mutex<State>>);
 
 impl FakeGear {
@@ -163,7 +161,6 @@ fn set_input(p: &mut DevicesPage, name: &str, value: &Value) {
     }
 }
 
-/// What one recorded step does: what Qt does for the widget, then the handler its signal reaches.
 fn step(p: &mut DevicesPage, state: &Arc<Mutex<State>>, s: &Value) {
     match s[0].as_str().expect("a step name") {
         "refresh" => p.refresh(),
@@ -267,7 +264,6 @@ fn every_recorded_devices_case() {
     support::check_all(&recording.cases, |case| run(at(&ordered, "device"), &recording.start, case));
 }
 
-/// The Other devices page on the recording's devices, with a Rival 3 (1038:1824) shown.
 fn rival_shown() -> (DevicesPage, Arc<Mutex<State>>) {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/devices.json");
     let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -297,7 +293,6 @@ fn calls(state: &Arc<Mutex<State>>) -> Vec<Value> {
     std::mem::take(&mut state.lock().unwrap().calls)
 }
 
-/// What the check would try on the Rival 3, from the same plan the page makes.
 fn rival_plan(page: &DevicesPage) -> Vec<(String, Result<Trial, String>)> {
     let (_, family, product) = page.covering("1824").unwrap();
     check::plan(Covered { family, product }, &Json::obj([("polling_rate", Json::from("500"))]))
@@ -312,7 +307,6 @@ fn a_check_tries_a_setting_asks_and_puts_it_back() {
     let (mut page, state) = rival_shown();
     let plan = rival_plan(&page);
     page.start_check();
-    // the button mappings are left alone, so the first offer is the next setting
     assert_eq!(page.guided.as_ref().unwrap().stage, Stage::Offer(1));
     let first = plan[1].1.clone().unwrap();
     page.try_setting();
@@ -336,13 +330,13 @@ fn leaving_a_check_while_it_waits_for_an_answer_puts_the_setting_back() {
     let (mut page, state) = rival_shown();
     let plan = rival_plan(&page);
     page.start_check();
-    page.skip_setting();
-    page.skip_setting();
-    // the polling rate was last set to 500 here, so that's what goes back
-    let polling = plan[3].1.clone().unwrap();
+    for _ in 0..3 {
+        page.skip_setting();
+    }
+    let sensitivity = plan[4].1.clone().unwrap();
     assert_eq!(
-        (polling.setting.as_str(), &polling.back),
-        ("polling_rate", &Back::Value("500".into(), "last set here"))
+        (sensitivity.setting.as_str(), &sensitivity.back),
+        ("sensitivity", &Back::Value("800, 1600".into(), "its default"))
     );
     page.try_setting();
     page.pump();
@@ -350,7 +344,26 @@ fn leaving_a_check_while_it_waits_for_an_answer_puts_the_setting_back() {
     page.show_device(None);
     page.pump();
     assert!(page.guided.is_none());
-    assert_eq!(calls(&state), [apply("polling_rate", Some("500"))]);
+    assert_eq!(calls(&state), [apply("sensitivity", Some("800, 1600"))]);
+}
+
+#[test]
+fn a_setting_with_nothing_to_see_goes_back_without_a_question() {
+    let (mut page, state) = rival_shown();
+    let polling = rival_plan(&page)[3].1.clone().unwrap();
+    assert_eq!(
+        (polling.setting.as_str(), &polling.back, &polling.look),
+        ("polling_rate", &Back::Value("500".into(), "last set here"), &Look::NothingToSee)
+    );
+    page.start_check();
+    page.skip_setting();
+    page.skip_setting();
+    page.try_setting();
+    page.pump();
+    assert_eq!(calls(&state), [apply("polling_rate", polling.value.as_deref()), apply("polling_rate", Some("500"))]);
+    let guided = page.guided.as_ref().unwrap();
+    assert_eq!(guided.outcomes[3].1, Outcome::Sent { seen: None, back: Restored::Done });
+    assert_eq!(guided.stage, Stage::Offer(4));
 }
 
 #[test]

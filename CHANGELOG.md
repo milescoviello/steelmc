@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **`apex-analog idle-rate`** now holds while no key is touched: sensors wandering at rest brought the full read rate back every few seconds.
+- **The guided device check** says how to see each setting, tries a colour far from the one it puts back, and no longer asks about a polling rate or timer, which there's nothing to see of.
 
 ## 0.1.0
 

@@ -1,12 +1,9 @@
-//! The guided check: what it tries on each kind of setting, what it puts back, and how a run goes with an owner
-//! answering, against a stand-in device.
-
 use std::collections::VecDeque;
 use std::io;
 use std::time::Duration;
 use steelmc_common::Json;
 use steelmc_devices::System;
-use steelmc_devices::check::{Back, Outcome, Owner, Restored, Trial, plan, results_table, run};
+use steelmc_devices::check::{Back, Look, Outcome, Owner, Restored, Trial, plan, results_table, run};
 use steelmc_devices::definitions::Definitions;
 use steelmc_devices::encode::frames;
 use steelmc_devices::gear::Gear;
@@ -14,7 +11,6 @@ use steelmc_hid::Transport;
 
 mod support;
 
-/// A device that takes every report and answers every question with zeros.
 #[derive(Default)]
 struct Device {
     sent: Vec<Vec<u8>>,
@@ -41,7 +37,6 @@ impl Transport for Device {
     }
 }
 
-/// An owner who answers from a script, and whatever they were told.
 struct Scripted {
     answers: VecDeque<&'static str>,
     told: Vec<String>,
@@ -77,7 +72,11 @@ fn trials(pid: &str, last_set: &Json) -> Vec<(String, Result<Trial, String>)> {
 }
 
 fn value(name: &str, value: &str, back: Back) -> (String, Result<Trial, String>) {
-    (name.to_owned(), Ok(Trial { setting: name.to_owned(), label: String::new(), value: Some(value.into()), back }))
+    let look = Look::Ask(format!("Did it change to {value}?"));
+    (
+        name.to_owned(),
+        Ok(Trial { setting: name.to_owned(), label: String::new(), value: Some(value.into()), back, look }),
+    )
 }
 
 fn without_labels(plan: Vec<(String, Result<Trial, String>)>) -> Vec<(String, Result<Trial, String>)> {
@@ -91,7 +90,13 @@ fn each_setting_gets_a_small_change_and_what_was_there_goes_back() {
         value("color", "ff0000", Back::Lighting("color_reset".into())),
         (
             "color_reset".to_owned(),
-            Ok(Trial { setting: "color_reset".into(), label: String::new(), value: None, back: Back::Nothing }),
+            Ok(Trial {
+                setting: "color_reset".into(),
+                label: String::new(),
+                value: None,
+                back: Back::Nothing,
+                look: Look::Ask("Did that happen?".into()),
+            }),
         ),
         value("idle_timeout", "5s", default("never")),
         value("idle_brightness", "99", default("100")),
@@ -128,7 +133,6 @@ fn a_run_tries_what_the_owner_says_puts_it_back_and_stops_when_asked() {
     let mut device = Device::default();
     let mut gear = Gear::new(&mut device, "1612", covered, &system, |_| {});
     let plan = plan(covered, &Json::obj::<String>([]));
-    // colour: yes, seen; its reset action: skipped; dimming: yes, not seen; brightness: stop
     let mut owner = Scripted { answers: VecDeque::from(["\n", "y\n", "n\n", "\n", "n\n", "q\n"]), told: Vec::new() };
     let outcomes = run(&mut gear, &plan, &mut owner);
     drop(gear);
@@ -145,7 +149,6 @@ fn a_run_tries_what_the_owner_says_puts_it_back_and_stops_when_asked() {
     ];
     assert_eq!(outcomes, want);
     assert!(!system.remembered.exists(), "a check never changes what was last set here");
-    // only what the owner said yes to, each put back: the colour by the saved lighting, the dimming by its default
     let settings = covered.family.get("settings").unwrap();
     let report =
         |name: &str, value: Option<&str>| [&[0][..], &frames(settings.get(name).unwrap(), value).unwrap()[0]].concat();
@@ -157,6 +160,52 @@ fn a_run_tries_what_the_owner_says_puts_it_back_and_stops_when_asked() {
     ];
     assert_eq!(device.sent, want_sent);
     assert!(owner.told.iter().any(|t| t.contains("then puts the saved lighting back")));
+}
+
+#[test]
+fn a_check_asks_only_about_what_shows_and_says_how_to_see_it() {
+    let plan = trials("183c", &Json::obj::<String>([]));
+    let find = |name: &str| plan.iter().find(|(n, _)| n == name).and_then(|(_, t)| t.clone().ok()).unwrap();
+    assert_eq!(find("polling_rate").look, Look::NothingToSee);
+    assert_eq!(find("reactive_color").look, Look::Ask("Click its buttons: do the lights react in ff0000?".into()));
+    let start_up = "This shows only on lights with no colour set. Did those change to off?";
+    assert_eq!(find("default_lighting").look, Look::Ask(start_up.into()));
+}
+
+#[test]
+fn a_test_colour_is_far_from_the_one_that_goes_back() {
+    let tried = |last: &str| {
+        let plan = trials("183c", &Json::obj([("logo_color", Json::from(last))]));
+        plan.into_iter().find(|(n, _)| n == "logo_color").and_then(|(_, t)| t.unwrap().value).unwrap()
+    };
+    assert_eq!(tried("#ff1800"), "0000ff", "red is too close to the Rival 5's own orange");
+    assert_eq!(tried("white"), "ff0000");
+    assert_eq!(tried("red"), "00ff00");
+    assert_eq!(tried("0000ff"), "ff0000");
+}
+
+#[test]
+fn a_setting_with_nothing_to_see_goes_back_without_a_question() {
+    let definitions = Definitions::load();
+    let covered = definitions.find("183c").unwrap();
+    let system = system("unseen");
+    let mut device = Device::default();
+    let mut gear = Gear::new(&mut device, "183c", covered, &system, |_| {});
+    let plan = plan(covered, &Json::obj::<String>([]));
+    let polling = plan.iter().position(|(n, _)| n == "polling_rate").unwrap();
+    let offered_before = plan[..polling].iter().filter(|(_, t)| t.is_ok()).count();
+    let answers = std::iter::repeat_n("n\n", offered_before).chain(["y\n", "q\n"]).collect();
+    let mut owner = Scripted { answers, told: Vec::new() };
+    let outcomes = run(&mut gear, &plan, &mut owner);
+    drop(gear);
+    assert_eq!(outcomes[polling].1, Outcome::Sent { seen: None, back: Restored::Done });
+    assert!(
+        outcomes[polling + 1..].iter().all(|(_, o)| matches!(o, Outcome::NotTried(_))),
+        "q answered the next offer"
+    );
+    assert_eq!(device.sent, [vec![0, 0x2B, 4], vec![0, 0x2B, 1]]);
+    let table = results_table(&plan, &outcomes);
+    assert!(table.contains("| polling_rate | 125 | sent, nothing to see | 1000 (its default) |"), "{table}");
 }
 
 #[test]
@@ -200,7 +249,6 @@ fn check_has_no_json() {
     assert_eq!(String::from_utf8(err).unwrap(), "steelmc-devices: check asks as it goes, so it has no --json.\n");
 }
 
-/// The whole command on the made-up /sys the recordings use, with the owner stopping at the first setting.
 #[test]
 fn the_command_reads_tries_and_writes_a_report_with_a_link() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures.json");
@@ -227,7 +275,6 @@ fn the_command_reads_tries_and_writes_a_report_with_a_link() {
     assert!(out.contains("not tried: the check was stopped"), "{out}");
     assert!(out.contains("https://github.com/milescoviello/steelmc/issues/new?template=device.yml"), "{out}");
     assert!(out.contains("&tried=Guided+check"), "{out}");
-    // only the questions that read it went out: stopped before any setting was sent
     let definitions = Definitions::load();
     let covered = definitions.find("1824").unwrap();
     let settings = covered.family.get("settings").unwrap();
