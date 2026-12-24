@@ -28,17 +28,22 @@ full size  642 bytes = [0x61]            + 640-byte framebuffer + [0x00]
 TKL Gen 3  644 bytes = [0x38 0x83 0x00 0x00] + 640-byte framebuffer
 ```
 
-640 bytes is 128×40 pixels at 1 bit each. The framebuffer is in SSD1306
-**page-major** order:
+640 bytes is 128×40 pixels at 1 bit each. Their order differs by model:
 
 ```
-5 pages × 128 columns, one byte per column,
-bit N of that byte = the pixel at y = page*8 + N
+pages  5 pages × 128 columns, one byte per column (SSD1306 order),
+       bit N of that byte = the pixel at y = page*8 + N
+rows   40 rows × 16 bytes, the leftmost pixel in each byte's top bit
+
+pages  Apex Pro Gen 3, Apex Pro TKL Gen 3, Apex 7 (2024)
+rows   Apex Pro, Apex Pro TKL, Apex 7, Apex 7 TKL
 ```
 
-**Plain row-major packing renders as garbage.** That's the one non-obvious
-detail — if pixels visibly change but look like noise, the transport is fine
-and the packing is wrong.
+**The wrong order renders as garbage.** That's the one non-obvious detail: if
+pixels visibly change but look like noise, the transport is fine and the
+packing is wrong. The command that receives a frame doesn't show the order,
+since it only copies 640 bytes. The firmware's own drawing into that buffer
+does.
 
 Delivery is a `SET_REPORT` control transfer, done here with the
 `HIDIOCSFEATURE` ioctl directly on the hidraw node, so there's no hidapi
@@ -69,9 +74,12 @@ same 642-byte report. On the Apex Pro (`1038:1610`) and Apex Pro TKL
 (`1038:1614`) the firmware's frame handler (command `0x61`) is the Gen 3's. On
 the Apex 7 (`1038:1612`), Apex 7 TKL (`1038:1618`) and Apex 7 (2024)
 (`1038:1652`) it is too, apart from where it keeps its state in RAM: it checks
-the same mode, copies the same 640 bytes and hands them to the screen. Nobody
-has tried them here yet, so the tool says so when it opens one; please report
-how it went in [#29](https://github.com/milescoviello/steelmc/issues/29). The
+the same mode, copies the same 640 bytes and hands them to the screen. steelmc
+0.1.0 sent all of them pages, which garbled the Apex Pro's screen
+([#101](https://github.com/milescoviello/steelmc/issues/101)); the order above
+is from each model's own drawing code. Nobody has tried it on a real one yet, so
+the tool says so when it opens one; please report how it went in
+[#29](https://github.com/milescoviello/steelmc/issues/29). The
 udev rule covers all but the Apex 7 (2024), whose screen interface isn't
 confirmed: it needs root, or a rule of your own, until someone reports it.
 

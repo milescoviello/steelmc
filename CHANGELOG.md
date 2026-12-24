@@ -11,6 +11,7 @@
 - **Timers** on the Arctis Nova Pro and Nova Elite meant other times than they said (5 was 30 minutes), and the Nova Pro Wireless's were labelled wrong.
 - **The Arctis Nova 7** keeps Bluetooth on at start, and has `save`.
 - **The Arctis 5** in all four editions, and the Arctis Pro: sidetone and microphone volume. Experimental: not tried on a real one yet.
+- **The screen on the Apex Pro, Apex Pro TKL, Apex 7 and Apex 7 TKL** was garbled: these keyboards take the pixels row by row, not in the Gen 3's order.
 
 ## 0.1.0
 

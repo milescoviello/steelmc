@@ -1,7 +1,5 @@
-//! The commands that draw text: `text`, `pipe`, `marquee` and `watch`, and `info`, which reports what text needs.
-
 use super::{Common, Fail, Sink, World, ask};
-use crate::panel::{HEIGHT, WIDTH, find_device, framing};
+use crate::panel::{HEIGHT, Order, WIDTH, find_device, framing};
 use crate::picture::{Picture, Pixels};
 use crate::text::{Align, Canvas, FALLBACK_FAMILIES, Faces, FontChain, FontConfig, primary_font, render_lines};
 use std::io::{BufRead, Write};
@@ -10,16 +8,11 @@ use steelmc_common::{Json, py_g};
 use steelmc_hid::Transport;
 use steelmc_hid::freetype::Text;
 
-/// Asks the loaded text engine for raqm's version.
 pub type RaqmVersion<'a> = Box<dyn Fn(&Text) -> Option<String> + 'a>;
 
-/// Where text comes from: font folders, fontconfig, and the text engine's version for `info`.
 pub struct Fonts<'a> {
-    /// Folders the primary DejaVu face is looked for in.
     pub dirs: Vec<PathBuf>,
-    /// Runs fontconfig (fc-query, fc-match) and returns what it printed.
     pub fontconfig: Box<FontConfig<'a>>,
-    /// raqm's version, as `info` reports it.
     pub raqm_version: RaqmVersion<'a>,
 }
 
@@ -55,7 +48,6 @@ fn picture(canvas: &Canvas) -> Picture {
     }
 }
 
-/// Shows a few lines, vertically centred, holding the screen for `secs` through the daemon.
 fn show_lines<T: Transport>(
     sink: &mut Sink<T>,
     font: &FontChain<'_, '_>,
@@ -68,14 +60,13 @@ fn show_lines<T: Transport>(
     sink.show(&picture(&canvas), secs, common, world)
 }
 
-/// `list[:n]`, as Python slices.
 fn head(list: &[String], n: i64) -> &[String] {
     let len = list.len() as i64;
     let end = if n >= 0 { n.min(len) } else { (len + n).max(0) };
     &list[..end as usize]
 }
 
-/// `list[-n:]`, as Python slices: all of it when n is 0.
+/// Python's `list[-n:]`, which is the whole list when n is 0.
 fn tail(list: &[String], n: i64) -> &[String] {
     let len = list.len() as i64;
     let start = if n > 0 { (len - n).max(0) } else { (-n).min(len) };
@@ -92,12 +83,10 @@ pub(super) fn lines<T: Transport>(
     with_font(common, world, |font, world| show_lines(sink, font, lines, secs, common, world))
 }
 
-/// Fonts to hold in the world while the real ones are lent out to a command.
 fn placeholder() -> Fonts<'static> {
     Fonts { dirs: Vec::new(), fontconfig: Box::new(|_| None), raqm_version: Box::new(|_| None) }
 }
 
-/// Runs `body` with a font chain at the command's size, the world's fonts lent to it.
 fn with_font<T: Transport>(
     common: &Common,
     world: &mut World<'_, T>,
@@ -110,7 +99,6 @@ fn with_font<T: Transport>(
     result
 }
 
-/// One line of input with the line break gone; universal newlines, as Python reads stdin.
 fn read_line(input: &mut dyn BufRead) -> Option<String> {
     let mut line = Vec::new();
     loop {
@@ -133,7 +121,6 @@ fn read_line(input: &mut dyn BufRead) -> Option<String> {
     Some(String::from_utf8_lossy(&line).into_owned())
 }
 
-/// Streams stdin to the screen: a rolling tail of the last lines, or (frames) each block of lines up to a blank line.
 pub(super) fn pipe<T: Transport>(
     sink: &mut Sink<T>,
     frames: bool,
@@ -168,7 +155,6 @@ pub(super) fn pipe<T: Transport>(
     })
 }
 
-/// Scrolls a long string right to left until interrupted, or once.
 pub(super) fn marquee<T: Transport>(
     sink: &mut Sink<T>,
     text: &str,
@@ -204,7 +190,6 @@ pub(super) fn marquee<T: Transport>(
     })
 }
 
-/// Python's `str.splitlines()`.
 fn split_lines(text: &str) -> Vec<String> {
     let breaks = |c: char| {
         matches!(c, '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}'..='\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}')
@@ -223,7 +208,6 @@ fn split_lines(text: &str) -> Vec<String> {
     lines
 }
 
-/// Runs a shell command every `interval` seconds and shows what it printed.
 pub(super) fn watch<T: Transport>(
     sink: &mut Sink<T>,
     command: &str,
@@ -246,18 +230,17 @@ pub(super) fn watch<T: Transport>(
     })
 }
 
-/// What the panel, the text engine and the daemon are up to.
 pub(super) fn info<T: Transport>(sink: &Sink<T>, world: &mut World<'_, T>, out: &mut dyn Write) {
     let text = Text::load().ok();
     let scalable = primary_font(&world.fonts.dirs).is_some() && text.is_some();
     let status = ask(world, &[("cmd", "status".into())]);
-    let (path, report) = match &sink.panel {
-        Some(panel) => (Some(panel.path.clone()), Some(panel.report_len)),
-        None => find_device(&world.hidraw).map_or((None, None), |(p, n, _)| (Some(p), Some(n))),
+    let (path, report, order) = match &sink.panel {
+        Some(panel) => (Some(panel.path.clone()), Some(panel.report_len), panel.order()),
+        None => find_device(&world.hidraw).map_or((None, None, Order::Pages), |(p, n, k)| (Some(p), Some(n), k.order)),
     };
     let mut lines = vec![
         format!("device      : {}", path.map_or_else(|| "None".to_owned(), |p| p.display().to_string())),
-        format!("panel       : {WIDTH}x{HEIGHT}, 1bpp, page-major (SSD1306 order)"),
+        format!("panel       : {WIDTH}x{HEIGHT}, 1bpp, {order}"),
     ];
     let header =
         report.and_then(framing).map_or_else(|| "?".to_owned(), |(head, _)| steelmc_hid::hex(head).to_uppercase());
@@ -282,7 +265,6 @@ fn daemon_lines(status: Option<&Json>) -> Vec<String> {
     };
     let field = |key: &str| status.get(key).filter(|v| v.truthy());
     if let Some(error) = field("device_error") {
-        // the daemon is alive but has no panel to draw on
         return vec![
             "daemon      : running, but CANNOT REACH THE PANEL".to_owned(),
             format!("              {}", error.py_str()),
