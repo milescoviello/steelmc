@@ -600,14 +600,16 @@
      "interface": 4,
      "interface_unconfirmed": true,
      "usage_page": 65472,
-     "usage": 1
+     "usage": 1,
+     "firmware_checked": "1.10.8"
     },
     "12cd": {
      "name": "Arctis Nova Pro for Xbox",
      "interface": 4,
      "interface_unconfirmed": true,
      "usage_page": 65472,
-     "usage": 1
+     "usage": 1,
+     "firmware_checked": "1.13.14"
     }
    },
    "raw": true,
@@ -2393,21 +2395,24 @@
      "interface": 0,
      "interface_unconfirmed": true,
      "usage_page": 65472,
-     "usage": 1
+     "usage": 1,
+     "firmware_checked": "2.18.0.0"
     },
     "1126": {
      "name": "MSI MPG27C (1126)",
      "interface": 0,
      "interface_unconfirmed": true,
      "usage_page": 65472,
-     "usage": 1
+     "usage": 1,
+     "firmware_checked": "2.26.0.0"
     },
     "1128": {
      "name": "MSI MPG341CQ (1128)",
      "interface": 0,
      "interface_unconfirmed": true,
      "usage_page": 65472,
-     "usage": 1
+     "usage": 1,
+     "firmware_checked": "2.26.0.0"
     },
     "1130": {
      "name": "MSI Lightbar (1130)",

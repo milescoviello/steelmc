@@ -778,7 +778,8 @@
    "products": {
     "1838": {
      "interface": 3,
-     "name": "Aerox 3 Wireless (2.4\u00a0GHz wireless mode)"
+     "name": "Aerox 3 Wireless (2.4\u00a0GHz wireless mode)",
+     "firmware_checked": "1.11.4"
     },
     "1878": {
      "interface": 3,
@@ -2112,15 +2113,18 @@
    "products": {
     "1852": {
      "interface": 3,
-     "name": "Aerox 5 Wireless (2.4\u00a0GHz wireless mode)"
+     "name": "Aerox 5 Wireless (2.4\u00a0GHz wireless mode)",
+     "firmware_checked": "1.11.4"
     },
     "185c": {
      "interface": 3,
-     "name": "Aerox 5 Wireless Destiny 2 Edition (2.4\u00a0GHz wireless mode)"
+     "name": "Aerox 5 Wireless Destiny 2 Edition (2.4\u00a0GHz wireless mode)",
+     "firmware_checked": "1.11.4"
     },
     "1860": {
      "interface": 3,
-     "name": "Aerox 5 Wireless Diablo IV Edition (2.4\u00a0GHz wireless mode)"
+     "name": "Aerox 5 Wireless Diablo IV Edition (2.4\u00a0GHz wireless mode)",
+     "firmware_checked": "1.11.4"
     }
    },
    "save": {
@@ -2961,7 +2965,8 @@
    "products": {
     "1858": {
      "interface": 3,
-     "name": "Aerox 9 Wireless (2.4\u00a0GHz wireless mode)"
+     "name": "Aerox 9 Wireless (2.4\u00a0GHz wireless mode)",
+     "firmware_checked": "1.2.4"
     },
     "1874": {
      "interface": 3,
@@ -4385,11 +4390,13 @@
    "products": {
     "1840": {
      "interface": 3,
-     "name": "Prime Wireless (2.4\u00a0GHz wireless mode)"
+     "name": "Prime Wireless (2.4\u00a0GHz wireless mode)",
+     "firmware_checked": "1.1.7"
     },
     "1848": {
      "interface": 3,
-     "name": "Prime Mini Wireless (2.4\u00a0GHz wireless mode)"
+     "name": "Prime Mini Wireless (2.4\u00a0GHz wireless mode)",
+     "firmware_checked": "1.1.7"
     }
    },
    "save": {
@@ -5177,11 +5184,13 @@
    "products": {
     "1824": {
      "interface": 3,
-     "name": "Rival 3"
+     "name": "Rival 3",
+     "firmware_checked": "0.81.0.0"
     },
     "184c": {
      "interface": 3,
-     "name": "Rival 3 (firmware v0.37.0.0)"
+     "name": "Rival 3 (firmware v0.37.0.0)",
+     "firmware_checked": "0.81.0.0"
     }
    },
    "save": {
@@ -5964,15 +5973,18 @@
    "products": {
     "171e": {
      "interface": 0,
-     "name": "Rival 310 CS:GO Howl Edition"
+     "name": "Rival 310 CS:GO Howl Edition",
+     "firmware_checked": "1.36.0.0"
     },
     "1720": {
      "interface": 0,
-     "name": "Rival 310"
+     "name": "Rival 310",
+     "firmware_checked": "1.36.0.0"
     },
     "1736": {
      "interface": 0,
-     "name": "Rival 310 PUBG Edition"
+     "name": "Rival 310 PUBG Edition",
+     "firmware_checked": "1.36.0.0"
     }
    },
    "save": {
@@ -8402,7 +8414,8 @@
    "products": {
     "1722": {
      "interface": 0,
-     "name": "Sensei 310"
+     "name": "Sensei 310",
+     "firmware_checked": "1.36.0.0"
     }
    },
    "save": {
@@ -8799,11 +8812,13 @@
    "products": {
     "1832": {
      "interface": 0,
-     "name": "Sensei TEN"
+     "name": "Sensei TEN",
+     "firmware_checked": "0.11.0.0"
     },
     "1834": {
      "interface": 0,
-     "name": "Sensei TEN CS:GO Neon Rider Edition"
+     "name": "Sensei TEN CS:GO Neon Rider Edition",
+     "firmware_checked": "0.11.0.0"
     }
    },
    "save": {

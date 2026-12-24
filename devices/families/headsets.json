@@ -13,7 +13,8 @@
       4
      ],
      "interface": 3,
-     "name": "Arctis Nova 7"
+     "name": "Arctis Nova 7",
+     "firmware_checked": "2.31.0.0"
     },
     "2206": {
      "battery_map": [
@@ -21,7 +22,8 @@
       4
      ],
      "interface": 3,
-     "name": "Arctis Nova 7X"
+     "name": "Arctis Nova 7X",
+     "firmware_checked": "2.31.0.0"
     },
     "223a": {
      "battery_map": [
@@ -29,11 +31,13 @@
       4
      ],
      "interface": 3,
-     "name": "Arctis Nova 7 Diablo IV Edition"
+     "name": "Arctis Nova 7 Diablo IV Edition",
+     "firmware_checked": "2.31.0.0"
     },
     "2258": {
      "interface": 3,
-     "name": "Arctis Nova 7X"
+     "name": "Arctis Nova 7X",
+     "firmware_checked": "2.31.0.0"
     },
     "227a": {
      "battery_map": [
@@ -41,19 +45,23 @@
       4
      ],
      "interface": 3,
-     "name": "Arctis Nova 7 WOW Edition"
+     "name": "Arctis Nova 7 WOW Edition",
+     "firmware_checked": "2.31.0.0"
     },
     "227e": {
      "interface": 3,
-     "name": "Arctis Nova 7 Gen 2"
+     "name": "Arctis Nova 7 Gen 2",
+     "firmware_checked": "2.31"
     },
     "229e": {
      "interface": 3,
-     "name": "Arctis Nova 7X"
+     "name": "Arctis Nova 7X",
+     "firmware_checked": "2.31"
     },
     "22a1": {
      "interface": 3,
-     "name": "Arctis Nova 7"
+     "name": "Arctis Nova 7",
+     "firmware_checked": "2.31"
     },
     "22a4": {
      "battery_map": [
@@ -66,15 +74,18 @@
     },
     "22a5": {
      "interface": 3,
-     "name": "Arctis Nova 7X"
+     "name": "Arctis Nova 7X",
+     "firmware_checked": "2.31"
     },
     "22a9": {
      "interface": 3,
-     "name": "Arctis Nova 7 Diablo IV Edition"
+     "name": "Arctis Nova 7 Diablo IV Edition",
+     "firmware_checked": "2.31"
     },
     "22ad": {
      "interface": 3,
-     "name": "Arctis Nova 7X"
+     "name": "Arctis Nova 7X",
+     "firmware_checked": "2.31"
     }
    },
    "raw": true,
@@ -399,15 +410,18 @@
       4
      ],
      "interface": 3,
-     "name": "Arctis Nova 7P"
+     "name": "Arctis Nova 7P",
+     "firmware_checked": "2.31.0.0"
     },
     "2298": {
      "interface": 3,
-     "name": "Arctis Nova 7P"
+     "name": "Arctis Nova 7P",
+     "firmware_checked": "2.31"
     },
     "22a7": {
      "interface": 3,
-     "name": "Arctis Nova 7P"
+     "name": "Arctis Nova 7P",
+     "firmware_checked": "2.31"
     }
    },
    "raw": true,
