@@ -2,6 +2,7 @@ use super::{GearDevices, Scan, name_of};
 use steelmc_common::Json;
 use steelmc_devices::definitions::{Covered, DEDICATED, Definitions, catalog};
 use steelmc_devices::gear::{Gear, remembered};
+use steelmc_devices::polling;
 use steelmc_devices::scan::{Found, report, report_url, report_url_with, scan};
 use steelmc_devices::{Error, System};
 use steelmc_hid::Hidraw;
@@ -89,6 +90,10 @@ impl GearDevices for Steelmc {
         let device = self.found(found)?;
         let text = report(device, &remembered(&self.system.remembered, &device.pid()), &self.system);
         Ok(report_url_with(device, Some(tried), &text))
+    }
+
+    fn measure_polling(&mut self, pid: &str) -> Result<u32, Error> {
+        polling::measure(pid, polling::LONG_ENOUGH)
     }
 }
 

@@ -1,12 +1,15 @@
+use crate::Error;
 use crate::definitions::Covered;
 use crate::encode::{frames, parse_color};
 use crate::gear::Gear;
+use crate::polling::nearest;
 use steelmc_common::Json;
 use steelmc_hid::Transport;
 
 pub trait Owner {
     fn say(&mut self, text: &str);
     fn ask(&mut self, question: &str) -> Option<String>;
+    fn measure_polling(&mut self) -> Result<u32, Error>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,6 +32,7 @@ pub struct Trial {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Look {
     Ask(String),
+    PollingRate(u32),
     NothingToSee,
 }
 
@@ -42,7 +46,7 @@ pub enum Restored {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    Sent { seen: Option<bool>, back: Restored },
+    Sent { seen: Option<bool>, back: Restored, measured: Option<u32> },
     Failed(String),
     NotTried(String),
 }
@@ -52,7 +56,12 @@ const LIGHTING: [&str; 6] = ["color", "zones", "gradient", "gradient2", "reactiv
 pub fn plan(covered: Covered<'_>, last_set: &Json) -> Vec<(String, Result<Trial, String>)> {
     let settings = covered.family.get("settings").and_then(Json::as_obj).unwrap_or_default();
     let reset = lighting_reset(settings);
-    settings.iter().map(|(name, spec)| (name.clone(), trial(name, spec, last_set, reset.as_deref()))).collect()
+    let mouse = covered.family.get("kind").and_then(Json::as_str) == Some("mouse");
+    let trial = |(name, spec): &(String, Json)| {
+        let trial = trial(name, spec, last_set, reset.as_deref());
+        (name.clone(), trial.map(|t| if mouse { measured_when_a_rate(t) } else { t }))
+    };
+    settings.iter().map(trial).collect()
 }
 
 fn lighting_reset(settings: &[(String, Json)]) -> Option<String> {
@@ -109,6 +118,24 @@ fn look(spec: &Json, label: &str, value: Option<&str>) -> Look {
         format!("Did it change to {value}?")
     })
 }
+
+fn measured_when_a_rate(trial: Trial) -> Trial {
+    let rate = trial.value.as_deref().and_then(|v| v.parse().ok());
+    match rate {
+        Some(hertz) if trial.label.to_lowercase().contains("polling rate") => {
+            Trial { look: Look::PollingRate(hertz), ..trial }
+        }
+        _ => trial,
+    }
+}
+
+const RATES: [u32; 6] = [125, 250, 500, 1000, 2000, 4000];
+
+pub fn rate_took(wanted: u32, measured: u32) -> bool {
+    nearest(measured, &RATES) == Some(wanted)
+}
+
+pub const KEEP_MOVING: &str = "keep moving the mouse in quick circles for a few seconds";
 
 fn colour_unlike(now: Option<&str>) -> &'static str {
     let Ok(now) = parse_color(now) else { return "ff0000" };
@@ -249,6 +276,22 @@ pub fn describe(trial: &Trial, saves: bool) -> String {
     format!("{} ({}): {what}{after}.", trial.label, trial.setting)
 }
 
+fn measured_with(owner: &mut dyn Owner) -> Option<u32> {
+    loop {
+        let answer = owner.ask(&format!("Press Enter to measure it, and {KEEP_MOVING}. [Y/n] "))?;
+        if answer.trim().to_lowercase().starts_with('n') {
+            return None;
+        }
+        match owner.measure_polling() {
+            Ok(hertz) => {
+                owner.say(&format!("Measured {hertz} Hz."));
+                return Some(hertz);
+            }
+            Err(e) => owner.say(&e.to_string()),
+        }
+    }
+}
+
 fn try_one<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial, owner: &mut dyn Owner) -> Option<Outcome> {
     let answer = owner.ask("Try it? [Y/n/q] ")?.trim().to_lowercase();
     if answer.starts_with('q') {
@@ -260,17 +303,22 @@ fn try_one<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial, owner: &mut dyn 
     if let Err(e) = gear.apply(&trial.setting, trial.value.as_deref()) {
         return Some(Outcome::Failed(e.to_string()));
     }
+    let mut measured = None;
     let seen = match &trial.look {
         Look::Ask(question) => owner.ask(&format!("{question} [y/n/?] ")).and_then(|a| {
             let answer = a.trim().to_lowercase();
             (answer.starts_with(['y', 'n'])).then(|| answer.starts_with('y'))
         }),
+        Look::PollingRate(wanted) => {
+            measured = measured_with(owner);
+            measured.map(|hertz| rate_took(*wanted, hertz))
+        }
         Look::NothingToSee => {
             owner.say("Sent. There's nothing to see of this one.");
             None
         }
     };
-    Some(Outcome::Sent { seen, back: put_back(gear, trial) })
+    Some(Outcome::Sent { seen, back: put_back(gear, trial), measured })
 }
 
 pub fn back_command(trial: &Trial) -> Result<(String, Option<String>), Restored> {
@@ -301,7 +349,11 @@ pub fn result_rows(plan: &[(String, Result<Trial, String>)], outcomes: &[(String
         let tried =
             trial.as_ref().ok().map_or_else(String::new, |t| t.value.clone().unwrap_or_else(|| "ran it".into()));
         let (took, back) = match outcome {
-            Outcome::Sent { seen, back } => (seen_word(*seen, trial).to_owned(), restored_word(back, trial)),
+            Outcome::Sent { seen, back, measured } => {
+                let took = seen_word(*seen, trial);
+                let took = measured.map_or_else(|| took.to_owned(), |hertz| format!("{took}, measured {hertz} Hz"));
+                (took, restored_word(back, trial))
+            }
             Outcome::Failed(e) => (format!("failed: {e}"), String::new()),
             Outcome::NotTried(why) => (why.clone(), String::new()),
         };
@@ -318,10 +370,13 @@ pub fn results_table(plan: &[(String, Result<Trial, String>)], outcomes: &[(Stri
 
 fn seen_word(seen: Option<bool>, trial: &Result<Trial, String>) -> &'static str {
     match seen {
-        None if trial.as_ref().is_ok_and(|t| t.look == Look::NothingToSee) => "sent, nothing to see",
+        None => match trial.as_ref().map(|t| &t.look) {
+            Ok(Look::NothingToSee) => "sent, nothing to see",
+            Ok(Look::PollingRate(_)) => "sent, not measured",
+            _ => "couldn't tell",
+        },
         Some(true) => "yes",
         Some(false) => "no",
-        None => "couldn't tell",
     }
 }
 

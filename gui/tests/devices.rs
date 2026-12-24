@@ -11,7 +11,7 @@ use steelmc_app::other::{Detail, DevicesPage, GearDevices, Scan, name_of};
 use steelmc_app::runner::Runner;
 use steelmc_common::Json;
 use steelmc_devices::Error;
-use steelmc_devices::check::{self, Back, Look, Outcome, Restored, SKIPPED, Trial};
+use steelmc_devices::check::{self, Back, Outcome, Restored, SKIPPED, Trial};
 use steelmc_devices::definitions::Covered;
 use support::{arg_bool, arg_i64, arg_str};
 
@@ -21,6 +21,7 @@ struct State {
     report: Json,
     calls: Vec<Value>,
     fail: Option<String>,
+    polling: Option<u32>,
 }
 
 struct FakeGear(Arc<Mutex<State>>);
@@ -71,6 +72,10 @@ impl GearDevices for FakeGear {
         let id = at(found, "id").py_str();
         self.state().calls.push(json!(["check_report", id, tried]));
         Ok(format!("https://example/issue?device={id}&checked"))
+    }
+
+    fn measure_polling(&mut self, _pid: &str) -> Result<u32, Error> {
+        self.state().polling.ok_or_else(|| Error::Message("It didn't move enough to tell.".to_owned()))
     }
 
     fn report_url(&mut self, found: &Json) -> Result<String, Error> {
@@ -195,6 +200,7 @@ fn run(device: &Json, start: &Map<String, Value>, case: &Value) -> Vec<String> {
         report: at(device, "report").clone(),
         calls: Vec::new(),
         fail: None,
+        polling: None,
     }));
     let remembered = at(device, "remembered").clone();
     let mut page = DevicesPage::new(
@@ -243,6 +249,7 @@ fn a_part_without_a_tab_of_its_own_points_into_the_list() {
         report: Json::Null,
         calls: Vec::new(),
         fail: None,
+        polling: None,
     }));
     let mut page = DevicesPage::new(
         Runner::inline(Box::new(FakeGear(state))),
@@ -274,6 +281,7 @@ fn rival_shown() -> (DevicesPage, Arc<Mutex<State>>) {
         report: at(&device, "report").clone(),
         calls: Vec::new(),
         fail: None,
+        polling: None,
     }));
     let remembered = at(&device, "remembered").clone();
     let mut page = DevicesPage::new(
@@ -318,7 +326,7 @@ fn a_check_tries_a_setting_asks_and_puts_it_back() {
     let (setting, value) = check::back_command(&first).unwrap();
     assert_eq!(calls(&state), [apply(&setting, value.as_deref())]);
     let guided = page.guided.as_ref().unwrap();
-    assert_eq!(guided.outcomes[1].1, Outcome::Sent { seen: Some(true), back: Restored::Done });
+    assert_eq!(guided.outcomes[1].1, Outcome::Sent { seen: Some(true), back: Restored::Done, measured: None });
     assert_eq!(guided.stage, Stage::Offer(2));
     page.skip_setting();
     assert_eq!(page.guided.as_ref().unwrap().outcomes[2].1, Outcome::NotTried(SKIPPED.into()));
@@ -347,23 +355,61 @@ fn leaving_a_check_while_it_waits_for_an_answer_puts_the_setting_back() {
     assert_eq!(calls(&state), [apply("sensitivity", Some("800, 1600"))]);
 }
 
-#[test]
-fn a_setting_with_nothing_to_see_goes_back_without_a_question() {
+fn measuring_polling() -> (DevicesPage, Arc<Mutex<State>>, Trial) {
     let (mut page, state) = rival_shown();
     let polling = rival_plan(&page)[3].1.clone().unwrap();
     assert_eq!(
-        (polling.setting.as_str(), &polling.back, &polling.look),
-        ("polling_rate", &Back::Value("500".into(), "last set here"), &Look::NothingToSee)
+        (polling.setting.as_str(), &polling.back),
+        ("polling_rate", &Back::Value("500".into(), "last set here"))
     );
     page.start_check();
     page.skip_setting();
     page.skip_setting();
     page.try_setting();
     page.pump();
-    assert_eq!(calls(&state), [apply("polling_rate", polling.value.as_deref()), apply("polling_rate", Some("500"))]);
+    assert_eq!(calls(&state), [apply("polling_rate", polling.value.as_deref())]);
+    assert_eq!(page.guided.as_ref().unwrap().stage, Stage::Asking(3));
+    (page, state, polling)
+}
+
+#[test]
+fn a_polling_rate_is_measured_and_a_mouse_that_held_still_can_be_measured_again() {
+    let (mut page, state, polling) = measuring_polling();
+    page.measure();
+    assert_eq!(page.guided.as_ref().unwrap().stage, Stage::Measuring(3));
+    page.pump();
+    assert_eq!(page.guided.as_ref().unwrap().stage, Stage::Asking(3));
+    assert_eq!(page.status.text, "It didn't move enough to tell.");
+    assert!(calls(&state).is_empty(), "it goes back only once it's measured");
+
+    let set: u32 = polling.value.unwrap().parse().unwrap();
+    state.lock().unwrap().polling = Some(set + 3);
+    page.measure();
+    page.pump();
+    assert_eq!(calls(&state), [apply("polling_rate", Some("500"))]);
+    assert_eq!(page.status.text, "", "what went wrong before is no longer true");
     let guided = page.guided.as_ref().unwrap();
-    assert_eq!(guided.outcomes[3].1, Outcome::Sent { seen: None, back: Restored::Done });
-    assert_eq!(guided.stage, Stage::Offer(4));
+    let took = Outcome::Sent { seen: Some(true), back: Restored::Done, measured: Some(set + 3) };
+    assert_eq!((&guided.outcomes[3].1, guided.stage), (&took, Stage::Offer(4)));
+}
+
+#[test]
+fn leaving_a_check_while_it_measures_or_sends_puts_the_setting_back_once() {
+    let (mut page, state, _) = measuring_polling();
+    state.lock().unwrap().polling = Some(500);
+    page.measure();
+    page.show_device(None);
+    page.pump();
+    assert_eq!(calls(&state), [apply("polling_rate", Some("500"))]);
+
+    let (mut page, state) = rival_shown();
+    let first = rival_plan(&page)[1].1.clone().unwrap();
+    page.start_check();
+    page.try_setting();
+    page.show_device(None);
+    page.pump();
+    let (setting, value) = check::back_command(&first).unwrap();
+    assert_eq!(calls(&state), [apply(&first.setting, first.value.as_deref()), apply(&setting, value.as_deref())]);
 }
 
 #[test]

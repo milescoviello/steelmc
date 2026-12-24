@@ -1,6 +1,3 @@
-//! Render the app to PNG files with sample data and no devices touched, for the docs and for checking the look:
-//! `cargo run -p steelmc-app --example screenshots -- OUTDIR` (on a desktop, or under Xvfb).
-
 use eframe::egui::{self, Context, UserData, ViewportCommand};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -8,12 +5,12 @@ use steelmc_app::headset::{self, HeadsetDevice};
 use steelmc_app::keyboard::device::{Call as KeyCall, KeyboardDevice, KeyboardError, Reading};
 use steelmc_app::keyboard::screen::Screen;
 use steelmc_app::mouse::{Call, MouseDevice};
+use steelmc_app::other::guided::Stage;
 use steelmc_app::other::input::at;
 use steelmc_app::other::{GearDevices, Scan};
 use steelmc_app::{App, Devices, Tab};
 use steelmc_common::Json;
 
-/// The mouse the recordings start from (gui.py's sample data), which takes every change.
 struct SampleMouse(Value);
 
 impl MouseDevice for SampleMouse {
@@ -34,7 +31,6 @@ impl MouseDevice for SampleMouse {
     }
 }
 
-/// The headset the recordings start from, which takes every change.
 struct SampleHeadset(Value);
 
 impl HeadsetDevice for SampleHeadset {
@@ -51,7 +47,6 @@ impl HeadsetDevice for SampleHeadset {
     }
 }
 
-/// The devices the recordings start from, which take every change.
 struct SampleGear(Json);
 
 impl GearDevices for SampleGear {
@@ -87,9 +82,13 @@ impl GearDevices for SampleGear {
     fn report_url(&mut self, _found: &Json) -> Result<String, steelmc_devices::Error> {
         Ok(String::new())
     }
+
+    fn measure_polling(&mut self, _pid: &str) -> Result<u32, steelmc_devices::Error> {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        Ok(250)
+    }
 }
 
-/// The keyboard the recordings start from, which takes every change.
 struct SampleKeyboard(Json);
 
 impl KeyboardDevice for SampleKeyboard {
@@ -108,7 +107,6 @@ impl KeyboardDevice for SampleKeyboard {
     }
 }
 
-/// apex-oledd with three bars on the screen, like its system stats.
 struct SampleScreen;
 
 impl Screen for SampleScreen {
@@ -141,7 +139,6 @@ fn key_center(app: &App, name: &str) -> (i32, i32) {
     app.keyboard.board.geometry[i].center()
 }
 
-/// A check that finds nothing new, so no screenshot looks online.
 struct NoUpdate;
 
 impl steelmc_app::update::Updates for NoUpdate {
@@ -150,7 +147,6 @@ impl steelmc_app::update::Updates for NoUpdate {
     }
 }
 
-/// A recording's device data, its key order kept.
 fn ordered_device(name: &str) -> Json {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join(name);
     let all = Json::parse(&std::fs::read_to_string(path).expect("the recording")).expect("JSON");
@@ -163,10 +159,9 @@ fn recorded_device(name: &str) -> Value {
     all["device"].clone()
 }
 
-/// Each shot: its file name, and what to set up before taking it.
 type Shot = (&'static str, fn(&mut App));
 
-const SHOTS: [Shot; 12] = [
+const SHOTS: [Shot; 14] = [
     ("sample-mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -208,7 +203,19 @@ const SHOTS: [Shot; 12] = [
         app.other.show_device(rival);
     }),
     ("sample-devices-check.png", |app| app.other.start_check()),
-    ("sample-devices-check-done.png", |app| app.other.stop_check()),
+    ("sample-devices-check-polling.png", |app| {
+        app.other.skip_setting();
+        app.other.skip_setting();
+        app.other.try_setting();
+    }),
+    ("sample-devices-check-measuring.png", |app| app.other.measure()),
+    ("sample-devices-check-done.png", |app| {
+        while !app.other.guided.as_ref().is_some_and(|g| matches!(g.stage, Stage::Offer(_))) {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            app.other.pump();
+        }
+        app.other.stop_check();
+    }),
 ];
 
 struct Shooter {

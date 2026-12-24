@@ -11,6 +11,7 @@ enum Pressed {
     Skip,
     Stop,
     Answer(Option<bool>),
+    Measure,
     Report,
     End,
 }
@@ -27,6 +28,10 @@ impl DevicesPage {
                 None
             }
             Stage::Asking(index) => asking(ui, guided, index),
+            Stage::Measuring(_) => {
+                label(ui, &format!("Measuring: {}.", check::KEEP_MOVING));
+                None
+            }
             Stage::Done => done(ui, guided),
         };
         match pressed {
@@ -34,6 +39,7 @@ impl DevicesPage {
             Some(Pressed::Skip) => self.skip_setting(),
             Some(Pressed::Stop) => self.stop_check(),
             Some(Pressed::Answer(seen)) => self.answer(seen),
+            Some(Pressed::Measure) => self.measure(),
             Some(Pressed::Report) => self.report_check(),
             Some(Pressed::End) => self.end_check(),
             None => {}
@@ -75,16 +81,22 @@ fn offer(ui: &mut Ui, guided: &Guided, index: usize) -> Option<Pressed> {
 }
 
 fn asking(ui: &mut Ui, guided: &Guided, index: usize) -> Option<Pressed> {
-    let Look::Ask(question) = &guided.trial(index)?.look else { return None };
-    label(ui, question);
-    buttons(
-        ui,
-        &[
-            ("Yes", true, Pressed::Answer(Some(true))),
-            ("No", false, Pressed::Answer(Some(false))),
-            ("Can't tell", false, Pressed::Answer(None)),
-        ],
-    )
+    match &guided.trial(index)?.look {
+        Look::Ask(question) => {
+            label(ui, question);
+            let row = [
+                ("Yes", true, Pressed::Answer(Some(true))),
+                ("No", false, Pressed::Answer(Some(false))),
+                ("Can't tell", false, Pressed::Answer(None)),
+            ];
+            buttons(ui, &row)
+        }
+        Look::PollingRate(hertz) => {
+            label(ui, &format!("It's set to {hertz} Hz. Press Measure, and {}.", check::KEEP_MOVING));
+            buttons(ui, &[("Measure", true, Pressed::Measure), ("Can't measure", false, Pressed::Answer(None))])
+        }
+        Look::NothingToSee => None,
+    }
 }
 
 fn done(ui: &mut Ui, guided: &Guided) -> Option<Pressed> {

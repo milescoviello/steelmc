@@ -8,6 +8,7 @@ pub enum Stage {
     Offer(usize),
     Sending,
     Asking(usize),
+    Measuring(usize),
     Done,
 }
 
@@ -51,9 +52,14 @@ impl DevicesPage {
         self.submit(move |gear| {
             let sent = gear.apply(&pid, &trial.setting, trial.value.as_deref());
             Box::new(move |page: &mut DevicesPage| {
-                let Some(guided) = page.guided.as_mut() else { return };
+                let Some(guided) = page.guided.as_mut().filter(|g| g.stage == Stage::Sending) else {
+                    if sent.is_ok() {
+                        page.put_back_unasked(pid, &trial);
+                    }
+                    return;
+                };
                 match sent {
-                    Ok(()) if trial.look == Look::NothingToSee => page.put_back(trial, None),
+                    Ok(()) if trial.look == Look::NothingToSee => page.put_back(trial, None, None),
                     Ok(()) => guided.stage = Stage::Asking(index),
                     Err(e) => {
                         guided.outcomes.push((trial.setting, Outcome::Failed(e.to_string())));
@@ -76,15 +82,41 @@ impl DevicesPage {
         let Stage::Asking(index) = guided.stage else { return };
         let Some(trial) = guided.trial(index).cloned() else { return };
         guided.stage = Stage::Sending;
-        self.put_back(trial, seen);
+        self.put_back(trial, seen, None);
     }
 
-    fn put_back(&mut self, trial: Trial, seen: Option<bool>) {
+    pub fn measure(&mut self) {
+        let Some(guided) = self.guided.as_mut() else { return };
+        let Stage::Asking(index) = guided.stage else { return };
+        let Some(trial) = guided.trial(index).cloned() else { return };
+        let Look::PollingRate(wanted) = trial.look else { return };
+        guided.stage = Stage::Measuring(index);
+        let pid = guided.pid.clone();
+        self.status.say("", "");
+        self.submit(move |gear| {
+            let measured = gear.measure_polling(&pid);
+            Box::new(move |page: &mut DevicesPage| {
+                let Some(guided) = page.guided.as_mut().filter(|g| g.stage == Stage::Measuring(index)) else { return };
+                match measured {
+                    Ok(hertz) => {
+                        guided.stage = Stage::Sending;
+                        page.put_back(trial, Some(check::rate_took(wanted, hertz)), Some(hertz));
+                    }
+                    Err(e) => {
+                        guided.stage = Stage::Asking(index);
+                        page.say_failed(&e);
+                    }
+                }
+            })
+        });
+    }
+
+    fn put_back(&mut self, trial: Trial, seen: Option<bool>, measured: Option<u32>) {
         let Some(guided) = self.guided.as_mut() else { return };
         let (setting, value) = match check::back_command(&trial) {
             Ok(command) => command,
             Err(back) => {
-                guided.outcomes.push((trial.setting, Outcome::Sent { seen, back }));
+                guided.outcomes.push((trial.setting, Outcome::Sent { seen, back, measured }));
                 guided.advance();
                 return;
             }
@@ -95,7 +127,7 @@ impl DevicesPage {
             let back = back.map_or_else(|e| Restored::Failed(e.to_string()), |()| Restored::Done);
             Box::new(move |page: &mut DevicesPage| {
                 let Some(guided) = page.guided.as_mut() else { return };
-                guided.outcomes.push((trial.setting, Outcome::Sent { seen, back }));
+                guided.outcomes.push((trial.setting, Outcome::Sent { seen, back, measured }));
                 guided.advance();
             })
         });
@@ -119,11 +151,22 @@ impl DevicesPage {
     }
 
     pub fn end_check(&mut self) {
-        if let Some(Guided { stage: Stage::Asking(index), .. }) = self.guided {
-            if let Some(trial) = self.guided.as_ref().and_then(|g| g.trial(index)).cloned() {
-                self.put_back(trial, None);
-            }
+        let Some(guided) = self.guided.take() else { return };
+        let (Stage::Asking(index) | Stage::Measuring(index)) = guided.stage else { return };
+        if let Some(trial) = guided.trial(index) {
+            self.put_back_unasked(guided.pid.clone(), trial);
         }
-        self.guided = None;
+    }
+
+    fn put_back_unasked(&mut self, pid: String, trial: &Trial) {
+        let Ok((setting, value)) = check::back_command(trial) else { return };
+        self.submit(move |gear| {
+            let back = gear.apply(&pid, &setting, value.as_deref());
+            Box::new(move |page: &mut DevicesPage| {
+                if let Err(e) = back {
+                    page.say_failed(&e);
+                }
+            })
+        });
     }
 }
