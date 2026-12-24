@@ -14,12 +14,15 @@ fn open() -> Result<Aerox<Hidraw>, Error> {
     Ok(mouse)
 }
 
-/// aerox's own JSON, as the app's.
 fn value(json: &steelmc_common::Json) -> Value {
     serde_json::from_str(&json.dumps()).expect("aerox writes valid JSON")
 }
 
 impl MouseDevice for Aerox9 {
+    fn elsewhere(&mut self) -> Option<String> {
+        crate::other::device::elsewhere("mouse")
+    }
+
     fn read(&mut self) -> Result<Value, Error> {
         let mut m = open()?;
         let (index, hz) = m.polling()?;

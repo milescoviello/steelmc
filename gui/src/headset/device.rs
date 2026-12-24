@@ -6,12 +6,15 @@ use serde_json::{Map, Value, json};
 
 pub struct Arctis9;
 
-/// arctis's own JSON, as the app's.
 fn value(json: &steelmc_common::Json) -> Value {
     serde_json::from_str(&json.dumps()).expect("arctis writes valid JSON")
 }
 
 impl HeadsetDevice for Arctis9 {
+    fn elsewhere(&mut self) -> Option<String> {
+        crate::other::device::elsewhere("headset")
+    }
+
     fn read(&mut self) -> Result<Value, Error> {
         let mut h = Arctis::open()?;
         h.ready()?;

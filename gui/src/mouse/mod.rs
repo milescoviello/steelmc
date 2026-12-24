@@ -1,6 +1,3 @@
-//! The Aerox 9 Wireless: its buttons, DPI stages, polling, power and lighting. Changes apply right away and last
-//! until the mouse powers off, unless saved. The page keeps what it loaded first, so they can be undone.
-
 pub mod device;
 pub mod view;
 
@@ -15,7 +12,6 @@ use aerox::Error;
 use serde_json::{Map, Value, json};
 use std::time::{Duration, Instant};
 
-/// Physical order on the side grid, from GG's button numbering: three across, four down.
 pub const SIDE_GRID: [[&str; 3]; 4] = [
     ["side 1", "side 2", "side 3"],
     ["side 4", "side 5", "side 6"],
@@ -74,12 +70,13 @@ pub fn button_label(name: &str) -> String {
 pub trait MouseDevice: Send {
     fn read(&mut self) -> Result<Value, Error>;
     fn battery(&mut self) -> Result<Value, Error>;
-    /// A change, or `Call::Buttons`, which gives the buttons back.
     fn call(&mut self, call: &Call) -> Result<Value, Error>;
     fn undo(&mut self, backup: &Value) -> Result<(), Error>;
+    fn elsewhere(&mut self) -> Option<String> {
+        None
+    }
 }
 
-/// What the page asks of the mouse.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Call {
     SetStage(i64),
@@ -120,7 +117,6 @@ impl Call {
     }
 }
 
-/// What a finished change does next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Then {
     Nothing,
@@ -247,7 +243,6 @@ impl MousePage {
         }
     }
 
-    /// Timers and the battery poll, while the page is on screen. When to look again.
     pub fn tick(&mut self, visible: bool) -> Option<Instant> {
         let now = Instant::now();
         self.fire_timers(Some(now));
@@ -264,7 +259,6 @@ impl MousePage {
         [self.dpi_timer.due(), self.light_timer.due(), self.next_poll].into_iter().flatten().min()
     }
 
-    /// Send what the timers hold back, when they're due (`now`), or straight away (None).
     pub fn fire_timers(&mut self, now: Option<Instant>) {
         if self.dpi_timer.fire(now) {
             self.apply_dpi();
