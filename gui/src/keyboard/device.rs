@@ -11,7 +11,6 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use steelmc_common::{Json, py_g};
 
-/// A message from apex-analog (or about running it) worth showing as it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyboardError(pub String);
 
@@ -21,20 +20,17 @@ impl std::fmt::Display for KeyboardError {
     }
 }
 
-/// A read: info, jobs, presets, shortcuts and the controller setup, and the bindings (None from an apex-analog
-/// without them) in apex-analog's own order.
 pub type Reading = (Value, Option<Json>);
 
 pub trait KeyboardDevice: Send {
-    /// What the keyboard and apex-analog say.
     fn read(&mut self) -> Result<Reading, KeyboardError>;
-    /// A change, or a report; what the command printed.
     fn call(&mut self, call: &Call) -> Result<String, KeyboardError>;
-    /// The command that prints live key depths, one JSON line per frame, if there is one.
     fn stream_command(&self) -> Option<Vec<String>>;
+    fn elsewhere(&mut self) -> Option<String> {
+        None
+    }
 }
 
-/// What the page asks of the keyboard.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Call {
     SetActuation(Vec<String>, f64),
@@ -92,7 +88,6 @@ impl Call {
 /// on PATH), or beside this program, as a build of this checkout or a package lays them out.
 pub struct Analog {
     pub exe: Option<PathBuf>,
-    /// Where the controller setup is kept.
     pub controller: PathBuf,
 }
 
@@ -140,7 +135,6 @@ enum Ran {
     NoStart(std::io::Error),
 }
 
-/// Runs a program with no input, waiting at most `timeout`: whether it succeeded, and what it printed.
 fn run_for(exe: &std::path::Path, args: &[String], timeout: Duration) -> Result<(bool, String, String), Ran> {
     let mut child = Command::new(exe)
         .args(args)
@@ -179,13 +173,11 @@ fn key_args(names: &[String]) -> String {
     names.iter().map(|n| key_arg(n)).collect::<Vec<_>>().join(",")
 }
 
-/// The controller setup kept in this file, or the one apex-analog starts with.
 fn kept_controller(path: &std::path::Path) -> Value {
     let kept = std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok());
     controller::from_file(&kept.unwrap_or(Value::Null))
 }
 
-/// `~/.config/steelmc/controller.json`, or under $XDG_CONFIG_HOME.
 pub fn controller_path() -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|d| !d.is_empty())
@@ -230,6 +222,10 @@ impl Analog {
 }
 
 impl KeyboardDevice for Analog {
+    fn elsewhere(&mut self) -> Option<String> {
+        crate::other::device::elsewhere("keyboard")
+    }
+
     fn read(&mut self) -> Result<Reading, KeyboardError> {
         let info: Value = serde_json::from_str(&self.run_args(&["info", "--json"])?)
             .map_err(|e| KeyboardError(format!("apex-analog info printed something this app can't read ({e}).")))?;
@@ -298,7 +294,6 @@ fn on_off(on: bool) -> &'static str {
 }
 
 impl Analog {
-    /// Rapid trigger: fire and let go again whenever the key moves this far, in mm, anywhere in its travel.
     fn set_rapid(&self, names: &[String], on: bool, distance: Option<f64>) -> Result<String, KeyboardError> {
         let mut args = vec!["rapid".to_owned(), key_args(names), on_off(on).to_owned()];
         if let Some(d) = distance.filter(|d| *d != 0.0) {
@@ -314,7 +309,6 @@ impl Analog {
         Ok(String::new())
     }
 
-    /// An effect's command and the pressed-key colour, or back to the normal lighting.
     fn lights(&self, args: Option<&[String]>, color: Option<&str>) -> Result<String, KeyboardError> {
         let Some(args) = args else { return self.run_args(&["lights", "--off"]) };
         let mut command = args.to_vec();

@@ -1,9 +1,8 @@
-//! Reading the keyboard, and showing what it says on the keycaps and panels.
-
 use super::device::KeyboardError;
 use super::plate::{DEPTHS, RAPID_TRIGGER_MODE};
 use super::words::{BIND_LAYERS, EFFECTS, Job, binding_label, jobs_of, shortcut_label};
 use super::{KeyboardPage, RAPID_TIP, controller};
+use crate::other::ON_OTHER_DEVICES;
 use crate::other::input::at;
 use crate::widgets::cap::TRAVEL_MM;
 use serde_json::Value;
@@ -36,13 +35,16 @@ fn truthy(v: &Value) -> bool {
     }
 }
 
+const MODELS_HERE: &str = "the Apex Pro Gen 3, and the first Apex Pro and Apex Pro TKL";
+
 impl KeyboardPage {
     pub fn refresh(&mut self) {
         self.submit(|keyboard| {
             let read = keyboard.read();
+            let elsewhere = if read.is_err() { keyboard.elsewhere() } else { None };
             Box::new(move |page: &mut KeyboardPage| match read {
                 Ok((data, bindings)) => page.loaded(&data, bindings),
-                Err(e) => page.lost(&e),
+                Err(e) => page.lost(&e, elsewhere.as_deref()),
             })
         });
     }
@@ -114,7 +116,6 @@ impl KeyboardPage {
         }
     }
 
-    /// The SS glow colour, what to undo bindings back to, and whether this apex-analog has bindings at all.
     fn show_bindings_state(&mut self) {
         let bindings = self.bindings.clone();
         let color = bindings.as_ref().map(|b| at(b, "ss_light_color")).filter(|c| c.truthy());
@@ -131,13 +132,16 @@ impl KeyboardPage {
         }
     }
 
-    pub(super) fn lost(&mut self, error: &KeyboardError) {
+    pub(super) fn lost(&mut self, error: &KeyboardError, elsewhere: Option<&str>) {
         self.content = false;
         self.save_enabled = false;
-        "Keyboard not reachable".clone_into(&mut self.connection);
+        elsewhere.unwrap_or("Keyboard not reachable").clone_into(&mut self.connection);
         self.firmware.clear();
         self.retry = true;
-        self.status.say(error.to_string(), "bad");
+        match elsewhere {
+            Some(_) => self.status.say(format!("{ON_OTHER_DEVICES} This page is for {MODELS_HERE}."), ""),
+            None => self.status.say(error.to_string(), "bad"),
+        }
     }
 
     pub(super) fn show_caps(&mut self) {
@@ -184,7 +188,6 @@ impl KeyboardPage {
         self.bind_layer.value().cloned().unwrap_or_default()
     }
 
-    /// This key's binding on a layer (the picked one when None), or None if it can't have one there.
     pub(super) fn binding_entry(&self, name: &str, layer: Option<&str>) -> Option<Json> {
         let layer = layer.map_or_else(|| self.bind_layer_name(), str::to_owned);
         let bindings = self.bindings.as_ref().filter(|b| b.truthy())?;
@@ -239,7 +242,6 @@ impl KeyboardPage {
         self.turn_off = running.iter().map(|j| (j.name.clone(), j.command.clone())).collect();
     }
 
-    /// Show the lighting that's really running, not just the last thing picked here.
     fn show_effect(&mut self, command: Option<&str>) {
         let words: Vec<&str> = command.map(|c| c.split_whitespace().collect()).unwrap_or_default();
         let plain: Vec<&str> =
@@ -258,14 +260,12 @@ impl KeyboardPage {
         }
     }
 
-    /// An effect picked: its own pressed-key colour, when it has one.
     pub fn effect_picked(&mut self) {
         if let Some(default) = self.effect.value().and_then(|i| EFFECTS[*i].2) {
             default.clone_into(&mut self.effect_color);
         }
     }
 
-    /// Whether the picked effect takes a pressed-key colour.
     pub fn effect_has_color(&self) -> bool {
         self.effect.value().is_some_and(|i| EFFECTS[*i].2.is_some())
     }
@@ -275,7 +275,6 @@ fn is_hex_color(word: &str) -> bool {
     word.len() == 6 && word.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// A JSON value as Python's `str()` shows it in an f-string.
 pub fn py_text(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),

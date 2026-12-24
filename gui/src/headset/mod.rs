@@ -1,9 +1,8 @@
-//! The Arctis 9: what the headset is doing, and its settings. Each change is sent, then everything is read back.
-
 pub mod device;
 pub mod view;
 
 use crate::ask::{Confirm, Question};
+use crate::other::ON_OTHER_DEVICES;
 use crate::runner::{Apply, Runner};
 use crate::widgets::choice::Choice;
 use crate::widgets::panel::Status;
@@ -23,6 +22,9 @@ pub trait HeadsetDevice: Send {
     fn read(&mut self) -> Result<Value, Error>;
     fn status(&mut self) -> Result<Value, Error>;
     fn call(&mut self, call: &Call) -> Result<(), Error>;
+    fn elsewhere(&mut self) -> Option<String> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -130,7 +132,6 @@ impl HeadsetPage {
         }
     }
 
-    /// The status poll, while the page is on screen. When to look again.
     pub fn tick(&mut self, visible: bool) -> Option<Instant> {
         let now = Instant::now();
         match (visible, self.next_poll) {
@@ -153,14 +154,14 @@ impl HeadsetPage {
     pub fn refresh(&mut self) {
         self.submit(|headset| {
             let read = headset.read();
+            let elsewhere = if read.is_err() { headset.elsewhere() } else { None };
             Box::new(move |page: &mut HeadsetPage| match read {
                 Ok(data) => page.loaded(&data),
-                Err(e) => page.lost(&e),
+                Err(e) => page.lost(&e, elsewhere.as_deref()),
             })
         });
     }
 
-    /// Only the status line, and only once the page has loaded; a failure here says nothing.
     pub fn poll(&mut self) {
         if self.loaded {
             self.submit(|headset| {
@@ -221,14 +222,17 @@ impl HeadsetPage {
         (if muted { "Mic muted" } else { "Mic on" }).clone_into(&mut self.mic_state);
     }
 
-    fn lost(&mut self, error: &Error) {
+    fn lost(&mut self, error: &Error, elsewhere: Option<&str>) {
         self.loaded = false;
         self.content = false;
         self.save_enabled = false;
-        "Headset not reachable".clone_into(&mut self.connection);
+        elsewhere.unwrap_or("Headset not reachable").clone_into(&mut self.connection);
         self.firmware.clear();
         self.retry = true;
-        self.status.say(error.to_string(), "bad");
+        match elsewhere {
+            Some(_) => self.status.say(format!("{ON_OTHER_DEVICES} This page is for the Arctis 9 Wireless."), ""),
+            None => self.status.say(error.to_string(), "bad"),
+        }
     }
 
     fn apply(&mut self, calls: Vec<Call>, message: String) {

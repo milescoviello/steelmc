@@ -11,6 +11,7 @@
 - **Timers** on the Arctis Nova Pro and Nova Elite meant other times than they said (5 was 30 minutes), and the Nova Pro Wireless's were labelled wrong.
 - **The Arctis Nova 7** keeps Bluetooth on at start, and has `save`.
 - **The Arctis 5** in all four editions, and the Arctis Pro: sidetone and microphone volume. Experimental: not tried on a real one yet.
+- **The app's Mouse, Keyboard and Headset tabs** name a device whose settings are on the Other devices tab and point there, instead of calling it not reachable.
 
 ## 0.1.0
 

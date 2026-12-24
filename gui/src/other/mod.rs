@@ -1,6 +1,3 @@
-//! Every other SteelSeries device plugged in, with the settings its definition offers. Changes there are
-//! experimental unless the model has been tried on a real one.
-
 pub mod device;
 pub mod guided;
 mod guided_view;
@@ -14,54 +11,37 @@ use input::{Input, Setting, at};
 use steelmc_common::Json;
 use steelmc_devices::Error;
 
-/// Every plugged-in device's details, and the products the definitions cover: `(pid, family, product)`, in order.
 pub type Scan = (Vec<Json>, Vec<Covered>);
-pub type Covered = (String, Json, Json);
+pub type Covered = (Pid, Family, Product);
+type Pid = String;
+type Family = Json;
+type Product = Json;
 
-/// The devices, through the steelmc-devices crate, opened for each call.
 pub trait GearDevices: Send {
     fn scan(&mut self) -> Result<Scan, Error>;
     fn status(&mut self, pid: &str) -> Result<Json, Error>;
-    /// Send a setting (`None` for an action), which the crate also remembers.
     fn set(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error>;
-    /// Send a setting without remembering it, as a guided check does.
     fn apply(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error>;
     fn save(&mut self, pid: &str) -> Result<(), Error>;
-    /// A link to a new issue with what Linux knows about the device filled in.
     fn report_url(&mut self, found: &Json) -> Result<String, Error>;
-    /// The same, with a guided check's results as what was tried.
     fn check_report_url(&mut self, found: &Json, tried: &str) -> Result<String, Error>;
 }
 
-/// What the right-hand panel shows for the device picked on the left.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Detail {
     Nothing,
-    /// Its settings are somewhere else: its own tab, or its transmitter.
-    Elsewhere {
-        title: String,
-        note: String,
-    },
-    Unsupported {
-        title: String,
-    },
-    Settings {
-        title: String,
-        pid: String,
-        warning: String,
-        can_read: bool,
-        can_save: bool,
-    },
+    Elsewhere { title: String, note: String },
+    Unsupported { title: String },
+    Settings { title: String, pid: String, warning: String, can_read: bool, can_save: bool },
 }
 
+pub const ON_OTHER_DEVICES: &str = "Its settings are on the Other devices tab.";
 const OWN_TABS: [(&str, &str); 3] = [("mouse", "Mouse"), ("keyboard", "Keyboard"), ("headset", "Headset")];
 
-/// The product ID of a found device: `1038:1824` -> `1824`.
 pub fn pid_of(found: &Json) -> String {
     at(found, "id").py_str().split(':').nth(1).unwrap_or("").to_owned()
 }
 
-/// Its name as the list shows it.
 pub fn name_of(found: &Json) -> String {
     ["product", "name", "id"]
         .iter()
@@ -77,9 +57,7 @@ pub struct DevicesPage {
     runner: Job,
     pub confirm: Confirm,
     pub asking: Option<Question<String>>,
-    /// Opens a link in the browser; false when nothing could.
     pub open_url: Box<dyn FnMut(&str) -> bool>,
-    /// What was last set on a device here, read fresh each time a device is shown.
     remembered: Box<dyn Fn(&str) -> Json>,
     pub found: Vec<Json>,
     pub covered: Vec<Covered>,
@@ -88,7 +66,6 @@ pub struct DevicesPage {
     pub inputs: Vec<Setting>,
     pub readout: String,
     pub status: Status,
-    /// A guided check under way on the device shown.
     pub guided: Option<guided::Guided>,
 }
 
@@ -156,12 +133,10 @@ impl DevicesPage {
         }
     }
 
-    /// The family and product a definition gives this product ID.
     pub fn covering(&self, pid: &str) -> Option<&Covered> {
         self.covered.iter().find(|(p, ..)| p == pid)
     }
 
-    /// Where this device's settings are, in a few words for the list.
     pub fn support_note(&self, found: &Json) -> String {
         if let Some((_, _, product)) = self.covering(&pid_of(found)) {
             let tried = at(product, "tested_in").truthy();
@@ -230,7 +205,6 @@ impl DevicesPage {
         self.detail = Detail::Settings { title, pid, warning: tried + &checked, can_read, can_save };
     }
 
-    /// Send what this setting's input holds.
     pub fn apply(&mut self, index: usize) {
         let Detail::Settings { pid, .. } = &self.detail else { return };
         let pid = pid.clone();
@@ -287,7 +261,6 @@ impl DevicesPage {
         });
     }
 
-    /// Open a new issue in the browser with the report filled in. Nothing is sent until it's submitted there.
     pub fn send_report(&mut self) {
         let Some(found) = self.current.clone() else { return };
         self.submit(move |gear| {
@@ -296,7 +269,6 @@ impl DevicesPage {
         });
     }
 
-    /// Opens a report's link in the browser, and says how that went.
     fn opened_report(&mut self, url: Result<String, Error>) {
         match url {
             Ok(url) if (self.open_url)(&url) => {
@@ -312,7 +284,6 @@ impl DevicesPage {
     }
 }
 
-/// What a status read says, in one line.
 fn readout(report: &Json) -> String {
     let status = at(report, "status");
     let connected = *at(status, "connected") != Json::Bool(false);

@@ -1,5 +1,3 @@
-//! Changing the mouse: each control sends its change as soon as it's made (a drag or a run of edits as one).
-
 use super::{Call, MousePage, Then, button_label};
 use crate::ask::Question;
 use aerox::Error;
@@ -28,7 +26,7 @@ impl MousePage {
 
     fn failed(&mut self, error: &Error) {
         if matches!(error, Error::Unreachable(_)) {
-            self.lost(error);
+            self.lost(error, None);
         } else {
             self.status.say(error.to_string(), "bad");
         }
@@ -39,7 +37,6 @@ impl MousePage {
         self.stages[..count].iter().map(|v| v / 100 * 100).collect()
     }
 
-    /// A DPI value was edited: sent once the edits stop.
     pub fn dpi_changed(&mut self) {
         self.dpi_timer.start();
     }
@@ -81,7 +78,6 @@ impl MousePage {
         self.apply(Call::SetLowPower(self.low_power), Then::Nothing, true);
     }
 
-    /// Brightness, dimming or smart lighting changed: sent once a drag stops.
     pub fn lighting_changed(&mut self) {
         self.light_timer.start();
     }
@@ -163,7 +159,6 @@ impl MousePage {
         }
     }
 
-    /// Save, once asked and answered yes.
     pub fn save_now(&mut self) {
         self.submit(|mouse| {
             let done = mouse.call(&Call::Save);
