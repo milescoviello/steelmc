@@ -51,7 +51,7 @@ pub const REPORT: &str = "https://github.com/milescoviello/steelmc/issues/29";
 pub fn framing(report_len: usize) -> Option<(&'static [u8], &'static [u8])> {
     match report_len {
         642 => Some((&[0x61], &[0x00])),
-        644 => Some((&[0x38, 0x83, 0x00, 0x00], &[])),
+        644 => Some((&[0x38, 0x83, 0x00], &[0x00])),
         _ => None,
     }
 }
@@ -272,6 +272,16 @@ mod tests {
             let pixels = if order == Order::Rows { by_rows(&frame) } else { frame };
             assert_eq!(display.device.0, [[&[0, 0x61][..], &pixels, &[0]].concat()], "1038:{pid:04x}");
         }
+    }
+
+    #[test]
+    fn a_tkl_frame_starts_at_the_fourth_byte() {
+        let mut descriptor = FULL_SIZE;
+        descriptor[10] = 0x84;
+        let mut display = plugged_in(0x1642, &descriptor);
+        let frame = pack(&three_pixels());
+        display.send(&frame).unwrap();
+        assert_eq!(display.device.0, [[&[0, 0x38, 0x83, 0][..], &frame, &[0]].concat()]);
     }
 
     #[test]

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The screen on the Apex Pro, Apex Pro TKL, Apex 7 and Apex 7 TKL** was garbled: these keyboards take the pixels row by row, not in the Gen 3's order.
+- **The screen on the Apex Pro TKL Gen 3** no longer sits one pixel to the right.
 - **`apex-analog idle-rate`** now holds while no key is touched: sensors wandering at rest brought the full read rate back every few seconds.
 - **The guided device check** says how to see each setting, tries a colour far from the one it puts back, and no longer asks about a polling rate or timer, which there's nothing to see of.
 - **Commands checked against their own firmware** for 35 more models, among them the Rival 3, Rival 310, Sensei TEN, Arctis Nova 7 and Arctis Nova Pro. All of them were there, and nothing sent to these devices changes.
@@ -11,7 +13,6 @@
 - **Timers** on the Arctis Nova Pro and Nova Elite meant other times than they said (5 was 30 minutes), and the Nova Pro Wireless's were labelled wrong.
 - **The Arctis Nova 7** keeps Bluetooth on at start, and has `save`.
 - **The Arctis 5** in all four editions, and the Arctis Pro: sidetone and microphone volume. Experimental: not tried on a real one yet.
-- **The screen on the Apex Pro, Apex Pro TKL, Apex 7 and Apex 7 TKL** was garbled: these keyboards take the pixels row by row, not in the Gen 3's order.
 
 ## 0.1.0
 

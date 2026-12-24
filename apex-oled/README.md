@@ -25,7 +25,7 @@ framing differ by generation:
 
 ```
 full size  642 bytes = [0x61]            + 640-byte framebuffer + [0x00]
-TKL Gen 3  644 bytes = [0x38 0x83 0x00 0x00] + 640-byte framebuffer
+TKL Gen 3  644 bytes = [0x38 0x83 0x00]  + 640-byte framebuffer + [0x00]
 ```
 
 640 bytes is 128×40 pixels at 1 bit each. Their order differs by model:
@@ -66,7 +66,9 @@ Verified on `1038:1640` (Apex Pro Gen 3, wired, full size) and on
 OmniLED's validated `devices.lua` entry for that PID (interface 1, prepend
 `38 83 00 00`) and then confirmed live: fill, checkerboard, and text frames
 observed on the panel, and the `0x82` output report verified to return the
-panel to the firmware screen. The TKL write is *persistent*: unlike the
+panel to the firmware screen. That put the picture one pixel to the right: the
+firmware copies it from the fourth byte
+([#112](https://github.com/milescoviello/steelmc/issues/112)). The TKL write is *persistent*: unlike the
 full size's transient write, the image stays until overwritten or reset.
 
 The earlier boards run firmware 4.16.8, as the Apex Pro Gen 3 does, and take the
