@@ -699,17 +699,9 @@
    "name": "Arctis 7",
    "packet": 31,
    "products": {
-    "1252": {
-     "interface": 0,
-     "name": "Arctis Pro (2019)"
-    },
     "1260": {
      "interface": 0,
      "name": "Arctis 7"
-    },
-    "1280": {
-     "interface": 0,
-     "name": "Arctis Pro GameDAC"
     },
     "12ad": {
      "interface": 0,
@@ -899,6 +891,263 @@
      "length": 8
     }
    ]
+  },
+  {
+   "changes": "experimental",
+   "family": "arctis_5",
+   "kind": "headset",
+   "name": "Arctis 5",
+   "packet": 39,
+   "products": {
+    "1250": {
+     "interface": 0,
+     "interface_unconfirmed": true,
+     "usage_page": 12,
+     "usage": 1,
+     "name": "Arctis 5"
+    },
+    "1251": {
+     "interface": 0,
+     "interface_unconfirmed": true,
+     "usage_page": 12,
+     "usage": 1,
+     "name": "Arctis 5 Dota 2 Edition"
+    },
+    "12a8": {
+     "interface": 0,
+     "interface_unconfirmed": true,
+     "usage_page": 12,
+     "usage": 1,
+     "name": "Arctis 5 PUBG Edition (2018)"
+    },
+    "12aa": {
+     "interface": 0,
+     "interface_unconfirmed": true,
+     "usage_page": 12,
+     "usage": 1,
+     "name": "Arctis 5 (2018)"
+    },
+    "1252": {
+     "interface": 0,
+     "interface_unconfirmed": true,
+     "usage_page": 12,
+     "usage": 1,
+     "name": "Arctis Pro"
+    }
+   },
+   "raw": true,
+   "settings": {
+    "sidetone": {
+     "before": [
+      [
+       4,
+       64,
+       1,
+       17,
+       81,
+       132
+      ]
+     ],
+     "bytes": 2,
+     "command": [
+      4,
+      64,
+      2,
+      18,
+      198
+     ],
+     "input": [
+      0,
+      100,
+      1
+     ],
+     "label": "Sidetone (0 to 100)",
+     "output": [
+      0,
+      32700,
+      327
+     ],
+     "then": [
+      [
+       4,
+       64,
+       1,
+       17,
+       84,
+       155
+      ]
+     ],
+     "type": "number"
+    },
+    "mic_volume": {
+     "choices": {
+      "5": [
+       5,
+       5
+      ],
+      "0": [
+       0,
+       0
+      ],
+      "-5": [
+       251,
+       251
+      ],
+      "-10": [
+       246,
+       246
+      ],
+      "-15": [
+       241,
+       241
+      ],
+      "-20": [
+       236,
+       236
+      ],
+      "-25": [
+       231,
+       231
+      ],
+      "-30": [
+       226,
+       226
+      ],
+      "-35": [
+       221,
+       221
+      ],
+      "-40": [
+       216,
+       216
+      ],
+      "-45": [
+       211,
+       211
+      ],
+      "-50": [
+       206,
+       206
+      ],
+      "-55": [
+       201,
+       201
+      ],
+      "-60": [
+       196,
+       196
+      ],
+      "-65": [
+       191,
+       191
+      ],
+      "-70": [
+       186,
+       186
+      ]
+     },
+     "command": [
+      4,
+      64,
+      2,
+      16,
+      16
+     ],
+     "label": "Microphone volume (dB)",
+     "then": [
+      [
+       4,
+       64,
+       1,
+       17,
+       84,
+       155
+      ]
+     ],
+     "type": "choice"
+    }
+   }
+  },
+  {
+   "changes": "experimental",
+   "family": "arctis_pro_gamedac",
+   "kind": "headset",
+   "name": "Arctis Pro GameDAC",
+   "packet": 65,
+   "products": {
+    "1280": {
+     "interface": 0,
+     "usage_page": 65472,
+     "usage": 1,
+     "name": "Arctis Pro GameDAC",
+     "firmware_checked": "1.40"
+    }
+   },
+   "raw": true,
+   "save": {
+    "command": [
+     0,
+     9
+    ]
+   },
+   "settings": {
+    "sidetone": {
+     "choices": {
+      "off": 0,
+      "low": 1,
+      "medium": 2,
+      "high": 3
+     },
+     "command": [
+      0,
+      57
+     ],
+     "label": "Sidetone",
+     "type": "choice"
+    },
+    "high_gain": {
+     "choices": {
+      "on": 2,
+      "off": 1
+     },
+     "command": [
+      0,
+      39
+     ],
+     "label": "High gain headphone output",
+     "type": "choice"
+    },
+    "eq_preset": {
+     "command": [
+      0,
+      46
+     ],
+     "input": [
+      0,
+      4,
+      1
+     ],
+     "label": "Equalizer preset (0 to 4, as the GameDAC numbers them)",
+     "output": [
+      0,
+      4,
+      1
+     ],
+     "type": "number"
+    },
+    "line_out_mode": {
+     "choices": {
+      "1": 1,
+      "2": 2
+     },
+     "command": [
+      0,
+      67
+     ],
+     "label": "Line out mode (1 or 2)",
+     "type": "choice"
+    }
+   }
   },
   {
    "changes": "experimental",

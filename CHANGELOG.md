@@ -5,6 +5,9 @@
 - **`apex-analog idle-rate`** now holds while no key is touched: sensors wandering at rest brought the full read rate back every few seconds.
 - **The guided device check** says how to see each setting, tries a colour far from the one it puts back, and no longer asks about a polling rate or timer, which there's nothing to see of.
 - **Commands checked against their own firmware** for 35 more models, among them the Rival 3, Rival 310, Sensei TEN, Arctis Nova 7 and Arctis Nova Pro. All of them were there, and nothing sent to these devices changes.
+- **The Arctis Pro and its GameDAC** are no longer treated as an Arctis 7, whose commands they don't take. The GameDAC gets its own settings: sidetone, high gain, equalizer preset and line out mode.
+- **High gain on the Arctis Nova Pro**: on set low gain, and off did nothing.
+- **The Arctis 5** in all four editions, and the Arctis Pro: sidetone and microphone volume. Experimental: not tried on a real one yet.
 
 ## 0.1.0
 

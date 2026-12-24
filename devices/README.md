@@ -30,7 +30,7 @@ Only the commands a definition lists are ever sent, and every value is checked f
 
 ## Settings for many more headsets
 
-`families/headsets.json` covers 36 more Arctis models: the Arctis 1 and 7 Wireless lines, the Arctis 7+, the Arctis Pro Wireless and GameDAC, and the Nova 3, 3P, 5, 7, 7P and Pro Wireless, with their special editions. Depending on the model that's sidetone, mic volume and mute light, the equalizer (presets or custom bands), volume limiter, lights, the sleep timer and Bluetooth options. `show` reports what the headset says about itself: whether it's connected, its battery and charging, and ChatMix.
+`families/headsets.json` covers 42 more Arctis models: the Arctis 1 and 7 Wireless lines, the Arctis 5 and Arctis Pro, the Arctis 7+, the Arctis Pro Wireless and GameDAC, and the Nova 3, 3P, 5, 7, 7P and Pro Wireless, with their special editions. Depending on the model that's sidetone, mic volume and mute light, the equalizer (presets or custom bands), volume limiter, lights, the sleep timer and Bluetooth options. `show` reports what the headset says about itself: whether it's connected, its battery and charging, and ChatMix.
 
 ```
 steelmc-devices settings 2202                 # an Arctis Nova 7
@@ -53,7 +53,7 @@ steelmc-devices set 1612 color ff8000               # an Apex 7, every key orang
 steelmc-devices set 1630 color blue,w=red           # an Apex Pro TKL Wireless through its dongle
 ```
 
-For 22 of these, every command was checked against the keyboard's own firmware, as SteelSeries GG ships it, before it went in: `settings` says which firmware. The rest have firmware that can't be read (or none in GG), so their commands come from GG's device files alone, and `settings` says that too. The same check marks 41 of the mice, 19 of the headsets and most of the mousepads above. A setting added after a model was tried on a real one is marked `untried` with what it is, so `settings`, `set` and the device table keep saying it hasn't been tried until a report covers it. For a few, which USB interface they use is a guess from their siblings, so the udev rule leaves them out (a wrong guess could open the interface keystrokes travel on) and they need sudo until someone reports `steelmc-devices probe` from a real one.
+For 22 of these, every command was checked against the keyboard's own firmware, as SteelSeries GG ships it, before it went in: `settings` says which firmware. The rest have firmware that can't be read (or none in GG), so their commands come from GG's device files alone, and `settings` says that too. The same check marks 41 of the mice, 20 of the headsets and most of the mousepads above. A setting added after a model was tried on a real one is marked `untried` with what it is, so `settings`, `set` and the device table keep saying it hasn't been tried until a report covers it. For a few, which USB interface they use is a guess from their siblings, so the udev rule leaves them out (a wrong guess could open the interface keystrokes travel on) and they need sudo until someone reports `steelmc-devices probe` from a real one.
 
 ## Mousepads, microphones, and a few more
 
