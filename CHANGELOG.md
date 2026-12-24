@@ -1,20 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
-- **More keyboard screens** with `apex-oled` and its daemon: the Apex Pro TKL Wireless and its 2024 model (cable or dongle), the Apex Pro TKL (2022) and the Apex 5. Experimental: not tried on a real one yet.
+Fixes for the first problems people reported, and more devices. Most of it is for devices marked experimental in [DEVICES.md](https://github.com/milescoviello/steelmc/blob/main/DEVICES.md): it comes from their firmware or SteelSeries' own device files, and hasn't been tried on a real one yet. `steelmc-devices check` tries each setting on yours, puts it back, and writes the report that changes that.
+
+**Fixed**
+
 - **The screen on the Apex Pro, Apex Pro TKL, Apex 7 and Apex 7 TKL** was garbled: these keyboards take the pixels row by row, not in the Gen 3's order.
 - **The screen on the Apex Pro TKL Gen 3** no longer sits one pixel to the right.
-- **`apex-analog idle-rate`** now holds while no key is touched: sensors wandering at rest brought the full read rate back every few seconds.
-- **The guided device check** says how to see each setting, tries a colour far from the one it puts back, and no longer asks about a timer, which there's nothing to see of. It measures a mouse's polling rate while the mouse is moved, and leaving a check part way always puts the setting back.
-- **Commands checked against their own firmware** for 35 more models, among them the Rival 3, Rival 310, Sensei TEN, Arctis Nova 7 and Arctis Nova Pro. All of them were there, and nothing sent to these devices changes.
+- **The app's Mouse, Keyboard and Headset tabs** name a device whose settings are on the Other devices tab and point there, instead of calling it not reachable.
 - **The Arctis Pro and its GameDAC** are no longer treated as an Arctis 7, whose commands they don't take. The GameDAC gets its own settings: sidetone, high gain, equalizer preset and line out mode.
 - **High gain on the Arctis Nova Pro**: on set low gain, and off did nothing.
 - **Equalizers** on the Arctis Nova Pro, Nova 4, Arena 7 and Arena 9 sent bands in a form the device can't read, and the Nova 7 line got half the gain asked for.
 - **Timers** on the Arctis Nova Pro and Nova Elite meant other times than they said (5 was 30 minutes), and the Nova Pro Wireless's were labelled wrong.
-- **The Arctis Nova 7** keeps Bluetooth on at start, and has `save`.
-- **The Arctis 5** in all four editions, and the Arctis Pro: sidetone and microphone volume. Experimental: not tried on a real one yet.
-- **The app's Mouse, Keyboard and Headset tabs** name a device whose settings are on the Other devices tab and point there, instead of calling it not reachable.
+- **The Arctis Nova 7** now keeps its "Bluetooth on when powered on" setting, and has `save`.
+- **`apex-analog idle-rate`** now holds while no key is touched: sensors wandering at rest brought the full read rate back every few seconds.
+
+**New**
+
+- **More keyboard screens** with `apex-oled` and its daemon: the Apex Pro TKL Wireless and its 2024 model (cable or dongle), the Apex Pro TKL (2022) and the Apex 5.
+- **The Arctis 5** in all four editions, and the Arctis Pro: sidetone and microphone volume.
+- **The guided device check** measures a mouse's polling rate while the mouse is moved, says how to see each setting, tries a colour far from the one it puts back, and no longer asks about a timer, which there's nothing to see of. Leaving it part way always puts the setting back.
+- **Commands checked against their own firmware** for 35 more models, among them the Rival 3, Rival 310, Sensei TEN and Arctis Nova 7.
 
 ## 0.1.0
 

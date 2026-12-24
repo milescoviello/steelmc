@@ -1,7 +1,7 @@
 [package]
 name = "arctis"
 description = "Configure a SteelSeries Arctis 9 Wireless from Linux, with no vendor software"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
