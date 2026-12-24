@@ -1,5 +1,5 @@
 use super::{Common, Fail, Sink, World, ask};
-use crate::panel::{HEIGHT, Order, WIDTH, find_device, framing};
+use crate::panel::{HEIGHT, Order, WIDTH, find_device, header};
 use crate::picture::{Picture, Pixels};
 use crate::text::{Align, Canvas, FALLBACK_FAMILIES, Faces, FontChain, FontConfig, primary_font, render_lines};
 use std::io::{BufRead, Write};
@@ -234,16 +234,18 @@ pub(super) fn info<T: Transport>(sink: &Sink<T>, world: &mut World<'_, T>, out: 
     let text = Text::load().ok();
     let scalable = primary_font(&world.fonts.dirs).is_some() && text.is_some();
     let status = ask(world, &[("cmd", "status".into())]);
-    let (path, report, order) = match &sink.panel {
-        Some(panel) => (Some(panel.path.clone()), Some(panel.report_len), panel.order()),
-        None => find_device(&world.hidraw).map_or((None, None, Order::Pages), |(p, n, k)| (Some(p), Some(n), k.order)),
+    let (path, report, keyboard) = match &sink.panel {
+        Some(panel) => (Some(panel.path.clone()), Some(panel.report_len), panel.keyboard),
+        None => find_device(&world.hidraw).map_or((None, None, None), |(p, n, k)| (Some(p), Some(n), Some(k))),
     };
+    let order = keyboard.map_or(Order::Pages, |k| k.order);
     let mut lines = vec![
         format!("device      : {}", path.map_or_else(|| "None".to_owned(), |p| p.display().to_string())),
         format!("panel       : {WIDTH}x{HEIGHT}, 1bpp, {order}"),
     ];
-    let header =
-        report.and_then(framing).map_or_else(|| "?".to_owned(), |(head, _)| steelmc_hid::hex(head).to_uppercase());
+    let header = report
+        .and_then(|n| header(n, keyboard))
+        .map_or_else(|| "?".to_owned(), |head| steelmc_hid::hex(&head).to_uppercase());
     let length = report.map_or_else(|| "None".to_owned(), |n| n.to_string());
     lines.push(format!("report      : {length}-byte feature report, header {header}"));
     lines.push(format!(
