@@ -1,13 +1,10 @@
-//! A guided check on screen, in the place of the device's settings while it runs.
-
 use super::DevicesPage;
 use super::guided::{Guided, Stage};
 use crate::widgets::button::Button;
 use crate::widgets::panel::{cell, heading, label, line, muted, note};
 use eframe::egui::Ui;
-use steelmc_devices::check;
+use steelmc_devices::check::{self, Look};
 
-/// What a button on the check asks for.
 #[derive(Clone, Copy)]
 enum Pressed {
     Try,
@@ -57,7 +54,6 @@ fn intro(guided: &Guided) -> String {
     text
 }
 
-/// The buttons in a row, and which was pressed.
 fn buttons(ui: &mut Ui, row: &[(&str, bool, Pressed)]) -> Option<Pressed> {
     let mut pressed = None;
     line(ui, 32.0, |ui| {
@@ -79,8 +75,8 @@ fn offer(ui: &mut Ui, guided: &Guided, index: usize) -> Option<Pressed> {
 }
 
 fn asking(ui: &mut Ui, guided: &Guided, index: usize) -> Option<Pressed> {
-    let trial = guided.trial(index)?;
-    label(ui, &check::question(trial));
+    let Look::Ask(question) = &guided.trial(index)?.look else { return None };
+    label(ui, question);
     buttons(
         ui,
         &[
@@ -91,7 +87,6 @@ fn asking(ui: &mut Ui, guided: &Guided, index: usize) -> Option<Pressed> {
     )
 }
 
-/// The results, a row per setting, and the way on.
 fn done(ui: &mut Ui, guided: &Guided) -> Option<Pressed> {
     let rows = check::result_rows(&guided.plan, &guided.outcomes);
     let width = ui.available_width();
