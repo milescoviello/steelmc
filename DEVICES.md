@@ -153,15 +153,15 @@ A device moves up a level only on a report that shows each setting applied and s
 | Aerox 3 | 1038:1836 | experimental | 1.0.22+1922679c | not yet |
 | Aerox 3 Wireless (wired mode) | 1038:183a | experimental | 1.11.4 | not yet |
 | Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode) | 1038:187a | experimental | 1.14.1 | not yet |
-| Aerox 3 Wireless (2.4 GHz wireless mode) | 1038:1838 | experimental | not read | not yet |
+| Aerox 3 Wireless (2.4 GHz wireless mode) | 1038:1838 | experimental | 1.11.4 | not yet |
 | Aerox 3 Wireless CS2 Dragon Lore Edition (2.4 GHz wireless mode) | 1038:1878 | experimental | not read | not yet |
 | Aerox 5 | 1038:1850 | experimental | 1.0.1 | not yet |
 | Aerox 5 Wireless (wired mode) | 1038:1854 | experimental | 1.11.4 | not yet |
 | Aerox 5 Wireless Destiny 2 Edition (wired mode) | 1038:185e | experimental | 1.11.4 | not yet |
 | Aerox 5 Wireless Diablo IV Edition (wired mode) | 1038:1862 | experimental | 1.11.4 | not yet |
-| Aerox 5 Wireless (2.4 GHz wireless mode) | 1038:1852 | experimental | not read | not yet |
-| Aerox 5 Wireless Destiny 2 Edition (2.4 GHz wireless mode) | 1038:185c | experimental | not read | not yet |
-| Aerox 5 Wireless Diablo IV Edition (2.4 GHz wireless mode) | 1038:1860 | experimental | not read | not yet |
+| Aerox 5 Wireless (2.4 GHz wireless mode) | 1038:1852 | experimental | 1.11.4 | not yet |
+| Aerox 5 Wireless Destiny 2 Edition (2.4 GHz wireless mode) | 1038:185c | experimental | 1.11.4 | not yet |
+| Aerox 5 Wireless Diablo IV Edition (2.4 GHz wireless mode) | 1038:1860 | experimental | 1.11.4 | not yet |
 | Kana v2 | 1038:137a | experimental | not read | not yet |
 | Kinzu v2 | 1038:1366 | experimental | not read | not yet |
 | Kinzu v2 | 1038:1378 | experimental | not read | not yet |
@@ -172,8 +172,8 @@ A device moves up a level only on a report that shows each setting applied and s
 | Prime+ | 1038:182c | experimental | 1.0.16+c4f2004 | not yet |
 | Prime Wireless (wired mode) | 1038:1842 | experimental | 1.1.7 | not yet |
 | Prime Mini Wireless (wired mode) | 1038:184a | experimental | 1.1.7 | not yet |
-| Prime Wireless (2.4 GHz wireless mode) | 1038:1840 | experimental | not read | not yet |
-| Prime Mini Wireless (2.4 GHz wireless mode) | 1038:1848 | experimental | not read | not yet |
+| Prime Wireless (2.4 GHz wireless mode) | 1038:1840 | experimental | 1.1.7 | not yet |
+| Prime Mini Wireless (2.4 GHz wireless mode) | 1038:1848 | experimental | 1.1.7 | not yet |
 | Rival 100 | 1038:1702 | experimental | not read | not yet |
 | Rival 100 (Dell China) | 1038:170a | experimental | not read | not yet |
 | Rival 100 Dota 2 Edition (retail) | 1038:170b | experimental | not read | not yet |
@@ -181,8 +181,8 @@ A device moves up a level only on a report that shows each setting applied and s
 | Rival 105 | 1038:1814 | experimental | not read | not yet |
 | Rival 110 | 1038:1729 | experimental | not read | not yet |
 | Rival 106 | 1038:1816 | experimental | not read | not yet |
-| Rival 3 | 1038:1824 | experimental | not read | not yet |
-| Rival 3 (firmware v0.37.0.0) | 1038:184c | experimental | not read | not yet |
+| Rival 3 | 1038:1824 | experimental | 0.81.0.0 | not yet |
+| Rival 3 (firmware v0.37.0.0) | 1038:184c | experimental | 0.81.0.0 | not yet |
 | Rival | 1038:1384 | experimental | not read | not yet |
 | Rival Dota 2 Edition | 1038:1392 | experimental | not read | not yet |
 | Rival 300 CS:GO Fade Edition | 1038:1394 | experimental | not read | not yet |
@@ -194,9 +194,9 @@ A device moves up a level only on a report that shows each setting applied and s
 | Rival 300 CS:GO Hyper Beast Edition | 1038:171a | experimental | not read | not yet |
 | Rival 300 Evil Geniuses Edition | 1038:171c | experimental | not read | not yet |
 | Rival 300S | 1038:1810 | experimental | not read | not yet |
-| Rival 310 CS:GO Howl Edition | 1038:171e | experimental | not read | not yet |
-| Rival 310 | 1038:1720 | experimental | not read | not yet |
-| Rival 310 PUBG Edition | 1038:1736 | experimental | not read | not yet |
+| Rival 310 CS:GO Howl Edition | 1038:171e | experimental | 1.36.0.0 | not yet |
+| Rival 310 | 1038:1720 | experimental | 1.36.0.0 | not yet |
+| Rival 310 PUBG Edition | 1038:1736 | experimental | 1.36.0.0 | not yet |
 | Rival 3 Gen 2 | 1038:1870 | experimental | 1.1.6+e57ff6a1 | not yet |
 | Rival 3 Wireless (2.4 GHz mode) | 1038:1830 | experimental | 1.04.0.0 | not yet |
 | Rival 3 Wireless Gen 2 (2.4 GHz mode) | 1038:1872 | experimental | 1.5.0.0 | not yet |
@@ -213,15 +213,15 @@ A device moves up a level only on a report that shows each setting applied and s
 | Rival 95 | 1038:1706 | experimental | not read | not yet |
 | Rival 95 MSI Edition | 1038:1707 | experimental | not read | not yet |
 | Rival 100 PC Bang | 1038:1708 | experimental | not read | not yet |
-| Sensei 310 | 1038:1722 | experimental | not read | not yet |
+| Sensei 310 | 1038:1722 | experimental | 1.36.0.0 | not yet |
 | Sensei [RAW] Diablo III Edition | 1038:1362 | experimental | not read | not yet |
 | Sensei [RAW] | 1038:1369 | experimental | not read | not yet |
 | Sensei [RAW] Guild Wars 2 Edition | 1038:136d | experimental | not read | not yet |
 | Sensei [RAW] CoD Black Ops II Edition | 1038:136f | experimental | not read | not yet |
 | Sensei [RAW] World of Tanks Edition | 1038:1380 | experimental | not read | not yet |
 | Sensei [RAW] Heroes of the Storm Edition | 1038:1390 | experimental | not read | not yet |
-| Sensei TEN | 1038:1832 | experimental | not read | not yet |
-| Sensei TEN CS:GO Neon Rider Edition | 1038:1834 | experimental | not read | not yet |
+| Sensei TEN | 1038:1832 | experimental | 0.11.0.0 | not yet |
+| Sensei TEN CS:GO Neon Rider Edition | 1038:1834 | experimental | 0.11.0.0 | not yet |
 
 ### Headsets (55)
 
@@ -229,8 +229,8 @@ A device moves up a level only on a report that shows each setting applied and s
 |---|---|---|---|---|
 | Arctis 1 Wireless Cyberpunk | 1038:12d0 | experimental | not read | not yet |
 | Arctis 1 Wireless for Xbox Cyberpunk | 1038:12d2 | experimental | not read | not yet |
-| Arctis Nova Pro | 1038:12cb | experimental | not read | not yet |
-| Arctis Nova Pro for Xbox | 1038:12cd | experimental | not read | not yet |
+| Arctis Nova Pro | 1038:12cb | experimental | 1.10.8 | not yet |
+| Arctis Nova Pro for Xbox | 1038:12cd | experimental | 1.13.14 | not yet |
 | Arctis Nova 4 | 1038:12f2 | experimental | not read | not yet |
 | Arctis Nova 4X | 1038:12f6 | experimental | not read | not yet |
 | Siberia 150 | 1038:1228 | experimental | not read | not yet |
@@ -244,21 +244,21 @@ A device moves up a level only on a report that shows each setting applied and s
 | Arctis Nova Elite | 1038:2244 | experimental | not read | not yet |
 | Arctis Nova Pro Omni | 1038:2290 | experimental | 1.32.0 | not yet |
 | Arctis GameBuds X (dongle) | 1038:2317 | experimental | 1.10.0 | not yet |
-| Arctis Nova 7 | 1038:2202 | experimental | not read | not yet |
-| Arctis Nova 7X | 1038:2206 | experimental | not read | not yet |
-| Arctis Nova 7 Diablo IV Edition | 1038:223a | experimental | not read | not yet |
-| Arctis Nova 7X | 1038:2258 | experimental | not read | not yet |
-| Arctis Nova 7 WOW Edition | 1038:227a | experimental | not read | not yet |
-| Arctis Nova 7 Gen 2 | 1038:227e | experimental | not read | not yet |
-| Arctis Nova 7X | 1038:229e | experimental | not read | not yet |
-| Arctis Nova 7 | 1038:22a1 | experimental | not read | not yet |
+| Arctis Nova 7 | 1038:2202 | experimental | 2.31.0.0 | not yet |
+| Arctis Nova 7X | 1038:2206 | experimental | 2.31.0.0 | not yet |
+| Arctis Nova 7 Diablo IV Edition | 1038:223a | experimental | 2.31.0.0 | not yet |
+| Arctis Nova 7X | 1038:2258 | experimental | 2.31.0.0 | not yet |
+| Arctis Nova 7 WOW Edition | 1038:227a | experimental | 2.31.0.0 | not yet |
+| Arctis Nova 7 Gen 2 | 1038:227e | experimental | 2.31 | not yet |
+| Arctis Nova 7X | 1038:229e | experimental | 2.31 | not yet |
+| Arctis Nova 7 | 1038:22a1 | experimental | 2.31 | not yet |
 | Arctis Nova 7X | 1038:22a4 | experimental | 2.31 | not yet |
-| Arctis Nova 7X | 1038:22a5 | experimental | not read | not yet |
-| Arctis Nova 7 Diablo IV Edition | 1038:22a9 | experimental | not read | not yet |
-| Arctis Nova 7X | 1038:22ad | experimental | not read | not yet |
-| Arctis Nova 7P | 1038:220a | experimental | not read | not yet |
-| Arctis Nova 7P | 1038:2298 | experimental | not read | not yet |
-| Arctis Nova 7P | 1038:22a7 | experimental | not read | not yet |
+| Arctis Nova 7X | 1038:22a5 | experimental | 2.31 | not yet |
+| Arctis Nova 7 Diablo IV Edition | 1038:22a9 | experimental | 2.31 | not yet |
+| Arctis Nova 7X | 1038:22ad | experimental | 2.31 | not yet |
+| Arctis Nova 7P | 1038:220a | experimental | 2.31.0.0 | not yet |
+| Arctis Nova 7P | 1038:2298 | experimental | 2.31 | not yet |
+| Arctis Nova 7P | 1038:22a7 | experimental | 2.31 | not yet |
 | Arctis Pro (2019) | 1038:1252 | experimental | not read | not yet |
 | Arctis 7 | 1038:1260 | experimental | not read | not yet |
 | Arctis Pro GameDAC | 1038:1280 | experimental | not read | not yet |
@@ -297,7 +297,7 @@ A device moves up a level only on a report that shows each setting applied and s
 | QcK Prism Cloth XL Neo Noir Edition | 1038:151c | experimental | 1.2.0.0 | not yet |
 | QcK Prism Cloth XL Destiny Edition | 1038:151e | experimental | 1.2.0.0 | not yet |
 | QcK Prism Cloth XL Destiny 2 Edition | 1038:1520 | experimental | 1.5.0.0 | not yet |
-| QcK Prism | 1038:1507 | experimental | not read | not yet |
+| QcK Prism | 1038:1507 | experimental | 0.39.0.0 | not yet |
 
 ### Microphones (2)
 
@@ -317,9 +317,9 @@ A device moves up a level only on a report that shows each setting applied and s
 
 | Device | USB ID | Changes | Firmware read | Tried on a real one |
 |---|---|---|---|---|
-| Mystic Light (1124) | 1038:1124 | experimental | not read | not yet |
-| MSI MPG27C (1126) | 1038:1126 | experimental | not read | not yet |
-| MSI MPG341CQ (1128) | 1038:1128 | experimental | not read | not yet |
+| Mystic Light (1124) | 1038:1124 | experimental | 2.18.0.0 | not yet |
+| MSI MPG27C (1126) | 1038:1126 | experimental | 2.26.0.0 | not yet |
+| MSI MPG341CQ (1128) | 1038:1128 | experimental | 2.26.0.0 | not yet |
 | MSI Lightbar (1130) | 1038:1130 | experimental | not read | not yet |
 | MSI Aurora (1132) | 1038:1132 | experimental | not read | not yet |
 | MSI Aurora (1134) | 1038:1134 | experimental | not read | not yet |

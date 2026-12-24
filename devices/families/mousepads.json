@@ -255,7 +255,8 @@
      "interface": 0,
      "usage_page": 65472,
      "usage": 1,
-     "interface_unconfirmed": true
+     "interface_unconfirmed": true,
+     "firmware_checked": "0.39.0.0"
     }
    },
    "save": {
