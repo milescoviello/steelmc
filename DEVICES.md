@@ -223,7 +223,7 @@ A device moves up a level only on a report that shows each setting applied and s
 | Sensei TEN | 1038:1832 | experimental | 0.11.0.0 | not yet |
 | Sensei TEN CS:GO Neon Rider Edition | 1038:1834 | experimental | 0.11.0.0 | not yet |
 
-### Headsets (55)
+### Headsets (59)
 
 | Device | USB ID | Changes | Firmware read | Tried on a real one |
 |---|---|---|---|---|
@@ -259,10 +259,14 @@ A device moves up a level only on a report that shows each setting applied and s
 | Arctis Nova 7P | 1038:220a | experimental | 2.31.0.0 | not yet |
 | Arctis Nova 7P | 1038:2298 | experimental | 2.31 | not yet |
 | Arctis Nova 7P | 1038:22a7 | experimental | 2.31 | not yet |
-| Arctis Pro (2019) | 1038:1252 | experimental | not read | not yet |
 | Arctis 7 | 1038:1260 | experimental | not read | not yet |
-| Arctis Pro GameDAC | 1038:1280 | experimental | not read | not yet |
 | Arctis 7 (2019) | 1038:12ad | experimental | not read | not yet |
+| Arctis 5 | 1038:1250 | experimental | not read | not yet |
+| Arctis 5 Dota 2 Edition | 1038:1251 | experimental | not read | not yet |
+| Arctis 5 PUBG Edition (2018) | 1038:12a8 | experimental | not read | not yet |
+| Arctis 5 (2018) | 1038:12aa | experimental | not read | not yet |
+| Arctis Pro | 1038:1252 | experimental | not read | not yet |
+| Arctis Pro GameDAC | 1038:1280 | experimental | 1.40 | not yet |
 | Arctis 1 Wireless | 1038:12b3 | experimental | not read | not yet |
 | Arctis 1 Wireless for Xbox | 1038:12b6 | experimental | not read | not yet |
 | Arctis 7P Wireless | 1038:12d5 | experimental | not read | not yet |

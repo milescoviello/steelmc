@@ -1,18 +1,12 @@
-//! Turning what someone typed into the bytes a setting sends, as its definition describes. Every value is checked here,
-//! before anything goes to a device.
-
 use crate::Error;
 use steelmc_common::{Json, py_repr};
 
-/// What was typed for a setting, or nothing: an action like a reset takes no value.
 pub type Value<'a> = Option<&'a str>;
 
-/// The value as Python's `str()` shows it: nothing is `None`.
 fn text(value: Value<'_>) -> &str {
     value.unwrap_or("None")
 }
 
-/// The value as Python's `repr()` shows it, for messages.
 fn repr(value: Value<'_>) -> String {
     value.map_or_else(|| "None".to_owned(), py_repr)
 }
@@ -21,12 +15,10 @@ fn refused<T>(why: impl Into<String>) -> Result<T, Error> {
     Err(Error::Refused(why.into()))
 }
 
-/// Whitespace as Python's `str.strip()` sees it.
 pub fn is_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
-/// Python's `str.strip()`.
 pub fn strip(s: &str) -> &str {
     s.trim_matches(is_space)
 }
@@ -76,12 +68,9 @@ fn number(value: Value<'_>) -> Result<f64, Error> {
     }
 }
 
-/// A whole number from [`number`], as Python prints the int.
 fn whole(f: f64) -> String {
     format!("{f:.0}")
 }
-
-// ---- reading a definition ------------------------------------------------------------------------------------------
 
 fn field<'a>(spec: &'a Json, key: &str) -> &'a Json {
     spec.get(key).unwrap_or_else(|| panic!("a definition is missing {key}: {}", spec.py_repr()))
@@ -91,7 +80,6 @@ fn int(spec: &Json, key: &str) -> i64 {
     field(spec, key).as_i64().unwrap_or_else(|| panic!("{key} isn't a whole number in {}", spec.py_repr()))
 }
 
-/// A setting key's value, when it's there and not null (Python's `.get(key)`).
 fn present<'a>(spec: &'a Json, key: &str) -> Option<&'a Json> {
     spec.get(key).filter(|v| **v != Json::Null)
 }
@@ -100,12 +88,10 @@ fn byte(value: &Json) -> u8 {
     value.as_i64().and_then(|n| u8::try_from(n).ok()).unwrap_or_else(|| panic!("{} isn't a byte", value.py_repr()))
 }
 
-/// A list of bytes, or one byte.
 fn bytes_of(value: &Json) -> Vec<u8> {
     value.as_list().map_or_else(|| vec![byte(value)], |items| items.iter().map(byte).collect())
 }
 
-/// A list of bytes under `key`, or none when it isn't there.
 pub fn bytes(spec: &Json, key: &str) -> Vec<u8> {
     spec.get(key).map(bytes_of).unwrap_or_default()
 }
@@ -118,7 +104,6 @@ fn obj<'a>(spec: &'a Json, key: &str) -> &'a [(String, Json)] {
     spec.get(key).and_then(Json::as_obj).unwrap_or_default()
 }
 
-/// A setting's `[first, last, step]`.
 fn range(spec: &Json, key: &str) -> (i64, i64, i64) {
     let items: Vec<i64> = list(spec, key).iter().filter_map(Json::as_i64).collect();
     match items[..] {
@@ -127,18 +112,15 @@ fn range(spec: &Json, key: &str) -> (i64, i64, i64) {
     }
 }
 
-/// Little-endian bytes of a number, as many as asked for.
 fn le(value: i64, length: usize) -> Vec<u8> {
     (0..length).map(|i| ((value >> (8 * i).min(63)) & 0xFF) as u8).collect()
 }
 
-/// Python's floor division.
 fn floor_div(a: i64, b: i64) -> i64 {
     let q = a / b;
     if a % b != 0 && (a < 0) != (b < 0) { q - 1 } else { q }
 }
 
-/// The step nearest to a value inside a range, or why it's outside.
 fn snap(value: f64, first: i64, last: i64, step: i64) -> Result<i64, Error> {
     if !(first as f64 <= value && value <= last as f64) {
         return refused(format!("{} is outside {first} to {last}.", whole(value)));
@@ -147,7 +129,6 @@ fn snap(value: f64, first: i64, last: i64, step: i64) -> Result<i64, Error> {
     Ok(first + ((value - first) as f64 / step as f64).round_ties_even() as i64 * step)
 }
 
-/// The table entry whose key is nearest a value, the first of any tie.
 fn nearest(table: &[(String, Json)], value: i64) -> &Json {
     let mut best: Option<(i64, &Json)> = None;
     for (key, entry) in table {
@@ -159,8 +140,6 @@ fn nearest(table: &[(String, Json)], value: i64) -> &Json {
     }
     best.expect("a table with entries").1
 }
-
-// ---- colours and keys ----------------------------------------------------------------------------------------------
 
 const COLORS: [(&str, &str); 15] = [
     ("red", "ff0000"),
@@ -180,7 +159,6 @@ const COLORS: [(&str, &str); 15] = [
     ("pink", "ff69b4"),
 ];
 
-/// A colour: RRGGBB, RGB, either with a #, or a name.
 pub fn parse_color(value: Value<'_>) -> Result<[u8; 3], Error> {
     let lowered = strip(text(value)).to_lowercase();
     let t = lowered.trim_start_matches('#');
@@ -255,7 +233,6 @@ fn after(names: &[&str], first: u8, name: &str) -> Option<u8> {
     names.iter().position(|n| *n == name).map(|i| first + i as u8)
 }
 
-/// A key a button can send, by name, as its HID usage.
 pub fn key_code(name: &str) -> Option<u8> {
     let numbered = |prefix: &str| {
         name.strip_prefix(prefix)
@@ -281,7 +258,6 @@ pub fn key_code(name: &str) -> Option<u8> {
         .or_else(|| ALIASES.iter().find(|(n, _)| *n == name).map(|(_, code)| *code))
 }
 
-/// Media actions a button can send, as consumer-page usages.
 const MEDIA: [(&str, u8); 7] = [
     ("mute", 0xE2),
     ("playpause", 0xCD),
@@ -292,7 +268,6 @@ const MEDIA: [(&str, u8); 7] = [
     ("volumedown", 0xEA),
 ];
 
-/// A key by name (w, f1, leftshift, kp5) or by HID usage number (0x1a or 26).
 fn parse_key(name: &str) -> Result<i128, Error> {
     let t = strip(name).to_lowercase();
     if let Some(code) = key_code(&t) {
@@ -305,8 +280,6 @@ fn parse_key(name: &str) -> Result<i128, Error> {
         ))
     })
 }
-
-// ---- the kinds of setting ------------------------------------------------------------------------------------------
 
 fn choice(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     let key = strip(text(value)).to_lowercase();
@@ -384,7 +357,6 @@ fn reactive_color(value: Value<'_>) -> Result<Vec<u8>, Error> {
     Ok([&[1, 0][..], &parse_color(value)?].concat())
 }
 
-/// One key's bytes: a colour, or one of the setting's named values (numbers match 1.5 and 1.50 alike).
 fn key_value(s: &Json, typed: &str) -> Result<Vec<u8>, Error> {
     if s.get("value").and_then(Json::as_str) == Some("color") {
         return parse_color(Some(typed)).map(Vec::from);
@@ -404,8 +376,6 @@ fn key_value(s: &Json, typed: &str) -> Result<Vec<u8>, Error> {
     refused(format!("{} isn't a value here. Use {shown}{unit}.", py_repr(typed)))
 }
 
-/// One value for every key, then KEY=VALUE for any key that should differ: 1.5 or 1.5,w=0.5. Keys left out get the
-/// setting's default. Sends the key count, then each key's HID usage and its value.
 fn per_key(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     let keys: Vec<i64> = list(s, "keys").iter().map(int_of).collect();
     let mut every = None;
@@ -441,7 +411,6 @@ fn per_key(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
-/// One colour for every zone, or one per zone in order, comma separated.
 fn zones(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     let count = int(s, "zones") as usize;
     let mut parts: Vec<&str> = text(value).split(',').map(strip).filter(|p| !p.is_empty()).collect();
@@ -460,8 +429,6 @@ fn zones(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
-/// NAME=ACTION,NAME=ACTION, or default. An action is another button, disable, dpi, scrollup, scrolldown, a key, or a
-/// media key.
 fn buttons(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     let mut named: Vec<(String, &Json)> = Vec::new();
     for (name, data) in obj(s, "buttons") {
@@ -530,10 +497,8 @@ struct Duration {
     value: u64,
 }
 
-/// A gradient's colours, each at a percentage of the way through.
 type Stops = Vec<(i64, [u8; 3])>;
 
-/// `[ms:]COLOR@PERCENT,COLOR@PERCENT...`, or one colour.
 fn parse_gradient(value: Value<'_>) -> Result<(Duration, Stops), Error> {
     let mut typed = strip(text(value));
     let mut duration = Duration { low: 1000, value: 1000 };
@@ -654,8 +619,6 @@ fn gradient2(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     Ok(packet)
 }
 
-/// A preset name, or one gain per band in dB, comma separated. Each byte is base + gain x per_db, as the device takes
-/// it; some take each gain as a little-endian 32-bit float instead.
 fn eq(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     let typed = strip(text(value)).to_lowercase();
     let presets = obj(s, "presets");
@@ -680,9 +643,6 @@ fn eq(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     if gains.iter().any(|g| !(lowest <= *g && *g <= highest)) {
         return refused(format!("Each gain goes from {} to {} dB.", low.py_str(), high.py_str()));
     }
-    if s.get("format").and_then(Json::as_str) == Some("float32") {
-        return Ok(gains.iter().flat_map(|g| (*g as f32).to_le_bytes()).collect());
-    }
     let (base, per_db) = (int(s, "base") as f64, int(s, "per_db") as f64);
     Ok(gains.iter().map(|g| ((base + g * per_db).trunc() as i64 & 0xFF) as u8).collect())
 }
@@ -706,7 +666,6 @@ fn body(s: &Json, kind: &str, value: Value<'_>) -> Result<Vec<u8>, Error> {
     }
 }
 
-/// Pads a report to the setting's packet length, when it has one.
 fn pad(spec: &Json, mut data: Vec<u8>) -> Vec<u8> {
     if let Some(length) = spec.get("packet_length").and_then(Json::as_i64).filter(|n| *n != 0) {
         data.resize(data.len().max(length as usize), 0);
@@ -714,12 +673,9 @@ fn pad(spec: &Json, mut data: Vec<u8>) -> Vec<u8> {
     data
 }
 
-/// Every report a setting sends for a value, after the report ID. Most send one; some send the same value to several
-/// commands (`also`), like one brightness per zone. Refuses a bad value before anything is sent.
 pub fn frames(setting: &Json, value: Value<'_>) -> Result<Vec<Vec<u8>>, Error> {
     let kind = field(setting, "type").py_str();
     if kind == "color_split" {
-        // one colour, each channel to a command of its own: red, then green, then blue
         let color = parse_color(value)?;
         return Ok(list(setting, "commands")
             .iter()
