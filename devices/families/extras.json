@@ -657,18 +657,17 @@
       6,
       131
      ],
-     "label": "Dim the base station's screen after this many minutes (0 for never)",
-     "input": [
-      0,
-      60,
-      1
-     ],
-     "output": [
-      0,
-      60,
-      1
-     ],
-     "type": "number"
+     "label": "Dim the base station's screen after this many minutes",
+     "choices": {
+      "never": 0,
+      "1": 1,
+      "5": 2,
+      "10": 3,
+      "15": 4,
+      "30": 5,
+      "60": 6
+     },
+     "type": "choice"
     },
     "high_gain": {
      "command": [
@@ -721,8 +720,9 @@
      "bands": 10,
      "min": -10,
      "max": 10,
-     "format": "float32",
-     "type": "eq"
+     "type": "eq",
+     "base": 20,
+     "per_db": 2
     }
    }
   },
@@ -849,8 +849,9 @@
      "bands": 10,
      "min": -12,
      "max": 12,
-     "format": "float32",
-     "type": "eq"
+     "type": "eq",
+     "base": 24,
+     "per_db": 2
     }
    },
    "status": [
@@ -906,7 +907,8 @@
      "bands": 10,
      "min": -10,
      "max": 10,
-     "format": "float32"
+     "base": 20,
+     "per_db": 2
     },
     "sleep": {
      "type": "number",
@@ -963,7 +965,8 @@
      "bands": 10,
      "min": -10,
      "max": 10,
-     "format": "float32"
+     "base": 20,
+     "per_db": 2
     },
     "sleep": {
      "type": "number",
@@ -1590,11 +1593,11 @@
      "choices": {
       "never": 0,
       "1": 1,
-      "5": 5,
-      "10": 10,
-      "15": 15,
-      "30": 30,
-      "60": 60
+      "5": 2,
+      "10": 3,
+      "15": 4,
+      "30": 5,
+      "60": 6
      }
     },
     "screen_brightness": {
@@ -1625,11 +1628,11 @@
      "choices": {
       "never": 0,
       "1": 1,
-      "5": 5,
-      "10": 10,
-      "15": 15,
-      "30": 30,
-      "60": 60
+      "5": 2,
+      "10": 3,
+      "15": 4,
+      "30": 5,
+      "60": 6
      }
     },
     "bluetooth_at_power_on": {

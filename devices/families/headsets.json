@@ -129,7 +129,7 @@
      "label": "Bluetooth on when powered on",
      "then": [
       [
-       6,
+       0,
        9
       ]
      ],
@@ -157,7 +157,7 @@
      "label": "Equalizer",
      "max": 10,
      "min": -10,
-     "per_db": 1,
+     "per_db": 2,
      "presets": {
       "bass": [
        3.5,
@@ -395,7 +395,13 @@
      },
      "length": 128
     }
-   ]
+   ],
+   "save": {
+    "command": [
+     0,
+     9
+    ]
+   }
   },
   {
    "changes": "experimental",
@@ -465,7 +471,7 @@
      "label": "Bluetooth on when powered on",
      "then": [
       [
-       6,
+       0,
        9
       ]
      ],
@@ -493,7 +499,7 @@
      "label": "Equalizer",
      "max": 10,
      "min": -10,
-     "per_db": 1,
+     "per_db": 2,
      "presets": {
       "bass": [
        3.5,
@@ -690,7 +696,13 @@
      },
      "length": 128
     }
-   ]
+   ],
+   "save": {
+    "command": [
+     0,
+     9
+    ]
+   }
   },
   {
    "changes": "experimental",
@@ -1637,11 +1649,6 @@
     },
     "mic_volume": {
      "choices": {
-      "0": [
-       6,
-       55,
-       0
-      ],
       "1": [
        6,
        55,
@@ -2485,7 +2492,7 @@
     },
     "sleep": {
      "choices": {
-      "0": [
+      "never": [
        6,
        193,
        0
@@ -2495,34 +2502,34 @@
        193,
        1
       ],
-      "13": [
-       6,
-       193,
-       4
-      ],
-      "23": [
-       6,
-       193,
-       5
-      ],
-      "3": [
+      "5": [
        6,
        193,
        2
       ],
-      "45": [
-       6,
-       193,
-       6
-      ],
-      "8": [
+      "10": [
        6,
        193,
        3
+      ],
+      "15": [
+       6,
+       193,
+       4
+      ],
+      "30": [
+       6,
+       193,
+       5
+      ],
+      "60": [
+       6,
+       193,
+       6
       ]
      },
      "command": [],
-     "label": "Turn off when silent, minutes (0 for never)",
+     "label": "Turn off after this many minutes without sound",
      "then": [
       [
        6,

@@ -82,3 +82,52 @@ fn only_the_arctis_7_is_treated_as_one() {
     assert_eq!(["1260", "12ad"].map(family), ["arctis_7", "arctis_7"]);
     assert_eq!(["1252", "1280"].map(family), ["arctis_5", "arctis_pro_gamedac"]);
 }
+
+#[test]
+fn an_equalizer_takes_one_byte_per_band_in_half_decibels() {
+    let gains = "-10,-5,0,0.5,1,2,3,4,5,10";
+    let from_ten = [0, 10, 20, 21, 22, 24, 26, 28, 30, 40];
+    for (pid, id, packet) in [("12cb", 6, 64), ("12cd", 6, 64), ("2202", 0, 64), ("220a", 0, 64)] {
+        let report = padded(packet, &[&[id, 0x33][..], &from_ten].concat());
+        assert_eq!(sent(pid, "equalizer", gains), [report], "{pid}");
+    }
+    for pid in ["1a00", "1a05"] {
+        assert_eq!(sent(pid, "equalizer", gains)[0][..12], [&[6, 0x33][..], &from_ten].concat(), "{pid}");
+    }
+    let from_twelve = from_ten.map(|b| b + 4);
+    assert_eq!(sent("12f2", "equalizer", gains)[0][..12], [&[0, 0x33][..], &from_twelve].concat());
+}
+
+#[test]
+fn a_timer_is_sent_as_its_place_in_the_headsets_list() {
+    let minutes = [("never", 0), ("1", 1), ("5", 2), ("10", 3), ("15", 4), ("30", 5), ("60", 6)];
+    let timers = [
+        ("12cb", "screen_dim_timer", [6, 0x83]),
+        ("12cd", "screen_dim_timer", [6, 0x83]),
+        ("2244", "sleep", [1, 0xC1]),
+        ("2244", "screen_saver", [1, 0x83]),
+        ("12e0", "sleep", [6, 0xC1]),
+    ];
+    for (pid, setting, command) in timers {
+        for (typed, place) in minutes {
+            assert_eq!(sent(pid, setting, typed)[0][..3], [&command[..], &[place]].concat(), "{pid} {setting} {typed}");
+        }
+    }
+}
+
+#[test]
+fn a_nova_7_saves_with_the_report_id_it_uses() {
+    for pid in ["2202", "220a"] {
+        let on = sent(pid, "bluetooth_on_start", "on");
+        assert_eq!(on, [padded(64, &[0, 0xB2, 1]), padded(64, &[0, 0x09])], "{pid}");
+    }
+}
+
+#[test]
+fn a_nova_3_has_no_microphone_volume_below_one() {
+    let definitions = Definitions::load();
+    let settings = definitions.find("12ec").unwrap().family.get("settings").unwrap();
+    let choices = settings.get("mic_volume").unwrap().get("choices").unwrap().as_obj().unwrap();
+    assert_eq!(choices.len(), 10);
+    assert!(choices.iter().all(|(level, _)| level != "0"));
+}
