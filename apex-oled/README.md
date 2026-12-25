@@ -86,8 +86,9 @@ the Apex 7 (`1038:1612`), Apex 7 TKL (`1038:1618`) and Apex 7 (2024)
 the same mode, copies the same 640 bytes and hands them to the screen. steelmc
 0.1.0 sent all of them pages, which garbled the Apex Pro's screen
 ([#101](https://github.com/milescoviello/steelmc/issues/101)); the order above
-is from each model's own drawing code. Nobody has tried it on a real one yet, so
-the tool says so when it opens one; please report how it went in
+is from each model's own drawing code, and an owner of the Apex Pro reports its
+screen right since 0.1.1. Nobody has tried the others on a real one yet, so the
+tool says so when it opens one; please report how it went in
 [#29](https://github.com/milescoviello/steelmc/issues/29). The
 udev rule covers all of these but the Apex 7 (2024), whose screen interface isn't
 confirmed: it needs root, or a rule of your own, until someone reports it.

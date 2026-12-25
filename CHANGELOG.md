@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The first Apex Pro's screen** (`1038:1610`) works, its owner reports, so `apex-oled` no longer says it hasn't been tried.
+
 ## 0.1.1
 
 Fixes for the first problems people reported, and more devices. Most of it is for devices marked experimental in [DEVICES.md](https://github.com/milescoviello/steelmc/blob/main/DEVICES.md): it comes from their firmware or SteelSeries' own device files, and hasn't been tried on a real one yet. `steelmc-devices check` tries each setting on yours, puts it back, and writes the report that changes that.

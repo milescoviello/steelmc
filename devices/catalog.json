@@ -1252,7 +1252,7 @@
    "protocol": "apex-4.16.8",
    "support": {
     "level": "experimental",
-    "note": "firmware 4.16.8: everything apex-analog does, and the screen through apex-oled; neither has been tried on a real one",
+    "note": "firmware 4.16.8: everything apex-analog does, not yet tried on a real one, and the screen through apex-oled, which has been",
     "tools": [
      "apex-analog",
      "apex-oled"
