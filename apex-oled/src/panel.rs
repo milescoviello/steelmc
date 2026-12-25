@@ -10,9 +10,7 @@ const VENDOR: u16 = 0x1038;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
-    /// 5 pages of 128 columns, one byte per column, where bit N is the pixel at y = page * 8 + N.
     Pages,
-    /// 40 rows of 16 bytes, the leftmost pixel in each byte's top bit.
     Rows,
 }
 
@@ -57,7 +55,7 @@ const fn in_pieces(command: u8, keyboard: Keyboard) -> Keyboard {
 pub static KEYBOARDS: [Keyboard; 13] = [
     Keyboard { tried_on_a_real_one: true, ..untried(0x1640, "Apex Pro Gen 3", Order::Pages) },
     Keyboard { tried_on_a_real_one: true, ..untried(0x1642, "Apex Pro TKL Gen 3", Order::Pages) },
-    untried(0x1610, "Apex Pro", Order::Rows),
+    Keyboard { tried_on_a_real_one: true, ..untried(0x1610, "Apex Pro", Order::Rows) },
     untried(0x1614, "Apex Pro TKL", Order::Rows),
     untried(0x1628, "Apex Pro TKL (2022)", Order::Rows),
     untried(0x1612, "Apex 7", Order::Rows),
@@ -238,7 +236,7 @@ impl<T: Transport> Display<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Display, FB_LEN, HEIGHT, KEYBOARDS, Order, WIDTH, by_rows, feature_len, keyboard, pack, unpack};
+    use super::{Display, FB_LEN, HEIGHT, Order, WIDTH, by_rows, feature_len, keyboard, pack, unpack};
     use std::path::Path;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
@@ -373,6 +371,8 @@ mod tests {
         assert_eq!(named("HID_ID=0003:00001038:00001620"), None);
         let note = plugged_in(0x1612, &FULL_SIZE).note().unwrap();
         assert!(note.starts_with("the screen on the Apex 7 hasn't been tried here yet"), "{note}");
-        assert_eq!(plugged_in(KEYBOARDS[0].pid, &FULL_SIZE).note(), None);
+        for tried in [0x1640, 0x1610] {
+            assert_eq!(plugged_in(tried, &FULL_SIZE).note(), None, "1038:{tried:04x}");
+        }
     }
 }
