@@ -82,22 +82,8 @@
     },
     "default_lighting": {
      "choices": {
-      "off": [
-       0,
-       0
-      ],
-      "rainbow": [
-       1,
-       0
-      ],
-      "reactive": [
-       0,
-       1
-      ],
-      "reactive-rainbow": [
-       1,
-       1
-      ]
+      "off": 0,
+      "rainbow": 1
      },
      "command": [
       39
@@ -1301,22 +1287,8 @@
     },
     "default_lighting": {
      "choices": {
-      "off": [
-       0,
-       0
-      ],
-      "rainbow": [
-       1,
-       0
-      ],
-      "reactive": [
-       0,
-       1
-      ],
-      "reactive-rainbow": [
-       1,
-       1
-      ]
+      "off": 0,
+      "rainbow": 1
      },
      "command": [
       39
@@ -6242,22 +6214,8 @@
     },
     "default_lighting": {
      "choices": {
-      "off": [
-       0,
-       0
-      ],
-      "rainbow": [
-       1,
-       0
-      ],
-      "reactive": [
-       0,
-       1
-      ],
-      "reactive-rainbow": [
-       1,
-       1
-      ]
+      "off": 0,
+      "rainbow": 1
      },
      "command": [
       39
