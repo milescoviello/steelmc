@@ -1,5 +1,3 @@
-//! Keycaps, with machined edges and a front lip and no glow, and the mouse's battery gauge.
-
 use super::paint::{elide, fill, inset, outline};
 use crate::theme::{
     ACCENT, ACCENT_DIM, CAP, CAP_HOVER, CAP_LIP, EDGE, INERT, INERT_TEXT, LIGHT, MUTED, OFF, OFF_TEXT, TEXT, WARN,
@@ -7,16 +5,15 @@ use crate::theme::{
 };
 use eframe::egui::{Align2, Color32, FontId, Rect, Response, Sense, Ui, WidgetInfo, WidgetType, pos2, vec2};
 
-/// Travel of a key, in mm.
 pub const TRAVEL_MM: f64 = 4.0;
 
-/// What a keycap shows. `fill` shades it from the top down; `live_mm` is how far it's pressed right now.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Cap {
     pub title: String,
     pub detail: String,
     pub fill: Option<f64>,
     pub marked: bool,
+    pub protected: bool,
     pub inert: bool,
     pub live_mm: f64,
     pub fires_at: Option<f64>,
@@ -32,6 +29,7 @@ impl Cap {
         self.detail = detail.into();
         self.fill = fill;
         self.marked = marked;
+        self.protected = false;
     }
 
     pub fn fired(&self) -> bool {
@@ -39,7 +37,6 @@ impl Cap {
     }
 }
 
-/// The cap filling `rect`. Clicks only reach a cap that isn't inert.
 pub fn keycap(ui: &mut Ui, rect: Rect, cap: &Cap, checked: bool) -> Response {
     let enabled = ui.is_enabled() && !cap.inert;
     let id = ui.next_auto_id();
@@ -52,7 +49,6 @@ pub fn keycap(ui: &mut Ui, rect: Rect, cap: &Cap, checked: bool) -> Response {
     if cap.tip.is_empty() { response } else { response.on_hover_text(&cap.tip) }
 }
 
-/// How a cap is being touched right now.
 #[derive(Clone, Copy, Default)]
 pub struct Press {
     pub hovered: bool,
@@ -60,7 +56,6 @@ pub struct Press {
     pub focus: bool,
 }
 
-/// A cap drawn in `rect`, for a plate that handles the pointer itself.
 pub fn paint(ui: &Ui, rect: Rect, cap: &Cap, checked: bool, press: Press, enabled: bool) {
     if cap.inert {
         paint_inert(ui, rect, cap);
@@ -112,8 +107,9 @@ fn paint_cap(ui: &Ui, r: Rect, cap: &Cap, checked: bool, press: Press, enabled: 
         };
         p.text(inner.left_bottom(), Align2::LEFT_BOTTOM, elide(ui, &detail, &font, inner.width()), font, shade);
     }
-    if cap.marked && enabled {
-        fill(p, Rect::from_min_size(pos2(face.right() - 9.0, face.top() + 5.0), vec2(4.0, 4.0)), WARN);
+    let dots = [(cap.marked, 9.0, WARN), (cap.protected, 16.0, TEXT)];
+    for (_, from_right, color) in dots.into_iter().filter(|(shown, ..)| *shown && enabled) {
+        fill(p, Rect::from_min_size(pos2(face.right() - from_right, face.top() + 5.0), vec2(4.0, 4.0)), color);
     }
     if checked {
         outline(p, inset(r, 0.0, 0.0, 1.0, 1.0), 2.0, if enabled { ACCENT } else { LIGHT });
@@ -122,7 +118,6 @@ fn paint_cap(ui: &Ui, r: Rect, cap: &Cap, checked: bool, press: Press, enabled: 
     }
 }
 
-/// Where the key fires, as a shade from the top, and how far it's pressed now, filled solid.
 fn shade(ui: &Ui, face: Rect, level: f64, cap: &Cap) {
     let p = ui.painter();
     let height = (face.height() * level.clamp(0.0, 1.0) as f32).round();
@@ -136,7 +131,7 @@ fn shade(ui: &Ui, face: Rect, level: f64, cap: &Cap) {
     fill(p, Rect::from_min_size(pos2(face.left(), face.top() + height), vec2(face.width(), 1.0)), line);
 }
 
-/// The battery's 21 levels as a segmented gauge, the same steps the firmware uses. Amber when low.
+/// The firmware reports the battery in 21 steps.
 pub fn battery_meter(ui: &mut Ui, level: u8, charging: bool, tip: &str) {
     let (rect, response) = ui.allocate_exact_size(vec2(21.0 * 7.0 + 3.0, 18.0), Sense::hover());
     let p = ui.painter();

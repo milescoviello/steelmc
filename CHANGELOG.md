@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Protection** on the Apex Pro Gen 3 and the first Apex Pro and Apex Pro TKL, in the app and as `apex-analog protect`: just after a key fires, the keys around it have to be pressed deeper, so a slip doesn't type.
+
 ## 0.1.2
 
 Fixes from the first reports people sent in on their own devices.

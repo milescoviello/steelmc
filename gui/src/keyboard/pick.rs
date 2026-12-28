@@ -1,16 +1,20 @@
-//! Picking keys: a click, a drag across keys, or a box from an empty spot; and what the panels show for the pick.
-
 use super::KeyboardPage;
 use super::load::depth_index;
 use super::plate::{DEPTHS, key_label};
 use super::words::{SHORTCUT_KINDS, SHORTCUT_TAKEN, shortcut_label};
 use crate::text::plural;
 use crate::widgets::number::Spin;
+use serde_json::{Map, Value};
 
-const RAPID_DISTANCE: Spin = Spin { min: 0.1, max: 4.0, step: 0.1, decimals: 1, suffix: " mm" };
+const TENTHS: Spin = Spin { min: 0.1, max: 4.0, step: 0.1, decimals: 1, suffix: " mm" };
+
+fn shared_by_all(chosen: &[String], settings: &Map<String, Value>, field: &str) -> Option<f64> {
+    let mut values = chosen.iter().filter_map(|n| settings.get(n)).map(|k| k[field].as_f64());
+    let first = values.next()??;
+    values.all(|v| v == Some(first)).then_some(first)
+}
 
 impl KeyboardPage {
-    /// Pick these keys (None for every key with a sensor), and only them.
     pub fn pick(&mut self, names: Option<&[&str]>) {
         let wanted: Vec<String> = match names {
             None => self.settings.keys().cloned().collect(),
@@ -20,14 +24,12 @@ impl KeyboardPage {
         self.selection_changed();
     }
 
-    /// A click on a key flips it.
     pub fn toggle(&mut self, name: &str) {
         if self.board.toggle(name) {
             self.selection_changed();
         }
     }
 
-    /// A press on the plate: on a key, painting starts (unpicking, if the key was picked); elsewhere, a box.
     pub fn begin_drag(&mut self, point: (i32, i32)) {
         if self.board.begin_drag(point) {
             self.selection_changed();
@@ -57,12 +59,11 @@ impl KeyboardPage {
                 self.depth = depth_index(key);
             }
         }
-        let distances: Vec<Option<f64>> =
-            chosen.iter().filter_map(|n| self.settings.get(n)).map(|k| k["rapid_distance"].as_f64()).collect();
-        if let Some(Some(first)) = distances.first() {
-            if distances.iter().all(|d| *d == Some(*first)) {
-                self.rapid_distance = RAPID_DISTANCE.fit(*first);
-            }
+        if let Some(mm) = shared_by_all(&chosen, &self.settings, "rapid_distance") {
+            self.rapid_distance = TENTHS.fit(mm);
+        }
+        if let Some(mm) = shared_by_all(&chosen, &self.protection, "deeper") {
+            self.protection_deeper = TENTHS.fit(mm);
         }
         self.show_set_label();
         self.show_shortcut_key();
@@ -77,7 +78,6 @@ impl KeyboardPage {
         format!("{:.1} mm", DEPTHS[self.depth])
     }
 
-    /// The actuation depth slider moved.
     pub fn depth_shown(&mut self) {
         self.show_set_label();
     }
@@ -91,7 +91,6 @@ impl KeyboardPage {
         };
     }
 
-    /// The one picked key a shortcut can go on, or None.
     pub fn shortcut_target(&self) -> Option<String> {
         match self.selected_keys().as_slice() {
             [one] if !SHORTCUT_TAKEN.contains(&one.as_str()) => Some(one.clone()),
@@ -110,7 +109,6 @@ impl KeyboardPage {
         self.shortcut_remove_enabled = target.is_some_and(|t| self.shortcuts.contains_key(&t));
     }
 
-    /// What the shortcut's text box asks for, for the kind picked; empty when the kind needs nothing typed.
     pub fn shortcut_placeholder(&self) -> &'static str {
         let index = self.shortcut_kind.index.unwrap_or(0);
         SHORTCUT_KINDS[index].2

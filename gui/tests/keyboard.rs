@@ -1,5 +1,4 @@
-//! Every case recorded from gui.py's keyboard page (record_fixtures.py) must make the same calls and show the same
-//! here. Bindings keep apex-analog's order, so they're read from the recording with the workspace's own Json.
+//! Bindings keep apex-analog's order, so they're read from the recording with the workspace's own Json.
 
 mod support;
 
@@ -68,7 +67,6 @@ fn view(p: &KeyboardPage) -> Value {
     })
 }
 
-/// A point on the plate: a key's centre, or [x, y].
 fn point(p: &KeyboardPage, at: &Value) -> (i32, i32) {
     match at.as_str() {
         Some(name) => {
@@ -91,8 +89,6 @@ fn drag(p: &mut KeyboardPage, points: &[Value]) {
 
 const RAPID: Spin = Spin { min: 0.1, max: 4.0, step: 0.1, decimals: 1, suffix: " mm" };
 
-/// What one recorded step does: what Qt does for the widget, then the handler its signal reaches. `ordered` is the
-/// same step read with the workspace's Json, for bindings in their own order.
 fn step(p: &mut KeyboardPage, state: &Shared, s: &Value, ordered: &Json) {
     let name = s[0].as_str().expect("a step name");
     match name {
@@ -239,7 +235,6 @@ fn every_recorded_keyboard_case() {
     });
 }
 
-/// The lighting effect can reach the mouse too: `--mouse` goes with it, and a running one is recognised with it.
 #[test]
 fn the_mouse_can_follow_the_lighting_effect() {
     use steelmc_app::keyboard::words::EFFECTS;
@@ -254,7 +249,6 @@ fn the_mouse_can_follow_the_lighting_effect() {
     page.pump();
     assert_eq!(state.lock().unwrap().calls, [json!(["lights", ["lights", "--effect", "ripple", "--mouse"], null])]);
 
-    // opened while that runs, the page shows the effect, with the mouse
     let running = at(&ordered, "device").dumps().replacen(
         r#""command": "lights --keep""#,
         r#""command": "lights --effect ripple --mouse""#,
@@ -262,4 +256,43 @@ fn the_mouse_can_follow_the_lighting_effect() {
     );
     let (page, _) = support::keys::page(&Json::parse(&running).unwrap());
     assert_eq!((page.effect.index, page.effect_mouse), (Some(ripple), true));
+}
+
+#[test]
+fn protection_shows_on_its_keys_and_is_set_on_the_picked_ones() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/keyboard.json");
+    let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (mut page, state) = support::keys::page(at(&ordered, "device"));
+    assert!(!page.protection_enabled, "an apex-analog without the command");
+    let protected = |page: &KeyboardPage| -> Vec<String> {
+        page.board.caps.iter().filter(|(_, cap)| cap.protected).map(|(name, _)| name.clone()).collect()
+    };
+
+    state.lock().unwrap().data["protection"] = json!({
+        "ms": 300,
+        "keys": {"Q": {"on": true, "deeper": 1.5}, "E": {"on": false, "deeper": 1.5}, "Z": {"on": false, "deeper": 2.0}}
+    });
+    page.refresh();
+    page.pump();
+    assert!(page.protection_enabled && page.protection_tip.contains("300 ms"), "{}", page.protection_tip);
+    assert_eq!(protected(&page), ["Q"]);
+    page.set_mode("bindings");
+    assert_eq!(protected(&page).len(), 0);
+    page.set_mode("actuation");
+    assert_eq!(protected(&page), ["Q"]);
+
+    page.pick(Some(&["Q", "E"]));
+    assert_eq!(page.protection_deeper, 1.5);
+    page.pick(Some(&["E", "Z"]));
+    assert_eq!(page.protection_deeper, 1.5, "keys that differ leave it as it was");
+    state.lock().unwrap().calls.clear();
+    page.apply_protection(true);
+    page.pump();
+    page.apply_protection(false);
+    page.pump();
+    let calls = state.lock().unwrap().calls.clone();
+    assert_eq!(
+        calls,
+        [json!(["set_protection", ["E", "Z"], true, 1.5]), json!(["set_protection", ["E", "Z"], false, null])]
+    );
 }

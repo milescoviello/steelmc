@@ -59,7 +59,7 @@ pub fn experimental_note(model: &str, changes: Changes) -> String {
         (
             format!(
                 "Actuation, rapid trigger, rapid tap and lighting work on the {model}, an owner reports. Key bindings, \
-                 deeper presses and saving to the keyboard are experimental."
+                 deeper presses, protection and saving to the keyboard are experimental."
             ),
             "them",
         )
@@ -96,6 +96,12 @@ pub struct Pair {
     pub a: String,
     pub b: String,
     pub mode: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Protection {
+    pub on: bool,
+    pub deeper_mm: f64,
 }
 
 pub type PerKey<T> = Vec<(&'static str, T)>;
@@ -354,13 +360,7 @@ impl<L: Link> Keyboard<L> {
     }
 
     pub fn set_mode(&mut self, keys: &Keys, mode: u8) -> Result<(), Error> {
-        let names = self.names_to_change(keys)?;
-        for part in names.chunks(30) {
-            let mut payload = vec![0x32, part.len() as u8];
-            payload.extend(part.iter().flat_map(|n| [hid_of(n), mode]));
-            self.write_command(&payload)?;
-        }
-        Ok(())
+        self.set_byte(0x32, keys, mode)
     }
 
     pub fn rapid_distance(&mut self, keys: &Keys) -> Result<PerKey<f64>, Error> {
@@ -369,21 +369,55 @@ impl<L: Link> Keyboard<L> {
     }
 
     pub fn set_rapid_distance(&mut self, keys: &Keys, mm: f64) -> Result<f64, Error> {
+        self.set_tenths(0x34, keys, mm, "the rapid trigger distance")
+    }
+
+    fn set_tenths(&mut self, command: u8, keys: &Keys, mm: f64, what: &str) -> Result<f64, Error> {
         let tenths = (mm * 10.0).round_ties_even();
         if !(1.0..=40.0).contains(&tenths) {
-            return Err(Error::Invalid(format!(
-                "the rapid trigger distance must be from 0.1 to 4.0 mm, not {}",
-                float_repr(mm)
-            )));
+            return Err(Error::Invalid(format!("{what} must be from 0.1 to 4.0 mm, not {}", float_repr(mm))));
         }
-        let tenths = tenths as u8;
+        self.set_byte(command, keys, tenths as u8)?;
+        Ok(tenths / 10.0)
+    }
+
+    fn set_byte(&mut self, command: u8, keys: &Keys, value: u8) -> Result<(), Error> {
         let names = self.names_to_change(keys)?;
         for part in names.chunks(30) {
-            let mut payload = vec![0x34, part.len() as u8];
-            payload.extend(part.iter().flat_map(|n| [hid_of(n), tenths]));
+            let mut payload = vec![command, part.len() as u8];
+            payload.extend(part.iter().flat_map(|n| [hid_of(n), value]));
             self.write_command(&payload)?;
         }
-        Ok(f64::from(tenths) / 10.0)
+        Ok(())
+    }
+
+    pub fn protection(&mut self, keys: &Keys) -> Result<PerKey<Protection>, Error> {
+        let names = self.names_or_all(keys)?;
+        let on = self.per_key(0xB5, 2, 2, &names)?;
+        let deeper = self.per_key(0xB6, 2, 2, &names)?;
+        let both = |(on, deeper): (Vec<u8>, Vec<u8>)| Protection {
+            on: on[0] == 1,
+            deeper_mm: f64::from(i8::from_le_bytes([deeper[0]])) / 10.0,
+        };
+        Ok(on.into_iter().zip(deeper).map(|((n, on), (_, deeper))| (n, both((on, deeper)))).collect())
+    }
+
+    pub fn protection_ms(&mut self) -> Result<u32, Error> {
+        let reply = self.ask(&[0xB7], Some(&|r: &[u8]| r.len() >= 5 && r[4..].iter().all(|&b| b == 0)))?;
+        Ok(u32::from_le_bytes([reply[0], reply[1], reply[2], reply[3]]))
+    }
+
+    pub fn set_protection(&mut self, keys: &Keys, on: bool) -> Result<(), Error> {
+        self.set_byte(0x35, keys, on.into())
+    }
+
+    pub fn set_protection_depth(&mut self, keys: &Keys, mm: f64) -> Result<f64, Error> {
+        self.set_tenths(0x36, keys, mm, "how much deeper a protected key has to go")
+    }
+
+    pub fn set_protection_ms(&mut self, ms: u32) -> Result<(), Error> {
+        let [a, b, c, d] = ms.to_le_bytes();
+        self.write_command(&[0x37, a, b, c, d])
     }
 
     pub fn rapid_tap(&mut self) -> Result<(bool, Vec<Pair>), Error> {

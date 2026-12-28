@@ -1,6 +1,3 @@
-//! The Apex Pro: the whole keyboard to scale, its keys' actuation and rapid trigger, bindings, lighting, setups and
-//! shortcuts, its screen, and every key filling as it's pressed. Everything goes through apex-analog and apex-oledd.
-
 pub mod board;
 pub mod controller;
 pub mod device;
@@ -39,21 +36,18 @@ use words::{BIND_LAYERS, EFFECTS, FEATURES, OTHER_CONTROLS, SCREEN_MODES, SHORTC
 
 const SCREEN_POLL: Duration = Duration::from_millis(400);
 
-/// What a yes to a question goes on to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Then {
     Save,
     DeletePreset(String),
 }
 
-/// How Save as new gets a name: asked for (a dialog), or given (tests). The answer and whether it was OK'd.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NameAsk {
     Ask,
     Always(String, bool),
 }
 
-/// One line of the changed-bindings list: its text, and the key, label and layer its Remove puts back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Changed {
     pub text: String,
@@ -70,7 +64,6 @@ pub struct KeyboardPage {
     pub confirm: Confirm,
     pub asking: Option<Question<Then>>,
     pub name_ask: NameAsk,
-    /// Save as new's dialog, while it's open: the name so far.
     pub naming: Option<String>,
     stream: Option<DepthStream>,
     stream_command: Option<Vec<String>>,
@@ -88,7 +81,6 @@ pub struct KeyboardPage {
     bindings_original: Option<steelmc_common::Json>,
     pub controller_config: Value,
     pub controller_on: bool,
-    /// The Controller window, once it has been opened.
     pub pad: Option<pad::Pad>,
     bind_control: Option<String>,
     pub connection: String,
@@ -106,6 +98,10 @@ pub struct KeyboardPage {
     pub rapid_tap_enabled: bool,
     pub rapid_tap_tip: String,
     pub rapid_pairs: String,
+    pub protection: Map<String, Value>,
+    pub protection_deeper: f64,
+    pub protection_enabled: bool,
+    pub protection_tip: String,
     pub report: String,
     pub bindings_enabled: bool,
     pub bindings_tip: String,
@@ -124,7 +120,6 @@ pub struct KeyboardPage {
     pub ss_color: String,
     pub effect: Choice<usize>,
     pub effect_color: String,
-    /// The effect reaches the Aerox 9 Wireless's zones too.
     pub effect_mouse: bool,
     pub features: Vec<(String, bool)>,
     pub jobs_label: String,
@@ -153,7 +148,7 @@ fn choice_of(items: &[(&str, &str)]) -> Choice<String> {
 }
 
 impl KeyboardPage {
-    /// `wake` is called when the live depths change, from the thread that reads them.
+    /// `wake` is called from the thread that reads the live depths.
     pub fn new(
         runner: Job,
         screen_runner: ScreenJob,
@@ -205,6 +200,10 @@ impl KeyboardPage {
             rapid_tap_enabled: true,
             rapid_tap_tip: RAPID_TIP.to_owned(),
             rapid_pairs: "A/D".to_owned(),
+            protection: Map::new(),
+            protection_deeper: 2.0,
+            protection_enabled: true,
+            protection_tip: String::new(),
             report: String::new(),
             bindings_enabled: true,
             bindings_tip: String::new(),
@@ -246,7 +245,6 @@ impl KeyboardPage {
         page
     }
 
-    /// Apply finished calls, and the ones they start in turn when those finish straight away.
     pub fn pump(&mut self) {
         loop {
             let mut done = self.runner.finished();
@@ -272,12 +270,10 @@ impl KeyboardPage {
         self.board.cap(name)
     }
 
-    /// The keys picked on the plate, in the plate's order.
     pub fn selected_keys(&self) -> Vec<String> {
         self.board.selected()
     }
 
-    /// The stream, the screen poll and finished calls, while the page is on screen. When to look again.
     pub fn tick(&mut self, visible: bool) -> Option<Instant> {
         self.watch(visible);
         self.pump();
@@ -307,7 +303,6 @@ impl KeyboardPage {
         }
     }
 
-    /// Fill each key to how far it's pressed. Keys that came up since last time go back to empty.
     pub fn show_depths(&mut self, depths: &Map<String, Value>) {
         let names: Vec<String> = self.pressed.iter().cloned().chain(depths.keys().cloned()).collect();
         for name in names {
