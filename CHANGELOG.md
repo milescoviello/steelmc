@@ -1,10 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
+
+Fixes from the first reports people sent in on their own devices.
+
+**Fixed**
+
+- **The guided device check** asked about a mouse's default lighting when it couldn't be seen, so a working mouse could get a "no". It now tries it after the rainbow effect, and turns it off to do so. The results name the steelmc version that made them.
+- **Default lighting on the wired Aerox 3, Aerox 5 and Rival 3 Gen 2** no longer offers the reactive choices, which their firmware ignores. `reactive_color` sets lights that react to clicks.
+
+**Tried on a real one**
 
 - **The first Apex Pro** (`1038:1610`): an owner reports that its screen, actuation, rapid trigger, rapid tap and lighting work, so changing those no longer says they haven't been tried. Bindings, deeper presses and saving still do.
-- **The guided device check** tries a mouse's default lighting after the rainbow effect, when it can be seen, and turns it off to do so. The results name the steelmc version that made them.
-- **Default lighting on the wired Aerox 3, Aerox 5 and Rival 3 Gen 2** no longer offers the reactive choices, which their firmware ignores. `reactive_color` sets lights that react to clicks.
 
 ## 0.1.1
 
