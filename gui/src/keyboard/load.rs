@@ -8,7 +8,7 @@ use crate::widgets::cap::TRAVEL_MM;
 use serde_json::Value;
 use steelmc_common::{Json, py_g};
 
-/// The level a key is set to, as its place in DEPTHS: `release` is the closest reading to the level's own number.
+/// `release` is the closest reading to the level's own number.
 pub fn depth_index(key: &Value) -> usize {
     let release = key["release"].as_f64().unwrap_or(0.0);
     let mut best = 0;
@@ -85,6 +85,15 @@ impl KeyboardPage {
                 format!(
                     "Changing settings on the {model} is experimental: nobody has tried it on a real one yet. Unplugging \
                      undoes anything not saved."
+                ),
+                "warn",
+            );
+        } else if info["changes"] == "partly tested" {
+            let model = info["model"].as_str().unwrap_or("keyboard");
+            self.status.say(
+                format!(
+                    "Bindings and saving are experimental on the {model}: nobody has tried them on a real one yet. \
+                     Unplugging undoes anything not saved."
                 ),
                 "warn",
             );

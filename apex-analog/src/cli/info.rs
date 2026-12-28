@@ -1,12 +1,9 @@
-//! `apex-analog info`: the keyboard, the access this user has, and every key's settings.
-
 use super::Context;
 use crate::commands::RAPID_TRIGGER_MODE;
 use crate::keyboard::{Changes, Pair, experimental_note};
 use crate::{Error, Keys};
 use steelmc_common::{Json, py_round};
 
-/// A deeper press, named by the firmware level its release point sits closest to.
 pub fn deep_level(release: f64) -> f64 {
     const LEVEL_TENTHS: [u8; 20] = [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 37, 40];
     let distance = |t: u8| (f64::from(t) / 10.0 - release).abs();
@@ -17,7 +14,6 @@ pub fn deep_level(release: f64) -> f64 {
     f64::from(best) / 10.0
 }
 
-/// A rapid tap pair as the command line says it: `A/D (the last one pressed wins)`.
 pub fn describe_pair(pair: &Pair) -> String {
     let says = match pair.mode.as_str() {
         "last" => "the last one pressed wins".to_owned(),
@@ -96,8 +92,8 @@ pub fn info(ctx: &mut Context, json: bool) -> Result<i32, Error> {
         kb.node,
         rows.len()
     ));
-    if kb.changes == Changes::Experimental {
-        ctx.say(&experimental_note(&kb.model));
+    if matches!(kb.changes, Changes::PartlyTested | Changes::Experimental) {
+        ctx.say(&experimental_note(&kb.model, kb.changes));
     } else if !kb.writable() {
         ctx.say("Read-only on this model for now: key depth and everything built on it works, changing its settings doesn't yet.");
     }

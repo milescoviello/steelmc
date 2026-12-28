@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The first Apex Pro's screen** (`1038:1610`) works, its owner reports, so `apex-oled` no longer says it hasn't been tried.
+- **The first Apex Pro** (`1038:1610`): an owner reports that its screen, actuation, rapid trigger, rapid tap and lighting work, so changing those no longer says they haven't been tried. Bindings, deeper presses and saving still do.
 - **The guided device check** tries a mouse's default lighting after the rainbow effect, when it can be seen, and turns it off to do so. The results name the steelmc version that made them.
 - **Default lighting on the wired Aerox 3, Aerox 5 and Rival 3 Gen 2** no longer offers the reactive choices, which their firmware ignores. `reactive_color` sets lights that react to clicks.
 
