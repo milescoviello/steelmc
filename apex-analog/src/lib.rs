@@ -1,5 +1,3 @@
-//! apex-analog: how far every key is pressed on a SteelSeries Apex Pro Gen 3, on Linux, and the keyboard's settings.
-//!
 //! Only sends the read commands in [`commands::READS`], plus lighting, settings and bindings when asked, and only to
 //! the firmware they were checked on. The one flash write, [`commands::SAVE`], runs only when asked.
 
@@ -39,17 +37,13 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use steelmc_hid::{Hidraw, OpenError, Transport};
 
-/// What went wrong, in words for the person running the tool.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// A request this tool refuses or can't make sense of; nothing was sent.
     Invalid(String),
-    /// Something the user can fix. The message says how.
     Apex(String),
     NotFound(String),
     AccessDenied(String),
     Disconnected(String),
-    /// Whatever read this program's output went away, as `head` does once it has its lines. Nothing more to do.
     Closed,
 }
 
@@ -74,19 +68,13 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Which replies answer a read, when replies can't say which question they answer. `None` takes the first.
+/// Replies can't say which question they answer, so each read brings a check for its own.
 pub type Check<'a> = Option<&'a dyn Fn(&[u8]) -> bool>;
 
-/// How a [`Keyboard`] reaches the keyboard: directly, or through the daemon that owns it.
 pub trait Link {
-    /// Sends an allowlisted read and returns the first reply `valid` accepts.
     fn ask(&mut self, payload: &[u8], valid: Check) -> Result<Vec<u8>, Error>;
-    /// Sends a checked command that gets no reply.
     fn write(&mut self, payload: &[u8]) -> Result<(), Error>;
-    /// Called before a change on a model whose changes are experimental, for links a person is watching.
-    fn experimental(&mut self, model: &str);
-    /// The next frame of these sensor banks' replies, from a daemon that reads them once for every program that streams,
-    /// at up to `hz`. `None` where there's no such daemon: then each bank is asked for on its own.
+    fn experimental(&mut self, note: &str);
     fn frame(&mut self, _banks: &[u8], _hz: f64) -> Result<Option<Vec<Vec<u8>>>, Error> {
         Ok(None)
     }
@@ -98,7 +86,7 @@ const WRITE_GAP: Duration = Duration::from_millis(5);
 const REPLY_TIMEOUT: Duration = Duration::from_millis(30);
 const ASK_TRIES: usize = 10;
 
-/// The keyboard's vendor interface, opened directly. Only one program can: replies carry no ID.
+/// Only one program can open the keyboard: replies carry no ID.
 pub struct Direct<T: Transport> {
     io: T,
     sleep: fn(Duration),
@@ -122,8 +110,6 @@ fn lost(e: &std::io::Error) -> Error {
 }
 
 impl<T: Transport> Direct<T> {
-    /// One command and whatever comes back first, for the daemon, which sorts replies out for its clients. Empty when
-    /// nothing came.
     pub fn exchange_once(&mut self, payload: &[u8]) -> Result<Vec<u8>, Error> {
         while self.io.read(64, Duration::ZERO).map_err(|e| lost(&e))?.is_some() {}
         self.io.write(&packet(payload)).map_err(|e| lost(&e))?;
@@ -159,10 +145,9 @@ impl<T: Transport> Link for Direct<T> {
         Ok(())
     }
 
-    fn experimental(&mut self, _model: &str) {}
+    fn experimental(&mut self, _note: &str) {}
 }
 
-/// The keyboard's vendor interface, the firmware of the USB device it belongs to, and which model it is.
 pub fn find_control_node(sysfs: &Path) -> Option<(PathBuf, String, &'static str)> {
     for node in steelmc_hid::nodes(sysfs) {
         let Some((_, keyboard::VENDOR, product)) = node.hid_id() else { continue };
@@ -188,7 +173,6 @@ fn usb_product_present(product: &str) -> bool {
 }
 
 impl Keyboard<Direct<Hidraw>> {
-    /// Finds the keyboard and opens it for this program alone, as the daemon does.
     pub fn open_direct() -> Result<Keyboard<Direct<Hidraw>>, Error> {
         let Some((node, firmware, product)) = find_control_node(Path::new(steelmc_hid::SYSFS_HIDRAW)) else {
             if keyboard::BOOTLOADERS.iter().any(|p| usb_product_present(p)) {
@@ -224,21 +208,19 @@ impl Link for Box<dyn Link> {
     fn write(&mut self, payload: &[u8]) -> Result<(), Error> {
         (**self).write(payload)
     }
-    fn experimental(&mut self, model: &str) {
-        (**self).experimental(model);
+    fn experimental(&mut self, note: &str) {
+        (**self).experimental(note);
     }
     fn frame(&mut self, banks: &[u8], hz: f64) -> Result<Option<Vec<Vec<u8>>>, Error> {
         (**self).frame(banks, hz)
     }
 }
 
-/// Whether this program runs as one of the daemon's jobs.
 pub fn in_job() -> bool {
     std::env::var_os("APEX_ANALOG_JOB").is_some_and(|v| !v.is_empty())
 }
 
 impl Keyboard<Box<dyn Link>> {
-    /// Through the daemon if one is running, so any number of programs can share the keyboard; directly otherwise.
     pub fn open() -> Result<Keyboard<Box<dyn Link>>, Error> {
         let mut daemon = match remote::Remote::connect(&remote::socket_path()) {
             Ok(daemon) => daemon,

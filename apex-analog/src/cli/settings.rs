@@ -1,11 +1,9 @@
-//! Actuation, rapid trigger, rapid tap, presets on this computer, and saving to the keyboard's flash.
-
 use super::info::{deep_level, describe_pair, pairs_json};
 use super::{Context, OnOff, keys_count};
-use crate::commands::RAPID_TRIGGER_MODE;
+use crate::commands::{RAPID_TRIGGER_MODE, SAVE};
 use crate::config::{load_json, to_json, write_private};
 use crate::curve::actuation_level;
-use crate::keyboard::{Changes, Pair};
+use crate::keyboard::Pair;
 use crate::keys::{key_name, key_names};
 use crate::{Error, Keyboard, Keys, Link};
 use clap::ValueEnum;
@@ -15,7 +13,6 @@ use steelmc_common::{Json, float_repr, py_repr, py_round};
 
 type Board = Keyboard<Box<dyn Link>>;
 
-/// `all`, or the keys named, each of which must have a switch fitted.
 fn fitted(kb: &Board, keys: &str) -> Result<Vec<&'static str>, Error> {
     let names =
         if keys == "all" { kb.keys.clone() } else { key_names(&Keys::Text(keys.to_owned()))?.unwrap_or_default() };
@@ -39,7 +36,6 @@ fn read_back_wrong(wrong: &[&str]) -> Result<(), Error> {
     }
 }
 
-/// Where a deeper press starts, which has to be deeper than where the key first fires. 0 puts it back at the bottom.
 fn set_deep(ctx: &Context, kb: &mut Board, names: &[&'static str], mm: f64) -> Result<Vec<&'static str>, Error> {
     let names: Vec<&'static str> = names.iter().filter(|n| **n != "LGUI").copied().collect();
     let target = if mm == 0.0 {
@@ -229,7 +225,6 @@ pub fn rapid(
     Ok(0)
 }
 
-/// `A/D` or `A/D:first`: two keys and who wins.
 fn parse_pair(text: &str) -> Result<Pair, Error> {
     let (keys, mode) = text.split_once(':').unwrap_or((text, ""));
     let shape = || Error::Invalid(format!("a rapid tap pair looks like A/D, or A/D:first, not {}", py_repr(text)));
@@ -305,7 +300,6 @@ impl PresetAction {
     }
 }
 
-/// Puts keys back to a saved `{"W": [press, release, mode]}`.
 pub(super) fn apply_preset(kb: &mut Board, keys: &serde_json::Map<String, Value>) -> Result<(), Error> {
     let mut points: Vec<((u8, u8), Vec<String>)> = Vec::new();
     let mut modes: Vec<(u8, Vec<String>)> = Vec::new();
@@ -418,7 +412,7 @@ pub fn save(ctx: &mut Context, slot: Option<i64>, yes: bool) -> Result<i32, Erro
     }
     ctx.say(&format!("This writes all the keyboard's current settings to its flash, replacing saved config {slot}."));
     ctx.say(&format!("It sends one command: 09 {slot:02X}. The keyboard's own Save Config menu runs the same code."));
-    if kb.changes == Changes::Experimental {
+    if kb.changes.untried(SAVE) {
         ctx.say(&format!(
             "This hasn't been tried on a real {} yet. Its firmware's save runs the same code as the Apex Pro Gen 3's.",
             kb.model

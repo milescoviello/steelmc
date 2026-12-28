@@ -1,6 +1,3 @@
-//! The daemon that owns the keyboard: each call gets its own answer, so any number of programs share the keyboard.
-//! Frames are one byte (the request, or the answer's status), a little-endian u32 length, then that many bytes.
-
 use crate::{Check, Error, Link};
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -15,7 +12,6 @@ pub const JOB: u8 = 3;
 pub const OFF: u8 = 4;
 pub const STATUS: u8 = 5;
 pub const QUIT: u8 = 6;
-/// The next frame of the keys every streaming program reads; the daemon reads them once for all of them.
 pub const FRAME: u8 = 7;
 
 const OK: u8 = 0;
@@ -25,19 +21,15 @@ const DENIED: u8 = 3;
 
 const ASK_TRIES: usize = 10;
 
-/// Whether this program has said that changes on this model are experimental: once, from the side a person watches.
 static WARNED: AtomicBool = AtomicBool::new(false);
 
-/// Where the daemon listens.
 pub fn socket_path() -> PathBuf {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).unwrap_or_else(|| "/tmp".into());
     PathBuf::from(dir).join("apex-analog.sock")
 }
 
-/// One connection to the daemon.
 pub struct Remote {
     sock: UnixStream,
-    /// The last shared frame this connection got, and whether the daemon shares frames at all.
     seen: u64,
     shares: bool,
 }
@@ -50,7 +42,6 @@ impl Remote {
         Ok(Remote { sock, seen: 0, shares: true })
     }
 
-    /// One request and its answer.
     pub fn call(&mut self, op: u8, data: &[u8]) -> Result<Vec<u8>, Error> {
         let lost = |e: std::io::Error| Error::Disconnected(format!("Lost the apex-analog daemon: {e}"));
         let length = u32::try_from(data.len()).expect("requests are small");
@@ -91,9 +82,9 @@ impl Link for Remote {
         self.call(WRITE, payload).map(|_| ()) // the daemon leaves the gap, so nobody else's command lands in it
     }
 
-    fn experimental(&mut self, model: &str) {
+    fn experimental(&mut self, note: &str) {
         if !WARNED.swap(true, Ordering::Relaxed) {
-            eprintln!("{}", crate::keyboard::experimental_note(model));
+            eprintln!("{note}");
         }
     }
 
@@ -136,10 +127,8 @@ mod tests {
     use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
 
-    /// Requests or answers: (op or status, bytes).
     type Frames = Vec<(u8, Vec<u8>)>;
 
-    /// A daemon that answers each request from a script of (status, reply), and returns what it was asked.
     fn daemon(script: Frames) -> (std::path::PathBuf, std::thread::JoinHandle<Frames>) {
         let path = std::env::temp_dir().join(format!("apex-analog-remote-{}-{}", std::process::id(), script.len()));
         let _ = std::fs::remove_file(&path);

@@ -14,7 +14,7 @@ Project page: [milescoviello.com/projects/steelmc](https://milescoviello.com/pro
 | [`tray`](tray) | `steelmc-tray`: each wireless device's battery in the tray, and a notification when one runs low | Wireless mice and headsets |
 | [`aerox`](aerox/README.md) | `aerox`: battery, DPI, polling, sleep, button bindings, lighting | Aerox 9 Wireless mouse |
 | [`arctis`](arctis/README.md) | `arctis`: battery, ChatMix, sidetone, mic gain, EQ, surround and the sleep timer | Arctis 9 Wireless headset |
-| [`apex-analog`](apex-analog/README.md) | `apex-analog`: live key depth, actuation, rapid trigger, rapid tap, key bindings, lighting, shortcuts, and using key depth as analog input | Apex Pro Gen 3 keyboard |
+| [`apex-analog`](apex-analog/README.md) | `apex-analog`: live key depth, actuation, rapid trigger, rapid tap, key bindings, lighting, shortcuts, and using key depth as analog input | Apex Pro Gen 3 keyboard, and the first Apex Pro and Apex Pro TKL, partly experimental |
 | [`apex-oled`](apex-oled/README.md) | `apex-oled`: the keyboard's screen: system stats, lyrics, notifications, custom frames | Apex Pro Gen 3 keyboard, full size or TKL, and the first Apex Pro; most other Apex keyboards with a screen, experimental |
 
 [DEVICES.md](DEVICES.md) lists every device, with how sure each one is: what was tried on a real one, on which firmware, and when.

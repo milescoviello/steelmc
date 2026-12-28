@@ -6401,6 +6401,39 @@
    ]
   },
   {
+   "name": "partly-tested-model",
+   "steps": [
+    {
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "info",
+      {
+       "model": "Apex Pro",
+       "changes": "partly tested"
+      }
+     ],
+     "calls": [],
+     "view": {}
+    },
+    {
+     "step": [
+      "refresh"
+     ],
+     "calls": [],
+     "view": {
+      "connection": "Apex Pro",
+      "status": [
+       "Bindings and saving are experimental on the Apex Pro: nobody has tried them on a real one yet. Unplugging undoes anything not saved.",
+       "warn"
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "shortcuts",
    "steps": [
     {
