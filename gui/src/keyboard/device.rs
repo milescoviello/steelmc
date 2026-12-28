@@ -1,5 +1,4 @@
-//! The keyboard, through the apex-analog command, so its safety checks stay in one place and the daemon it runs
-//! keeps working while the app is closed. Each change is a command; apex-analog does its own checks and read-backs.
+//! Through the apex-analog command, so its safety checks stay in one place and its daemon outlives the app.
 
 use super::controller;
 use super::plate::key_arg;
@@ -36,6 +35,7 @@ pub enum Call {
     SetActuation(Vec<String>, f64),
     SetRapid(Vec<String>, bool, Option<f64>),
     SetRapidTap(bool, Vec<String>),
+    SetProtection(Vec<String>, bool, Option<f64>),
     SetDeep(Vec<String>, f64),
     Bind(Vec<String>, String, String),
     RestoreBindings(Vec<(String, String, String)>),
@@ -55,12 +55,12 @@ pub enum Call {
 }
 
 impl Call {
-    /// As `[method, args...]`, the way the recordings write calls.
     pub fn to_json(&self) -> Value {
         match self {
             Call::SetActuation(names, mm) => json!(["set_actuation", names, mm]),
             Call::SetRapid(names, on, distance) => json!(["set_rapid", names, on, distance]),
             Call::SetRapidTap(on, pairs) => json!(["set_rapid_tap", on, pairs]),
+            Call::SetProtection(names, on, deeper) => json!(["set_protection", names, on, deeper]),
             Call::SetDeep(names, mm) => json!(["set_deep", names, mm]),
             Call::Bind(names, action, layer) => json!(["bind", names, action, layer]),
             Call::RestoreBindings(items) => {
@@ -84,8 +84,7 @@ impl Call {
     }
 }
 
-/// The apex-analog command: on PATH, where install.sh puts it (an app started from a menu may not have ~/.local/bin
-/// on PATH), or beside this program, as a build of this checkout or a package lays them out.
+/// An app started from a menu may not have ~/.local/bin on PATH, so that is looked in too.
 pub struct Analog {
     pub exe: Option<PathBuf>,
     pub controller: PathBuf,
@@ -240,11 +239,13 @@ impl KeyboardDevice for Analog {
             .filter(|l| !l.is_empty())
             .map(str::to_owned)
             .collect();
-        // an apex-analog from before shortcuts or bindings: none of those, rather than no keyboard
+        // an apex-analog from before shortcuts, bindings or protection: none of those, rather than no keyboard
         let parsed = |args: &[&str]| self.run_args(args).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
         let shortcuts = parsed(&["shortcut", "list", "--json"]).unwrap_or_else(|| json!({}));
+        let protection = parsed(&["protect", "--json"]);
         let bindings = self.run_args(&["bindings", "--json"]).ok().and_then(|t| Json::parse(&t).ok());
         let data = json!({"info": info, "jobs": jobs, "presets": presets, "shortcuts": shortcuts,
+                          "protection": protection,
                           "controller": kept_controller(&self.controller)});
         Ok((data, bindings))
     }
@@ -252,7 +253,8 @@ impl KeyboardDevice for Analog {
     fn call(&mut self, call: &Call) -> Result<String, KeyboardError> {
         match call {
             Call::SetActuation(names, mm) => self.run_args(&["actuation", &key_args(names), &py_g(*mm)]),
-            Call::SetRapid(names, on, distance) => self.set_rapid(names, *on, *distance),
+            Call::SetRapid(names, on, distance) => self.switch_keys("rapid", names, *on, "--distance", *distance),
+            Call::SetProtection(names, on, deeper) => self.switch_keys("protect", names, *on, "--deeper", *deeper),
             Call::SetRapidTap(on, pairs) => {
                 let args: Vec<String> =
                     ["rapid-tap", on_off(*on)].iter().map(|s| (*s).to_owned()).chain(pairs.clone()).collect();
@@ -294,10 +296,17 @@ fn on_off(on: bool) -> &'static str {
 }
 
 impl Analog {
-    fn set_rapid(&self, names: &[String], on: bool, distance: Option<f64>) -> Result<String, KeyboardError> {
-        let mut args = vec!["rapid".to_owned(), key_args(names), on_off(on).to_owned()];
-        if let Some(d) = distance.filter(|d| *d != 0.0) {
-            args.extend(["--distance".to_owned(), py_g(d)]);
+    fn switch_keys(
+        &self,
+        command: &str,
+        names: &[String],
+        on: bool,
+        option: &str,
+        mm: Option<f64>,
+    ) -> Result<String, KeyboardError> {
+        let mut args = vec![command.to_owned(), key_args(names), on_off(on).to_owned()];
+        if let Some(mm) = mm.filter(|mm| *mm != 0.0) {
+            args.extend([option.to_owned(), py_g(mm)]);
         }
         self.run(&args, Duration::from_secs(25))
     }

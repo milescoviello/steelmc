@@ -1,5 +1,3 @@
-//! Changing the keyboard: each change is one apex-analog command, then the page reads everything back.
-
 use super::device::Call;
 use super::plate::{DEPTHS, key_label};
 use super::words::{EFFECTS, FEATURES};
@@ -41,7 +39,18 @@ impl KeyboardPage {
         self.apply(Call::SetRapid(names, on, distance), message);
     }
 
-    /// Rapid tap's box was clicked (it has flipped already), or its pairs set.
+    pub fn apply_protection(&mut self, on: bool) {
+        let names = self.selected_keys();
+        if names.is_empty() {
+            return;
+        }
+        let deeper = on.then(|| py_round(self.protection_deeper, 1));
+        let what = deeper.map_or_else(|| "off".to_owned(), |d| format!("on, {} mm deeper,", py_g(d)));
+        let message = format!("Protection {what} for {} key{}.", names.len(), plural(names.len()));
+        self.apply(Call::SetProtection(names, on, deeper), message);
+    }
+
+    /// Clicking rapid tap's box has flipped it already.
     pub fn apply_rapid_tap(&mut self) {
         let (on, pairs) = (self.rapid_tap, self.rapid_pairs.replace(',', " "));
         let pairs: Vec<String> = pairs.split_whitespace().map(str::to_owned).collect();
@@ -67,7 +76,6 @@ impl KeyboardPage {
         self.apply(Call::Lights(args, color), format!("Lighting set: {}.", label.to_lowercase()));
     }
 
-    /// A feature's box was clicked: start or stop it.
     pub fn toggle_feature(&mut self, name: &str, on: bool) {
         let label = FEATURES.iter().find(|(n, ..)| *n == name).map_or(name, |(_, label, _)| *label);
         let call = if on { Call::Start(name.to_owned()) } else { Call::Stop(name.to_owned()) };
@@ -85,7 +93,6 @@ impl KeyboardPage {
         }
     }
 
-    /// Save as new: asks for a name.
     pub fn save_preset(&mut self) {
         match self.name_ask.clone() {
             NameAsk::Ask => self.naming = Some(String::new()),
@@ -93,7 +100,6 @@ impl KeyboardPage {
         }
     }
 
-    /// The name dialog was answered: saved under that name if it was OK'd and isn't blank.
     pub fn named(&mut self, name: &str, ok: bool) {
         self.naming = None;
         let name = name.trim();
@@ -130,7 +136,6 @@ impl KeyboardPage {
         }
     }
 
-    /// A question answered yes.
     pub fn answered(&mut self, then: Then) {
         match then {
             Then::Save => self.apply(Call::Save, "Saved to the keyboard.".to_owned()),
@@ -138,7 +143,6 @@ impl KeyboardPage {
         }
     }
 
-    /// A report's summary in the actuation panel.
     pub fn show_report(&mut self, name: &str) {
         "Reading the keyboard.".clone_into(&mut self.report);
         let name = name.to_owned();

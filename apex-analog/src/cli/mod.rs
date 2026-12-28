@@ -1,5 +1,3 @@
-//! The `apex-analog` command line.
-
 mod admin;
 mod binds;
 mod extras;
@@ -7,6 +5,7 @@ mod gamesense;
 mod info;
 mod live;
 mod modes;
+mod protect;
 mod screen;
 mod settings;
 
@@ -19,35 +18,24 @@ use std::time::Duration;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Opens the keyboard: through the daemon when one runs, directly otherwise.
 pub type Opener<'a> = Box<dyn FnMut() -> Result<Keyboard<Box<dyn Link>>, Error> + 'a>;
 
-/// Everything a command reaches outside itself, so tests can stand in for each part.
 pub struct Context<'a> {
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
     pub input: &'a mut dyn BufRead,
     pub paths: Paths,
     pub open: Opener<'a>,
-    /// Connects to the daemon, starting it first when asked to.
     pub daemon: Box<dyn FnMut(bool) -> Option<Remote> + 'a>,
-    /// Whether virtual input devices can be made, and the keyboard's own input devices read.
     pub uinput: bool,
     pub key_nodes: bool,
-    /// How autostart names this program.
     pub program: String,
-    /// Where a job handed to the daemon should start.
     pub cwd: String,
-    /// Whether this runs in a terminal a person is looking at, for full-screen views.
     pub terminal: bool,
     pub sleep: fn(Duration),
-    /// Seconds on the monotonic clock.
     pub clock: Box<dyn FnMut() -> f64 + 'a>,
-    /// Whether to stop reading the keys: Ctrl-C, or the daemon ending the job.
     pub stopped: Box<dyn FnMut() -> bool + 'a>,
-    /// Whether Ctrl-C or SIGTERM came, for the commands that wait on something other than the keys moving.
     pub interrupted: Box<dyn FnMut() -> bool + 'a>,
-    /// What some commands read from the rest of the computer.
     pub inputs: crate::effects::SharedInputs,
 }
 
@@ -60,12 +48,11 @@ impl Context<'_> {
         let _ = writeln!(self.out, "{line}");
     }
 
-    /// A note about what's going on, on stderr, so it never mixes with output meant for a pipe.
+    /// On stderr, so it never mixes with output meant for a pipe.
     fn tell(&mut self, line: &str) {
         let _ = writeln!(self.err, "{line}");
     }
 
-    /// Asks a question on the terminal; only "yes" goes ahead.
     fn confirm(&mut self, prompt: &str) -> bool {
         let _ = write!(self.out, "{prompt}");
         let _ = self.out.flush();
@@ -178,6 +165,20 @@ enum Command {
         state: Option<OnOff>,
         /// A/D W/S, which replace the pairs it has. A/D:first, :second or :neither picks who wins instead
         pairs: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// protection: just after a key fires, the keys around it have to be pressed deeper, so a slip doesn't type
+    Protect {
+        /// W, WASD, W,A,SPACE, or all. Leave out to just see which keys have it on
+        keys: Option<String>,
+        state: Option<OnOff>,
+        /// how much deeper these keys have to go, 0.1 to 4.0 mm
+        #[arg(long, value_name = "MM")]
+        deeper: Option<f64>,
+        /// how long it lasts, 1 to 1000 ms, for every key. It ends sooner if the key that fired is let go
+        #[arg(long, value_name = "MS")]
+        time: Option<u32>,
         #[arg(long)]
         json: bool,
     },
@@ -466,7 +467,6 @@ impl Effect {
     }
 }
 
-/// How keys light up.
 #[derive(Debug, clap::Args)]
 pub struct LightArgs {
     /// glow (default), ripple, music, stats, rev or heatmap
@@ -510,7 +510,6 @@ impl LightArgs {
     }
 }
 
-/// Commands that work without the daemon running, so they don't start it.
 fn needs_daemon(command: &Command) -> bool {
     !matches!(
         command,
@@ -525,7 +524,7 @@ fn needs_daemon(command: &Command) -> bool {
     )
 }
 
-/// `map` and `gamepad` read `@file` as the arguments in that file, one per line, as their rules can be long.
+/// The rules of `map` and `gamepad` can be too long for a command line.
 fn expand_files(argv: Vec<std::ffi::OsString>) -> Result<Vec<std::ffi::OsString>, String> {
     fn expand(arg: std::ffi::OsString, out: &mut Vec<std::ffi::OsString>, depth: usize) -> Result<(), String> {
         let text = arg.to_string_lossy();
@@ -553,7 +552,6 @@ fn expand_files(argv: Vec<std::ffi::OsString>) -> Result<Vec<std::ffi::OsString>
     Ok(out)
 }
 
-/// Parses the command line and runs it. Returns the exit status.
 pub fn main_with(argv: impl IntoIterator<Item = impl Into<std::ffi::OsString> + Clone>, ctx: &mut Context) -> i32 {
     let original: Vec<std::ffi::OsString> = argv.into_iter().map(Into::into).collect();
     let argv_copy = match expand_files(original.clone()) {
@@ -599,7 +597,6 @@ fn finish(ctx: &mut Context, result: Result<i32, Error>) -> i32 {
     }
 }
 
-/// The command's name when it runs as one of the daemon's jobs rather than in this terminal.
 fn job_name(command: &Command) -> Option<&'static str> {
     if crate::in_job() {
         return None;
@@ -637,6 +634,10 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         Command::Actuation { keys, mm, deep } => settings::actuation(ctx, keys.as_deref(), mm, deep),
         Command::Rapid { keys, state, distance, json } => settings::rapid(ctx, keys.as_deref(), state, distance, json),
         Command::RapidTap { state, pairs, json } => settings::rapid_tap(ctx, state, &pairs, json),
+        Command::Protect { keys, state, deeper, time, json } => {
+            let wanted = protect::Wanted { keys: keys.as_deref(), state, deeper_mm: deeper, ms: time };
+            protect::protect(ctx, &wanted, json)
+        }
         Command::Preset { action, name } => settings::preset(ctx, action, name.as_deref()),
         Command::Save { slot, yes } => settings::save(ctx, slot, yes),
         Command::Bindings { layer, full, json } => binds::bindings(ctx, layer, full, json),
@@ -674,14 +675,12 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
     }
 }
 
-/// The help for one command, as `apex-analog help COMMAND` prints it; `None` for a command there isn't.
 fn command_help(name: &str) -> Option<String> {
     use clap::CommandFactory;
     let mut command = Args::command();
     command.find_subcommand_mut(name).map(|sub| sub.render_help().to_string())
 }
 
-/// "1 key" or "4 keys".
 fn keys_count(n: usize) -> String {
     format!("{n} key{}", if n == 1 { "" } else { "s" })
 }

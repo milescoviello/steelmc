@@ -17,7 +17,7 @@ Press a key slowly and watch its bar. Ctrl-C quits. There is nothing to configur
 
 The original Apex Pro (`1038:1610`) and Apex Pro TKL (`1038:1614`) run firmware 4.16.8 too. Compared command by command, their firmware runs the same code as the Apex Pro Gen 3's for everything this tool sends, with the same keys on the same sensors. So everything works on them: key depth and all that's built on it, and changing actuation, rapid tap, bindings and lighting.
 
-On the original Apex Pro, an owner reports that actuation, rapid trigger, rapid tap and lighting work. Key bindings, deeper presses and saving on it are **experimental**, and so is every change on the Apex Pro TKL: nobody has tried them on a real one yet, and the first such change each time says so. A change that isn't saved goes away when the keyboard is unplugged. Reports from owners of one are welcome.
+On the original Apex Pro, an owner reports that actuation, rapid trigger, rapid tap and lighting work. Key bindings, deeper presses, protection and saving on it are **experimental**, and so is every change on the Apex Pro TKL: nobody has tried them on a real one yet, and the first such change each time says so. A change that isn't saved goes away when the keyboard is unplugged. Reports from owners of one are welcome.
 
 ## Requirements
 
@@ -205,9 +205,14 @@ apex-analog rapid WASD on            # rapid trigger: fire and let go on every c
 apex-analog rapid WASD on --distance 0.2   # ...once the key moves 0.2 mm (0.1 to 4.0)
 apex-analog rapid-tap on A/D W/S     # rapid tap: of two keys held together, the last one pressed wins
 apex-analog rapid-tap                # whether it's on, and its pairs
+apex-analog protect WASD on          # protection: a slip onto these keys just after a neighbour fires doesn't type
+apex-analog protect WASD on --deeper 1.5   # ...unless it goes 1.5 mm deeper than usual (0.1 to 4.0)
+apex-analog protect --time 300       # ...for up to 300 ms (1 to 1000), for every key
 ```
 
 **Rapid trigger** and **rapid tap** are two different things. With rapid trigger on, a key fires as soon as it moves down by its distance from where it last turned, and lets go as soon as it moves back up by it, anywhere in its travel. The keyboard's own menu calls this RAPID TAP. Rapid tap, as GG names it, is about pairs of keys: of two held together, only one counts. Out of the box that's the last one pressed (hold A, press D, and only D counts until it is released), and `A/D:first`, `:second` or `:neither` pick the first key, the second, or neither instead. Up to 10 pairs. SteelSeries + Q on the keyboard turns rapid tap on and off too.
+
+**Protection** is for slips onto the key next to the one you meant. When a key fires, each key around it that has protection on needs a deeper press, for up to 500 ms or until you let go of the key that fired. Out of the box that's 2.0 mm deeper, and it never asks for more than 4.0 mm in all. A deliberate press still types, so it suits keys you hit by accident more than ones you press together. With rapid trigger on, it counts for a press that starts from the top; a key that is already partway down fires as usual.
 
 Each uses what the firmware offers and reads the result back to check it. LGUI's actuation can't be changed this way.
 
@@ -418,6 +423,7 @@ Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland.
 - `lights --keep` and the glow in `lights` work on the real keyboard.
 - The daemon ran on the real keyboard with several jobs at once, replacing jobs, reporting mistakes, and recovering when killed. With the Python version, the daemon, glow and recording together used about 6% of one core, and about 8% with a controller on top. A real replug reconnected every job by itself. The Rust daemon with the heatmap and recording uses 1.8% of one core, the daemon's share being mostly the 300 reads a second of every key at 60 updates a second.
 - Sent to the real keyboard and read back correctly: `actuation`, `rapid`, rapid tap's `1A` and `1B` (A/D and W/S, last pressed wins, felt right in a game), `preset use`, and `save` (the keyboard answered again after 0.5 s with its settings intact).
+- `protect` turned protection on for S and off again, read back both times. With rapid trigger on, a light press of S just after D went down didn't type, a full press did, and a light press on its own did (2026-12). `--deeper` and `--time` haven't been tried on a real one yet.
 - `bindings` read all three layers and the wheel on the real keyboard, and they matched the firmware's defaults. `bind` changed keys on the normal and SteelSeries layers and the wheel, read them back, and put them back. Setting where a deeper press starts, a deeper-press binding, and moving the SteelSeries layer to another key and back were also sent and read back. A real press of a rebound key and a binding kept through `save` and a replug haven't been tried yet.
 - Ran on the real keyboard without errors, with key presses and music simulated: every lighting effect, `paint`, `auto`, `type`, `midi`, every `map` preset, and frames through the real `apex-oledd`. Whether they look and feel right still needs someone watching.
 - GameSense was checked against the examples and rules in its public documentation, over real HTTP, but not yet with a game sending events.
@@ -427,7 +433,7 @@ Apex Pro Gen 3 (`1038:1640`), firmware 4.16.8, Gentoo Linux, KDE Wayland.
 
 Unless something that sets colours or settings runs, this only reads the keyboard. Every command it can send is listed here, and each one's firmware handler was read first. Only `apex-analog save` reaches flash, and none of them reset the keyboard. `lights --mouse` sends the mouse only aerox's two temporary zone-colour commands, which its README lists; nothing that reaches its flash.
 
-These thirteen only copy memory into the reply:
+These eighteen only copy memory into the reply:
 
 | Send | Reply | |
 |---|---|---|
@@ -443,9 +449,14 @@ These thirteen only copy memory into the reply:
 | `B3 <2> <n> [<hid> 0 0]...` | `<hid> <press> <release>`... | where each key's deeper press starts |
 | `B4 <n> [<hid> 0]...` | `<hid> <tenths of a mm>`... | each key's rapid trigger distance |
 | `9A` | 1 byte | whether rapid tap is on |
+| `B5 <n> [<hid> 0]...` | `<hid> <0 or 1>`... | whether each key has protection on |
+| `B6 <n> [<hid> 0]...` | `<hid> <signed tenths of a mm>`... | how much deeper each key has to go while it's protected |
+| `B7` | 4 bytes, low byte first | how long protection lasts, in ms |
+| `CD` | 32 bytes, one bit per key code | which keys light up while the SteelSeries layer is on |
+| `CE` | `<r> <g> <b>` | the colour they light up in |
 | `9B <n> <first slot>` | `9B 0 <n>`, then `<slot> <key A> <key B> <mode> 0 0` per pair | rapid tap's pairs |
 
-These eleven change something in the keyboard's memory, and only on request:
+These sixteen change something in the keyboard's memory, and only on request:
 
 | Send | | Used by |
 |---|---|---|
@@ -456,9 +467,14 @@ These eleven change something in the keyboard's memory, and only on request:
 | `34 <n> [<hid> <tenths>]...` | rapid trigger distance for up to 30 keys, 1 to 40 tenths of a mm (the firmware ignores others) | `rapid --distance` |
 | `1A <0 or 1>` | rapid tap off or on | `rapid-tap` |
 | `1B <n> [<slot> <key A> <key B> <mode> 0 0]...` | up to 10 rapid tap pairs; mode 0 last pressed wins, 1 key A, 2 key B, 3 neither | `rapid-tap` |
+| `35 <n> [<hid> <0 or 1>]...` | protection off or on for up to 30 keys | `protect` |
+| `36 <n> [<hid> <tenths>]...` | how much deeper up to 30 keys have to go while they're protected, 1 to 40 tenths of a mm (the firmware takes negative ones too, which make a key fire sooner; this tool refuses them) | `protect --deeper` |
+| `37 <4 bytes>` | how long protection lasts, 1 to 1000 ms, low byte first (the firmware takes any number) | `protect --time` |
 | `63 <layer> <n> [<hid> <binding>]...` | what up to 10 keys do on layer 0, 1 or 2 | `bind` |
 | `64 <layer> <up> <down>` | what the wheel does on layer 0 or 1 | `bind` |
 | `60 <hid>` | which key turns on the SteelSeries layer | `layer-key` |
+| `4D <32 bytes>` | which keys light up while the SteelSeries layer is on, one bit per key code | `ss-lights`, `bind` |
+| `4E <r> <g> <b>` | the colour they light up in | `ss-lights` |
 | `33 <2> <n> [<hid> <press> <release>]...` | where a deeper press starts, for up to 20 keys | `actuation --deep` |
 
 Before `63` or `64` goes out, each binding is checked: only layers 0 to 2 (the firmware treats any other layer byte as the normal one), keys the firmware's own table lists, and kinds of action whose effect was read in its key handling. On-board macros and the kinds that weren't traced are refused, though a key's own default can always be put back.

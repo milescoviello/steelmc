@@ -59,6 +59,7 @@ impl KeyboardPage {
         let firmware = info["firmware"].as_str().unwrap_or("");
         self.firmware = format!("firmware {firmware}, {} keys with sensors", self.settings.len());
         self.show_rapid_tap(&info["rapid_tap"]);
+        self.show_protection(&data["protection"]);
         self.shortcuts = data["shortcuts"].as_object().cloned().unwrap_or_default();
         self.controller_config =
             if truthy(&data["controller"]) { data["controller"].clone() } else { controller::defaults() };
@@ -92,14 +93,28 @@ impl KeyboardPage {
             let model = info["model"].as_str().unwrap_or("keyboard");
             self.status.say(
                 format!(
-                    "Bindings and saving are experimental on the {model}: nobody has tried them on a real one yet. \
-                     Unplugging undoes anything not saved."
+                    "Bindings, protection and saving are experimental on the {model}: nobody has tried them on a \
+                     real one yet. Unplugging undoes anything not saved."
                 ),
                 "warn",
             );
         } else if self.status.text.is_empty() {
             self.status.say("Changes apply right away. Save to keep them after a replug.", "");
         }
+    }
+
+    fn show_protection(&mut self, protection: &Value) {
+        self.protection = protection["keys"].as_object().cloned().unwrap_or_default();
+        self.protection_enabled = !self.protection.is_empty();
+        self.protection_tip = if self.protection_enabled {
+            let ms = protection["ms"].as_u64().unwrap_or(0);
+            format!(
+                "Protection: when a key around it fires, this key has to be pressed this much deeper for up to {ms} ms, \
+                 so a slip doesn't type. It ends sooner if you let go of the key that fired."
+            )
+        } else {
+            "This needs a newer apex-analog.".to_owned()
+        };
     }
 
     fn show_rapid_tap(&mut self, rapid_tap: &Value) {
@@ -179,6 +194,7 @@ impl KeyboardPage {
                 .filter(|d| truthy(d))
                 .map(|d| format!(" at {} mm", py_g(d.as_f64().unwrap_or(0.0))));
             let press = key["press"].as_f64().unwrap_or(0.0);
+            let protection = self.protection.get(&name).filter(|p| p["on"] == true).map(|p| p["deeper"].clone());
             let cap = self.board.cap_mut(&name);
             cap.fires_at = Some(press);
             cap.set_detail(
@@ -186,10 +202,14 @@ impl KeyboardPage {
                 Some(press / TRAVEL_MM),
                 rapid || shortcut.is_some(),
             );
+            cap.protected = protection.is_some();
             let rapid_tip =
                 if rapid { format!(", rapid trigger{}", distance.unwrap_or_default()) } else { String::new() };
+            let protection_tip = protection
+                .map(|d| format!(", protected by {} mm", py_g(d.as_f64().unwrap_or(0.0))))
+                .unwrap_or_default();
             let shortcut_tip = shortcut.map(|s| format!(". With the SteelSeries key: {s}")).unwrap_or_default();
-            cap.tip = format!("Fires at {mm:.1} mm{rapid_tip}{shortcut_tip}");
+            cap.tip = format!("Fires at {mm:.1} mm{rapid_tip}{protection_tip}{shortcut_tip}");
         }
     }
 

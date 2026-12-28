@@ -33,6 +33,8 @@ your terminal back, and several can run at once. Add --watch to keep one in the 
     actuation KEYS MM    where keys fire, like: actuation WASD 1.2
     rapid KEYS on|off    rapid trigger: fire and let go on every change of direction. --distance 0.2 sets how far
     rapid-tap on|off     rapid tap: of two keys held together, the last one pressed wins. Pairs like A/D W/S
+    protect KEYS on|off  just after a key fires, its neighbours have to be pressed deeper, so a slip doesn't type.
+                         --deeper 1.5 sets how much, --time 300 how long
     bind KEY ACTION      what a key does, on the keyboard itself, like: bind CAPS esc. --layer ss or deep too
     unbind KEY           put a key back to what it does out of the box
     bindings             what every key does

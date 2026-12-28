@@ -1,5 +1,3 @@
-//! The panels under the plate.
-
 use super::KeyboardPage;
 use super::plate::DEPTHS;
 use super::screen::{HEIGHT, WIDTH};
@@ -17,13 +15,12 @@ use crate::widgets::panel::{heading, label, line, muted, note, well};
 use crate::widgets::swatch::swatch;
 use eframe::egui::{Rect, TextureHandle, Ui, Vec2, vec2};
 
-const RAPID: Spin = Spin { min: 0.1, max: 4.0, step: 0.1, decimals: 1, suffix: " mm" };
+const TENTHS: Spin = Spin { min: 0.1, max: 4.0, step: 0.1, decimals: 1, suffix: " mm" };
 const RAPID_TIP: &str = "Rapid trigger: the key fires as soon as it moves down this far from where it last turned, and \
                          lets go as soon as it moves back up this far, anywhere in its travel. No waiting for it to come \
                          back past where it fires.";
 
 impl KeyboardPage {
-    /// Actuation or bindings: the same keys, picked on the plate, with a different panel under them.
     pub(super) fn left_panel(&mut self, ui: &mut Ui, size: Vec2) {
         let bold = crate::theme::bold_font();
         let widest = ["Actuation", "Bindings"].map(|t| text_width(ui, t, &bold)).into_iter().fold(0.0, f32::max) + 28.0;
@@ -71,7 +68,7 @@ impl KeyboardPage {
                 }
             }
         });
-        note(ui, "Drag across keys to pick several, or drag from an empty spot to box them.");
+        note(ui, "Drag across keys, or drag a box around them.");
         line(ui, 18.0, |ui| {
             muted(ui, "Fires at");
             let mut index = self.depth as i64;
@@ -88,7 +85,7 @@ impl KeyboardPage {
         }
         line(ui, 34.0, |ui| {
             ui.scope(|ui| muted(ui, "Rapid trigger")).response.on_hover_text(RAPID_TIP);
-            spin(ui, &mut self.rapid_distance, &RAPID, None);
+            spin(ui, &mut self.rapid_distance, &TENTHS, None);
             if Button::new("On").enabled(enabled).show(ui).on_hover_text(RAPID_TIP).clicked() {
                 self.apply_rapid(true);
             }
@@ -96,8 +93,9 @@ impl KeyboardPage {
                 self.apply_rapid(false);
             }
         });
+        self.protection_row(ui);
         self.rapid_tap_row(ui);
-        note(ui, "Shading shows where a key fires. Keys fill as you press them.");
+        note(ui, "Shading shows where a key fires, and a white dot that protection is on.");
         line(ui, 30.0, |ui| {
             if Button::new("Check switches").show(ui).clicked() {
                 self.show_report("health");
@@ -107,6 +105,21 @@ impl KeyboardPage {
             }
         });
         note(ui, &self.report.clone());
+    }
+
+    fn protection_row(&mut self, ui: &mut Ui) {
+        let (known, enabled) = (self.protection_enabled, self.pick_enabled && self.protection_enabled);
+        let tip = self.protection_tip.clone();
+        line(ui, 34.0, |ui| {
+            ui.scope(|ui| muted(ui, "Protection")).response.on_hover_text(&tip);
+            ui.add_enabled_ui(known, |ui| spin(ui, &mut self.protection_deeper, &TENTHS, None));
+            if Button::new("On").enabled(enabled).show(ui).on_hover_text(&tip).clicked() {
+                self.apply_protection(true);
+            }
+            if Button::new("Off").enabled(enabled).show(ui).clicked() {
+                self.apply_protection(false);
+            }
+        });
     }
 
     fn rapid_tap_row(&mut self, ui: &mut Ui) {

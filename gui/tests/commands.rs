@@ -1,7 +1,3 @@
-//! The keyboard page runs apex-analog: every case recorded from gui.py's KeyboardDevice (record_fixtures.py) must run
-//! the same command lines and come back with the same answer or message here. The stand-in apex-analog scripts are in
-//! the recording, so both ran the same ones.
-
 use serde_json::{Value, json};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -15,11 +11,11 @@ fn text(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_owned()
 }
 
-/// A recorded call, as the page would make it.
 fn call(c: &[Value]) -> Call {
     match c[0].as_str().unwrap() {
         "set_actuation" => Call::SetActuation(names(&c[1]), c[2].as_f64().unwrap()),
         "set_rapid" => Call::SetRapid(names(&c[1]), c[2] == true, c[3].as_f64()),
+        "set_protection" => Call::SetProtection(names(&c[1]), c[2] == true, c[3].as_f64()),
         "set_rapid_tap" => Call::SetRapidTap(c[1] == true, names(&c[2])),
         "set_deep" => Call::SetDeep(names(&c[1]), c[2].as_f64().unwrap()),
         "bind" => Call::Bind(names(&c[1]), text(&c[2]), text(&c[3])),

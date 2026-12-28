@@ -13,7 +13,7 @@ use steelmc_common::{Json, float_repr, py_repr, py_round};
 
 type Board = Keyboard<Box<dyn Link>>;
 
-fn fitted(kb: &Board, keys: &str) -> Result<Vec<&'static str>, Error> {
+pub(super) fn fitted(kb: &Board, keys: &str) -> Result<Vec<&'static str>, Error> {
     let names =
         if keys == "all" { kb.keys.clone() } else { key_names(&Keys::Text(keys.to_owned()))?.unwrap_or_default() };
     let missing: Vec<&str> = names.iter().filter(|n| !kb.keys.contains(n)).copied().collect();
@@ -24,11 +24,11 @@ fn fitted(kb: &Board, keys: &str) -> Result<Vec<&'static str>, Error> {
     }
 }
 
-fn list(names: &[&str]) -> Keys {
+pub(super) fn list(names: &[&str]) -> Keys {
     Keys::List(names.iter().map(|&n| n.to_owned()).collect())
 }
 
-fn read_back_wrong(wrong: &[&str]) -> Result<(), Error> {
+pub(super) fn read_back_wrong(wrong: &[&str]) -> Result<(), Error> {
     if wrong.is_empty() {
         Ok(())
     } else {

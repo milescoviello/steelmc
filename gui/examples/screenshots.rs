@@ -95,6 +95,12 @@ impl KeyboardDevice for SampleKeyboard {
     fn read(&mut self) -> Result<Reading, KeyboardError> {
         let mut data: Value = serde_json::from_str(&self.0.dumps()).expect("JSON");
         data.as_object_mut().expect("an object").remove("bindings");
+        let keys = data["info"]["keys"].as_object().expect("the keys").keys();
+        let protection = keys.map(|k| {
+            let on = ["Q", "W", "CAPS", "LSHIFT"].contains(&k.as_str());
+            (k.clone(), serde_json::json!({"on": on, "deeper": 2.0}))
+        });
+        data["protection"] = serde_json::json!({"ms": 500, "keys": protection.collect::<serde_json::Map<_, _>>()});
         Ok((data, at(&self.0, "bindings").clone().into()))
     }
 
