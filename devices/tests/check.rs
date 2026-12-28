@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::io;
 use std::time::Duration;
 use steelmc_common::Json;
-use steelmc_devices::check::{Back, Look, Outcome, Owner, Restored, Trial, plan, results_table, run};
+use steelmc_devices::check::{Back, Look, Outcome, Owner, Restored, Trial, plan, results_table, run, tried_text};
 use steelmc_devices::definitions::Definitions;
 use steelmc_devices::encode::frames;
 use steelmc_devices::gear::Gear;
@@ -175,8 +175,50 @@ fn a_check_asks_only_about_what_shows_and_says_how_to_see_it() {
     let find = |name: &str| plan.iter().find(|(n, _)| n == name).and_then(|(_, t)| t.clone().ok()).unwrap();
     assert_eq!(find("polling_rate").look, Look::PollingRate(125));
     assert_eq!(find("reactive_color").look, Look::Ask("Click its buttons: do the lights react in ff0000?".into()));
-    let start_up = "This shows only on lights with no colour set. Did those change to off?";
-    assert_eq!(find("default_lighting").look, Look::Ask(start_up.into()));
+    let dark = "This shows only on lights that got no colour since the mouse was turned on or the rainbow effect ran. Did \
+                those go dark?";
+    assert_eq!(find("default_lighting").look, Look::Ask(dark.into()));
+    assert_eq!(find("rainbow_effect").look, Look::Ask("Do the lights show the rainbow?".into()));
+}
+
+#[test]
+fn the_default_lighting_is_tried_once_the_rainbow_effect_took_the_colours_off() {
+    let purple = Json::obj([("logo_color", Json::from("800080")), ("z1_color", Json::from("800080"))]);
+    for (pid, rainbow, colour) in [("183c", None, "logo_color"), ("1850", Some("bottom"), "z1_color")] {
+        let plan = trials(pid, &purple);
+        let names: Vec<&str> = plan.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(names[..2], ["rainbow_effect", "default_lighting"], "1038:{pid}");
+        let value = |at: usize| plan[at].1.as_ref().unwrap().value.as_deref();
+        assert_eq!((value(0), value(1)), (rainbow, Some("off")), "1038:{pid}");
+        let colour = plan.iter().find(|(name, _)| name == colour).unwrap().1.as_ref().unwrap();
+        assert_eq!(colour.back, Back::Value("800080".into(), "last set here"), "1038:{pid}");
+    }
+    let wireless = trials("1854", &purple);
+    assert_eq!(wireless[1].1.as_ref().unwrap().value.as_deref(), Some("off"), "not reactive, which is hard to see");
+    let off = trials("183c", &Json::obj([("default_lighting", Json::from("off"))]));
+    assert_eq!(off[1].1.as_ref().unwrap().value.as_deref(), Some("rainbow"));
+}
+
+#[test]
+fn reactive_default_lighting_is_offered_only_where_the_firmware_reads_it() {
+    let definitions = Definitions::load();
+    let choices = |pid: &str| {
+        let settings = definitions.find(pid).unwrap().family.get("settings").unwrap();
+        let choices = settings.get("default_lighting").unwrap().get("choices").and_then(Json::as_obj).unwrap();
+        choices.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>()
+    };
+    for pid in ["1836", "1850", "1870", "183c"] {
+        assert_eq!(choices(pid), ["off", "rainbow"], "1038:{pid}");
+    }
+    for pid in ["183a", "1838", "1854", "1852"] {
+        assert_eq!(choices(pid), ["off", "rainbow", "reactive", "reactive-rainbow"], "1038:{pid}");
+    }
+}
+
+#[test]
+fn the_results_name_the_version_that_made_them() {
+    let text = tried_text(&[], &[]);
+    assert!(text.starts_with(&format!("Guided check with steelmc {}:\n", env!("CARGO_PKG_VERSION"))), "{text}");
 }
 
 #[test]

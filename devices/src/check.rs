@@ -1,8 +1,8 @@
-use crate::Error;
 use crate::definitions::Covered;
 use crate::encode::{frames, parse_color};
 use crate::gear::Gear;
 use crate::polling::nearest;
+use crate::{Error, VERSION};
 use steelmc_common::Json;
 use steelmc_hid::Transport;
 
@@ -51,6 +51,8 @@ pub enum Outcome {
     NotTried(String),
 }
 
+const RAINBOW: &str = "rainbow effect";
+const DEFAULT_LIGHTING: &str = "default lighting";
 const LIGHTING: [&str; 6] = ["color", "zones", "gradient", "gradient2", "reactive_color", "color_split"];
 
 pub fn plan(covered: Covered<'_>, last_set: &Json) -> Vec<(String, Result<Trial, String>)> {
@@ -61,7 +63,25 @@ pub fn plan(covered: Covered<'_>, last_set: &Json) -> Vec<(String, Result<Trial,
         let trial = trial(name, spec, last_set, reset.as_deref());
         (name.clone(), trial.map(|t| if mouse { measured_when_a_rate(t) } else { t }))
     };
-    settings.iter().map(trial).collect()
+    let mut settings: Vec<_> = settings.iter().collect();
+    if mouse {
+        settings.sort_by_key(|(_, spec)| turn(spec));
+    }
+    settings.into_iter().map(trial).collect()
+}
+
+/// The default lighting shows only on lights with no colour sent to them, and the rainbow effect takes the colours off
+/// (#127). Both come before the colours, whose own steps put the last ones back.
+fn turn(spec: &Json) -> u8 {
+    match lower_label(spec).as_str() {
+        RAINBOW => 0,
+        DEFAULT_LIGHTING => 1,
+        _ => 2,
+    }
+}
+
+fn lower_label(spec: &Json) -> String {
+    spec.get("label").map(Json::py_str).unwrap_or_default().to_lowercase()
 }
 
 fn lighting_reset(settings: &[(String, Json)]) -> Option<String> {
@@ -76,7 +96,7 @@ fn kind(spec: &Json) -> String {
 }
 
 fn is_lighting(spec: &Json) -> bool {
-    let label = spec.get("label").map(Json::py_str).unwrap_or_default().to_lowercase();
+    let label = lower_label(spec);
     LIGHTING.contains(&kind(spec).as_str())
         || (kind(spec) == "per_key" && spec.get("value").and_then(Json::as_str) == Some("color"))
         || (kind(spec) == "action" && label.contains("rainbow"))
@@ -104,16 +124,24 @@ fn trial(name: &str, spec: &Json, last_set: &Json, reset: Option<&str>) -> Resul
 }
 
 fn look(spec: &Json, label: &str, value: Option<&str>) -> Look {
-    let Some(value) = value else { return Look::Ask("Did that happen?".to_owned()) };
     let label = label.to_lowercase();
+    let Some(value) = value else {
+        let question = if label == RAINBOW { "Do the lights show the rainbow?" } else { "Did that happen?" };
+        return Look::Ask(question.to_owned());
+    };
     if label.contains("polling rate") || label.contains("timer") || label.contains("minutes") {
         return Look::NothingToSee;
     }
     Look::Ask(if kind(spec) == "reactive_color" {
         format!("Click its buttons: do the lights react in {value}?")
-    } else if label == "default lighting" {
-        // the Rival 5's firmware shows it only on lights that no colour was sent to (#100)
-        format!("This shows only on lights with no colour set. Did those change to {value}?")
+    } else if label == RAINBOW {
+        format!("Do these lights show the rainbow: {value}?")
+    } else if label == DEFAULT_LIGHTING {
+        let change = if value == "off" { "go dark".to_owned() } else { format!("change to {value}") };
+        format!(
+            "This shows only on lights that got no colour since the mouse was turned on or the rainbow effect ran. Did \
+             those {change}?"
+        )
     } else {
         format!("Did it change to {value}?")
     })
@@ -149,6 +177,7 @@ fn colour_unlike(now: Option<&str>) -> &'static str {
 fn try_value(spec: &Json, now: Option<&str>) -> Result<Option<String>, String> {
     let colour = || colour_unlike(now);
     match kind(spec).as_str() {
+        "choice" if lower_label(spec) == DEFAULT_LIGHTING && now != Some("off") => Ok(Some("off".to_owned())),
         "choice" => other_name(spec.get("choices"), now).map(Some),
         "number" | "number_choice" => nudge(spec, now).map(Some),
         "color" | "zones" | "reactive_color" | "color_split" => Ok(Some(colour().to_owned())),
@@ -340,7 +369,7 @@ fn put_back<T: Transport>(gear: &mut Gear<'_, T>, trial: &Trial) -> Restored {
 }
 
 pub fn tried_text(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> String {
-    format!("Guided check:\n\n{}", results_table(plan, outcomes))
+    format!("Guided check with steelmc {VERSION}:\n\n{}", results_table(plan, outcomes))
 }
 
 pub fn result_rows(plan: &[(String, Result<Trial, String>)], outcomes: &[(String, Outcome)]) -> Vec<[String; 4]> {
