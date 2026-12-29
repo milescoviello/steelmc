@@ -21,10 +21,23 @@ It's written in Rust: `./install.sh` builds it with cargo (Rust 1.85 or newer) i
 steelmc-devices settings 1824            # what a Rival 3 can be set to; nothing needs to be plugged in
 steelmc-devices set 1824 sensitivity 400,800,1600
 steelmc-devices set 1824 logo_color ff8000
-steelmc-devices set 1824 buttons_mapping button4=f13,button5=disable
+steelmc-devices set 1824 buttons_mapping button4=f13,button5=numpad8
 steelmc-devices show 1824                # battery and firmware where it reports them, and what was last set here
 steelmc-devices save 1824                # keep it after the mouse loses power, on mice that can
 ```
+
+A button left out of `buttons_mapping` goes back to its default. A button can be:
+
+- `default`, another button's name (`button4=button5`), `disable`, `dpi`, and on some mice `scrollup` and `scrolldown`
+- a media key: `mute`, `playpause`, `next`, `previous`, `stop`, `volumeup`, `volumedown`
+- a letter, a digit, or `f1` to `f24`
+- `enter`, `escape`, `backspace`, `tab`, `space`, `capslock`, `printscreen`, `scrolllock`, `pause`, `insert`, `delete`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, `menu`
+- `minus`, `equal`, `leftbracket`, `rightbracket`, `backslash`, `nonushash`, `nonusbackslash`, `semicolon`, `quote`, `backtick`, `comma`, `dot`, `slash`
+- `leftctrl`, `leftshift`, `leftalt`, `super`, `rightctrl`, `rightshift`, `rightalt`, `rightsuper`
+- on the numpad: `numpad0` to `numpad9`, `numpad+`, `numpad-`, `numpad*`, `numpad/`, `numpad.`, `numpadenter`, `numlock`. `kp8` is the same key as `numpad8`
+- short names: `esc`, `ctrl`, `shift`, `alt`, `meta` or `win`
+
+The same key names work in a keyboard's per-key settings, like `actuation 1.8,w=0.5`.
 
 Only the commands a definition lists are ever sent, and every value is checked first. A model someone has tried on a real one, and reported every setting worked on, says so instead of experimental: `settings`, the list and the app name its report, like the Apex Pro TKL Wireless through its dongle (#52). Most of these mice can't report their settings back, so the last values set here are kept in `~/.config/steelmc/devices.json`. **Changing settings on these is experimental**: the definitions come from how these mice are known to work, but nobody has tried them on a real one here. Please report what worked: `steelmc-devices report ID`, or Report how it went on the app's Other devices tab, opens an issue with the details filled in.
 

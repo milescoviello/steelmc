@@ -23,7 +23,7 @@ pub fn strip(s: &str) -> &str {
     s.trim_matches(is_space)
 }
 
-/// Python's `float()` of a string: whitespace around it, underscores between digits, `inf` and `nan` allowed.
+/// Takes what Python's `float()` took, as the recorded cases do.
 pub fn py_float(text: &str) -> Option<f64> {
     let t = strip(text);
     let chars: Vec<char> = t.chars().collect();
@@ -34,8 +34,7 @@ pub fn py_float(text: &str) -> Option<f64> {
     t.replace('_', "").parse().ok()
 }
 
-/// Python's `int(text, 0)`: decimal, or 0x, 0o or 0b, with a sign and underscores between digits. Huge numbers come
-/// back clamped, which no key matches anyway.
+/// Takes what Python's `int(text, 0)` took, as the recorded cases do. Huge numbers clamp, which no key matches anyway.
 fn py_int_any_base(t: &str) -> Option<i128> {
     let (negative, rest) = match t.as_bytes().first() {
         Some(b'-') => (true, &t[1..]),
@@ -60,7 +59,7 @@ fn py_int_any_base(t: &str) -> Option<i128> {
     Some(if negative { -n } else { n })
 }
 
-/// Python's `int(float(text))`: the number, cut toward zero. It stays a float, so huge numbers print in full.
+/// It stays a float, so huge numbers print in full, as Python's did.
 fn number(value: Value<'_>) -> Result<f64, Error> {
     match py_float(text(value)) {
         Some(f) if f.is_finite() => Ok(f.trunc() + 0.0),
@@ -216,6 +215,8 @@ const PRINT_TO_UP: [&str; 13] = [
 const MODIFIERS: [&str; 8] =
     ["leftctrl", "leftshift", "leftalt", "super", "rightctrl", "rightshift", "rightalt", "rightsuper"];
 const KEYPAD: [&str; 6] = ["numlock", "kpslash", "kpasterisk", "kpminus", "kpplus", "kpenter"];
+const NUMPAD_SIGNS: [(&str, &str); 5] =
+    [("/", "slash"), ("*", "asterisk"), ("-", "minus"), ("+", "plus"), (".", "dot")];
 const ALIASES: [(&str, u8); 10] = [
     ("esc", 0x29),
     ("ctrl", 0xE0),
@@ -234,6 +235,10 @@ fn after(names: &[&str], first: u8, name: &str) -> Option<u8> {
 }
 
 pub fn key_code(name: &str) -> Option<u8> {
+    if let Some(key) = name.strip_prefix("numpad").map(strip) {
+        let key = NUMPAD_SIGNS.iter().find(|(sign, _)| *sign == key).map_or(key, |(_, word)| word);
+        return key_code(&format!("kp{key}"));
+    }
     let numbered = |prefix: &str| {
         name.strip_prefix(prefix)
             .and_then(|n| n.parse::<u8>().ok())
@@ -345,7 +350,7 @@ fn dpi_stages(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     let count = match s.get("count") {
         None => dpis.len() as u8,
         Some(Json::Str(how)) if how == "number" => dpis.len() as u8,
-        Some(_) => (0xFF_u32 >> 8_usize.saturating_sub(dpis.len())) as u8, // one bit per stage
+        Some(_) => (0xFF_u32 >> 8_usize.saturating_sub(dpis.len())) as u8,
     };
     Ok([vec![count, byte(field(s, "first_stage"))], values].concat())
 }
@@ -429,6 +434,16 @@ fn zones(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
+pub fn button_actions(s: &Json) -> String {
+    let special = obj(s, "special").iter().filter(|(_, code)| code.as_i64().is_some()).map(|(name, _)| name.as_str());
+    let media = MEDIA.iter().map(|(name, _)| *name).filter(|_| present(s, "media").is_some());
+    let mut actions: Vec<&str> = ["default", "another button"].into_iter().chain(special).chain(media).collect();
+    if present(s, "keyboard").is_some() {
+        actions.push("or a key, like a, f13, enter, leftctrl or numpad8");
+    }
+    actions.join(", ")
+}
+
 fn buttons(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
     let mut named: Vec<(String, &Json)> = Vec::new();
     for (name, data) in obj(s, "buttons") {
@@ -484,14 +499,17 @@ fn buttons(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {
             packet[offset] = byte(page);
             packet[offset + 1] = code;
         } else {
-            return refused(format!("{} isn't something {name} can do here.", py_repr(&action)));
+            return refused(format!(
+                "{} isn't something {name} can do here. It can be {}.",
+                py_repr(&action),
+                button_actions(s)
+            ));
         }
     }
     Ok(packet)
 }
 
-/// A gradient's length in milliseconds, which can be typed with any number of digits: the low 64 bits (all a device
-/// is ever sent) and the value itself, held at `u64::MAX` when it's bigger.
+/// Any number of digits can be typed, but a device is only ever sent the low 64 bits.
 struct Duration {
     low: u64,
     value: u64,
@@ -732,7 +750,19 @@ mod tests {
         {
             assert_eq!(key_code(name), Some(code), "{name}");
         }
-        for name in ["f0", "f25", "f01", "kp10", "kp", "aa", ""] {
+        for (name, same) in [
+            ("numpad8", "kp8"),
+            ("numpad 0", "kp0"),
+            ("numpad+", "kpplus"),
+            ("numpad-", "kpminus"),
+            ("numpad*", "kpasterisk"),
+            ("numpad/", "kpslash"),
+            ("numpad.", "kpdot"),
+            ("numpadenter", "kpenter"),
+        ] {
+            assert!(key_code(name).is_some() && key_code(name) == key_code(same), "{name}");
+        }
+        for name in ["f0", "f25", "f01", "kp10", "kp", "aa", "", "numpad", "numpad10", "numpada"] {
             assert_eq!(key_code(name), None, "{name}");
         }
     }
