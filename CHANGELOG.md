@@ -1,11 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
+
+Protection for the Apex Pro keyboards, and fixes from the reports people sent in.
+
+**New**
+
+- **Protection** on the Apex Pro Gen 3 and the first Apex Pro and Apex Pro TKL, in the app and as `apex-analog protect`: just after a key fires, the keys around it have to be pressed deeper, so a slip doesn't type.
+- **Numpad names** like `numpad8` and `numpad+` for a mouse's buttons and in `apex-analog bind`. Before, numpad 8 was only `kp8`.
+
+**Fixed**
 
 - **The volume wheel** and the button under it can be clicked on the app's picture of the keyboard to rebind them. They were only in a list that didn't say so.
+- **What a mouse button can be set to** is now listed by `steelmc-devices settings`, and in the message for a name it doesn't know.
+
+**Tried on a real one**
+
 - **The Rival 5** (`1038:183c`) is listed as tested: its owner went through every setting on a real one, and they all work.
-- **Setting a mouse's buttons** takes `numpad8`, `numpad+` and the like for the numpad, which only had names like `kp8`. `steelmc-devices settings` and the message for an unknown name now say what a button can do. `apex-analog bind` takes the numpad names too.
-- **Protection** on the Apex Pro Gen 3 and the first Apex Pro and Apex Pro TKL, in the app and as `apex-analog protect`: just after a key fires, the keys around it have to be pressed deeper, so a slip doesn't type.
 - **The first Apex Pro** (`1038:1610`): its owner reports that bindings on every layer, protection and saving to the keyboard work too, so those no longer say they haven't been tried. The volume wheel, where a deeper press starts, the SteelSeries layer's key and glow colour, and how long protection lasts still do.
 
 ## 0.1.2
