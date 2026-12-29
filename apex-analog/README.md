@@ -17,7 +17,7 @@ Press a key slowly and watch its bar. Ctrl-C quits. There is nothing to configur
 
 The original Apex Pro (`1038:1610`) and Apex Pro TKL (`1038:1614`) run firmware 4.16.8 too. Compared command by command, their firmware runs the same code as the Apex Pro Gen 3's for everything this tool sends, with the same keys on the same sensors. So everything works on them: key depth and all that's built on it, and changing actuation, rapid tap, bindings and lighting.
 
-On the original Apex Pro, an owner reports that actuation, rapid trigger, rapid tap, lighting, rebinding keys and saving work. Deeper presses, the SteelSeries layer, the volume wheel and protection on it are **experimental**, and so is every change on the Apex Pro TKL: nobody has tried them on a real one yet, and the first such change each time says so. A change that isn't saved goes away when the keyboard is unplugged. Reports from owners of one are welcome.
+On the original Apex Pro, an owner reports that actuation, rapid trigger, rapid tap, lighting, bindings on every layer, protection and saving work. The volume wheel, where a deeper press starts, the SteelSeries layer's key and glow colour, and how long protection lasts are still **experimental** on it, and so is every change on the Apex Pro TKL: nobody has tried them on a real one yet, and the first such change each time says so. A change that isn't saved goes away when the keyboard is unplugged. Reports from owners of one are welcome.
 
 ## Requirements
 

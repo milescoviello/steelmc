@@ -35,17 +35,17 @@ impl Changes {
         }
     }
 
-    pub fn untried(self, payload: &[u8]) -> bool {
+    pub fn untried(self, command: u8) -> bool {
         match self {
-            Changes::PartlyTested => !SEEN_WORKING.iter().any(|seen| payload.starts_with(seen)),
+            Changes::PartlyTested => !SEEN_WORKING.contains(&command),
             Changes::Experimental => true,
             Changes::Tested | Changes::ReadOnly => false,
         }
     }
 }
 
-/// From the report in #130, which doesn't say that bindings on the other two layers were tried.
-const SEEN_WORKING: [&[u8]; 9] = [&[0x3A], &[0x3B], &[0x31], &[0x32], &[0x34], &[0x1A], &[0x1B], &[0x63, 0], &[SAVE]];
+/// From the report in #130.
+const SEEN_WORKING: [u8; 12] = [0x3A, 0x3B, 0x31, 0x32, 0x34, 0x1A, 0x1B, 0x63, 0x4D, 0x35, 0x36, SAVE];
 
 pub const MODELS: [(&str, &str, Changes); 3] = [
     ("1640", "Apex Pro Gen 3", Changes::Tested),
@@ -58,8 +58,8 @@ pub fn experimental_note(model: &str, changes: Changes) -> String {
     let (what, them) = if changes == Changes::PartlyTested {
         (
             format!(
-                "Actuation, rapid trigger, rapid tap, lighting, key bindings and saving work on the {model}, an owner \
-                 reports. Deeper presses, the SteelSeries layer, the volume wheel and protection are experimental."
+                "Nearly every setting works on the {model}, an owner reports. The volume wheel, where a deeper press \
+                 starts, the SteelSeries layer's key and glow colour, and how long protection lasts are experimental."
             ),
             "them",
         )
@@ -225,7 +225,7 @@ impl<L: Link> Keyboard<L> {
                 self.model
             )));
         }
-        if self.changes.untried(payload) {
+        if self.changes.untried(payload[0]) {
             self.link.experimental(&experimental_note(&self.model, self.changes));
         }
         commands::check_write(payload)?;
@@ -761,7 +761,7 @@ mod tests {
 
     #[test]
     fn a_change_warns_only_where_nobody_has_seen_it_work() {
-        let seen: [&[u8]; 8] = [
+        let seen: [&[u8]; 12] = [
             &[0x3A, 1, 4, 255, 0, 0],
             &[0x3B],
             &[0x31, 1, 4, 34, 31],
@@ -769,25 +769,27 @@ mod tests {
             &[0x34, 1, 4, 5],
             &[0x1A, 1],
             &[0x63, 0, 1, 0x39, 0x51, 0x29, 0, 0, 0],
-            &[SAVE, 1],
-        ];
-        let unseen: [&[u8]; 4] = [
-            &[0x60, 0x39],
             &[0x63, 1, 1, 0x39, 0x51, 0x29, 0, 0, 0],
             &[0x63, 2, 1, 0x04, 0x51, 0x29, 0, 0, 0],
             &[0x35, 1, 4, 1],
+            &[0x36, 1, 4, 20],
+            &[SAVE, 1],
+        ];
+        let unseen: [&[u8]; 5] = [
+            &[0x33, 2, 1, 4, 50, 46],
+            &[0x64, 0, 0x61, 0xE9, 0, 0, 0, 0x61, 0xEA, 0, 0, 0],
+            &[0x60, 0x39],
+            &[0x4E, 255, 32, 0],
+            &[0x37, 0xF4, 1, 0, 0],
         ];
         assert_eq!(notes_after("1640", &seen).len(), 0);
         assert_eq!(notes_after("1640", &unseen).len(), 0);
         assert_eq!(notes_after("1610", &seen).len(), 0);
         let notes = notes_after("1610", &unseen);
-        assert_eq!(notes.len(), 4);
-        assert!(
-            notes[0].starts_with("Actuation, rapid trigger, rapid tap, lighting, key bindings and saving work on the"),
-            "{notes:?}"
-        );
+        assert_eq!(notes.len(), 5);
+        assert!(notes[0].starts_with("Nearly every setting works on the Apex Pro, an owner reports."), "{notes:?}");
         let notes = notes_after("1614", &seen);
-        assert_eq!(notes.len(), 8);
+        assert_eq!(notes.len(), 12);
         assert!(notes[0].starts_with("Changing settings on the Apex Pro TKL is experimental."), "{notes:?}");
     }
 }
