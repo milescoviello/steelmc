@@ -1,6 +1,6 @@
 # steelmc
 
-Configure SteelSeries gear on Linux with no vendor software. Not affiliated with SteelSeries.
+A SteelSeries GG alternative for Linux: set up Apex keyboards, Rival and Aerox mice, and Arctis headsets. Actuation, rapid trigger, DPI, lighting, screens, EQ and ChatMix, from an app or the command line. Not affiliated with SteelSeries.
 
 Project page: [milescoviello.com/projects/steelmc](https://milescoviello.com/projects/steelmc/)
 
