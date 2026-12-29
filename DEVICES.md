@@ -203,7 +203,7 @@ A device moves up a level only on a report that shows each setting applied and s
 | Rival 3 Gen 2 | 1038:1870 | experimental | 1.1.6+e57ff6a1 | not yet |
 | Rival 3 Wireless (2.4 GHz mode) | 1038:1830 | experimental | 1.04.0.0 | not yet |
 | Rival 3 Wireless Gen 2 (2.4 GHz mode) | 1038:1872 | experimental | 1.5.0.0 | not yet |
-| Rival 5 | 1038:183c | experimental | 1.0.16+344d4866 | not yet |
+| Rival 5 | 1038:183c | tested | 1.0.16+344d4866 | every setting, on 2026-12-29, firmware 0100 ([#139](https://github.com/milescoviello/steelmc/issues/139)) |
 | Rival 5 Destiny Edition | 1038:183e | experimental | 1.0.16+344d4866 | not yet |
 | Rival 500 | 1038:170e | experimental | not read | not yet |
 | Rival 600 | 1038:1724 | experimental | not read | not yet |

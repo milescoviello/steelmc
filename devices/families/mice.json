@@ -6762,7 +6762,10 @@
     "183c": {
      "interface": 0,
      "name": "Rival 5",
-     "firmware_checked": "1.0.16+344d4866"
+     "firmware_checked": "1.0.16+344d4866",
+     "tested_in": "#139",
+     "tested_on": "2026-12-29",
+     "tested_firmware": "0100"
     },
     "183e": {
      "interface": 0,
