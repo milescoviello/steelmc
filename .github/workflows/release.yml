@@ -116,39 +116,54 @@ jobs:
           DISPLAY=:9 STEELMC_NO_UPDATE_CHECK=1 timeout 10 steelmc || code=$?
           [ "$code" = 124 ] || { echo "the app exited with $code"; exit 1; }
 
+  source:
+    # what openSUSE's Build Service and Copr build from, kept with the run to publish from
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: packaging/obs.sh obs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obs
+          path: obs/
+
   from-source:
-    # the AUR and Copr recipes build this commit, install, and start; what they publish is kept with the run
+    # each recipe builds this commit, installs, and starts
+    needs: source
     strategy:
       fail-fast: false
       matrix:
         include:
           - { recipe: aur, image: "archlinux:latest" }
-          - { recipe: copr, image: "fedora:43" }
+          - { recipe: rpm, image: "fedora:43" }
+          - { recipe: rpm, image: "opensuse/tumbleweed" }
+          - { recipe: deb, image: "debian:13" }
+          - { recipe: deb, image: "ubuntu:26.04" }
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     steps:
-      - name: git
-        run: if command -v pacman; then pacman -Syu --noconfirm git; else dnf install -y git; fi
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: the source, as GitHub serves the tag, or as this commit has it before there is one
+      - name: what the actions need
         run: |
-          git config --global --add safe.directory "$PWD"
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' devices/Cargo.toml)
-          mkdir -p out
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            curl -fsSL -o "out/steelmc-$version.tar.gz" \
-              "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz"
-          else
-            git archive --prefix="steelmc-$version/" -o "out/steelmc-$version.tar.gz" HEAD
-          fi
-          echo "version=$version" >> "$GITHUB_ENV"
+          if command -v pacman; then pacman -Syu --noconfirm git
+          elif command -v zypper; then zypper --non-interactive install git-core tar gzip
+          elif command -v dnf; then dnf install -y git
+          else apt-get update && apt-get install -y git ca-certificates; fi
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: obs
+          path: obs
+      - run: echo "version=$(sed -n 's/^version = "\(.*\)"/\1/p' devices/Cargo.toml)" >> "$GITHUB_ENV"
       - name: build and install the Arch package
         if: matrix.recipe == 'aur'
         run: |
-          cp -r packaging/aur/steelmc packaging/aur/steelmc-git out/
-          mv "out/steelmc-$version.tar.gz" out/steelmc/
+          git config --global --add safe.directory "$PWD"
+          mkdir out && cp -r packaging/aur/steelmc packaging/aur/steelmc-git out/
+          # the AUR's recipe downloads the tag, which isn't there before a release
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            git archive --prefix="steelmc-$version/" -o "out/steelmc/steelmc-$version.tar.gz" HEAD
+          fi
           (. packaging/aur/steelmc/PKGBUILD
            pacman -S --noconfirm --needed base-devel pacman-contrib "${depends[@]}" "${makedepends[@]}")
           # makepkg refuses to run as root
@@ -157,27 +172,42 @@ jobs:
             cd out/steelmc && updpkgsums && makepkg && makepkg --printsrcinfo > .SRCINFO
             cd ../steelmc-git && makepkg --printsrcinfo > .SRCINFO'
           pacman -U --noconfirm out/steelmc/steelmc-"$version"-*.pkg.tar.zst
-          mkdir publish
           for name in steelmc steelmc-git; do
-            install -Dm644 -t "publish/$name" "out/$name"/{PKGBUILD,.SRCINFO,steelmc.install}
+            install -Dm644 -t "aur/$name" "out/$name"/{PKGBUILD,.SRCINFO,steelmc.install}
           done
-      - name: build and install the Fedora package
-        if: matrix.recipe == 'copr'
+      - name: build and install the .rpm
+        if: matrix.recipe == 'rpm'
         run: |
-          dnf install -y rpm-build dnf-plugins-core
-          dnf builddep -y packaging/rpm/steelmc.spec
-          rpmbuild -ba --define "_topdir $PWD/rpmbuild" --define "_sourcedir $PWD/out" packaging/rpm/steelmc.spec
-          dnf install -y rpmbuild/RPMS/x86_64/steelmc-"$version"-*.rpm
-          mkdir publish && cp rpmbuild/SRPMS/*.src.rpm publish/
+          if command -v zypper; then
+            zypper --non-interactive install rpm-build cargo gcc make systemd-rpm-macros systemd udev
+          else
+            dnf install -y rpm-build dnf-plugins-core && dnf builddep -y obs/steelmc.spec
+          fi
+          rpmbuild -bb --define "_topdir $PWD/rpmbuild" --define "_sourcedir $PWD/obs" obs/steelmc.spec
+          if command -v zypper; then
+            zypper --non-interactive install --allow-unsigned-rpm rpmbuild/RPMS/x86_64/steelmc-"$version"-*.rpm
+          else
+            dnf install -y rpmbuild/RPMS/x86_64/steelmc-"$version"-*.rpm
+          fi
+      - name: build and install the .deb
+        if: matrix.recipe == 'deb'
+        run: |
+          mkdir deb && tar -xzf "obs/steelmc-$version.tar.gz" -C deb && cd "deb/steelmc-$version" && mkdir debian
+          for file in ../../obs/debian.*; do cp "$file" "debian/${file##*/debian.}"; done
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get install -y build-essential && apt-get build-dep -y ./
+          dpkg-buildpackage --build=binary --no-sign
+          apt-get install -y ../steelmc_"$version"-1_amd64.deb
       - name: every command starts
         run: |
           for c in arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update steelmc-tray steelmc-audio; do
             "/usr/bin/$c" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
           done
       - uses: actions/upload-artifact@v4
+        if: matrix.recipe == 'aur'
         with:
-          name: ${{ matrix.recipe }}
-          path: publish/
+          name: aur
+          path: aur/
           include-hidden-files: true
           if-no-files-found: error
 

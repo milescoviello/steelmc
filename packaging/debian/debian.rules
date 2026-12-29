@@ -1,0 +1,23 @@
+#!/usr/bin/make -f
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	$(MAKE) TARGETDIR=target
+
+override_dh_auto_test:
+	cargo test --workspace --locked --quiet --target-dir target
+
+override_dh_auto_install:
+	$(MAKE) DESTDIR=$(CURDIR)/debian/steelmc PREFIX=/usr LICDIR=/usr/share/doc/steelmc TARGETDIR=target install
+	mv debian/steelmc/usr/share/doc/steelmc/LICENSE debian/steelmc/usr/share/doc/steelmc/copyright
+
+override_dh_auto_clean:
+
+# debhelper would start the daemons for every user at login
+override_dh_installsystemduser:
+
+# cargo already strips the programs
+override_dh_strip override_dh_dwz:

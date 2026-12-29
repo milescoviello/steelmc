@@ -1,0 +1,24 @@
+Source: steelmc
+Section: utils
+Priority: optional
+Maintainer: milescoviello <miles@milescoviello.com>
+Build-Depends: debhelper-compat (= 13), cargo (>= 1.85), rustc (>= 1.85)
+Standards-Version: 4.7.2
+Homepage: https://github.com/milescoviello/steelmc
+Rules-Requires-Root: no
+
+Package: steelmc
+Architecture: amd64 arm64
+# loaded while it runs, so dpkg-shlibdeps can't find them in the programs
+Depends: ${shlibs:Depends}, ${misc:Depends},
+ libturbojpeg0 | libturbojpeg, libfreetype6, libraqm0, fontconfig,
+ libxkbcommon0, libxkbcommon-x11-0, libegl1, libgl1,
+ libwayland-client0, libwayland-egl1, libwayland-cursor0,
+ libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6
+Recommends: libnotify-bin, pipewire-bin
+Description: Configure SteelSeries mice, keyboards, headsets and more
+ One app and a set of command line tools for SteelSeries gear: key actuation,
+ rapid trigger, bindings and lighting for Apex keyboards and their screens, DPI
+ and buttons for mice, and sidetone, EQ and ChatMix for headsets.
+ .
+ Not affiliated with SteelSeries.
