@@ -1,8 +1,3 @@
-//! steelmc-update: update steelmc the way it was installed. From a git clone it pulls and runs install.sh again. From
-//! a package (.deb, .rpm or Arch) it fetches the newest GitHub release's package for this system, checks it against the
-//! release's SHA256SUMS and installs it with the package manager. From `make install` it fetches the release's source,
-//! builds it with make and runs make install again. It only ever talks to GitHub.
-
 pub mod app;
 mod kind;
 pub mod real;
@@ -17,11 +12,9 @@ pub const REPO: &str = "milescoviello/steelmc";
 pub const API: &str = "https://api.github.com/repos/milescoviello/steelmc/releases/latest";
 const RESTART: &str = "Restart the app, and run apex-analog stop so its daemon starts again on the new code.";
 
-/// Why an update stopped, said to whoever asked for it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Error(pub String);
 
-/// A program that ran: its exit status (None when it couldn't start or was killed) and what it printed.
 #[derive(Debug, Default)]
 pub struct Ran {
     pub status: Option<i32>,
@@ -35,32 +28,21 @@ impl Ran {
     }
 }
 
-/// Everything outside the updater, so tests can stand in for it.
 pub trait World {
-    /// The body of a GET, asking for `accept`.
     fn fetch(&mut self, url: &str, accept: &str) -> Result<Vec<u8>, Error>;
-    /// Runs a program; with `capture` its output is kept, else it goes to the terminal.
     fn run(&mut self, argv: &[String], capture: bool) -> Ran;
     fn say(&mut self, line: &str);
-    /// Asks on the terminal and returns the answer, or None without a terminal.
     fn ask(&mut self, prompt: &str) -> Option<String>;
-    /// Whether a program is on PATH.
     fn which(&self, program: &str) -> bool;
     fn euid(&self) -> u32;
-    /// A new empty folder of its own; the updater removes it when done.
     fn temp_folder(&mut self) -> Result<PathBuf, Error>;
-    /// The machine, in Rust's words (x86_64, aarch64): which build of a package fits it.
     fn arch(&self) -> &'static str;
 }
 
-/// How to run it.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Options {
-    /// Only say whether there's an update.
     pub check_only: bool,
-    /// Don't ask.
     pub yes: bool,
-    /// From the app: ask for the password with pkexec.
     pub graphical: bool,
 }
 
@@ -68,7 +50,6 @@ fn args(words: &[&str]) -> Vec<String> {
     words.iter().map(|w| (*w).to_owned()).collect()
 }
 
-/// As root: sudo from a terminal, pkexec from the app.
 fn elevate(argv: Vec<String>, graphical: bool, world: &dyn World) -> Vec<String> {
     if world.euid() == 0 {
         return argv;
@@ -92,7 +73,6 @@ fn install_package(kind: Kind, path: &Path, graphical: bool, world: &dyn World) 
     elevate(argv, graphical, world)
 }
 
-/// Fetches one asset into `folder` and checks it against the release's SHA256SUMS.
 fn download(name: &str, release: &Release, folder: &Path, world: &mut dyn World) -> Result<PathBuf, Error> {
     let Some(sums) = release.asset("SHA256SUMS") else {
         return Err(Error(
@@ -115,7 +95,6 @@ fn download(name: &str, release: &Release, folder: &Path, world: &mut dyn World)
     Ok(path)
 }
 
-/// From a clone: pull and run install.sh again (or, checking, count the commits waiting).
 fn update_clone(options: Options, root: &Path, world: &mut dyn World) -> Result<i32, Error> {
     let root_arg = root.to_string_lossy().into_owned();
     if options.check_only {
@@ -141,7 +120,6 @@ fn update_clone(options: Options, root: &Path, world: &mut dyn World) -> Result<
     Ok(0)
 }
 
-/// From `make install`: fetch the release's source, build it as this user, then make install as root.
 fn make_install(
     release: &Release,
     root: &Path,
@@ -172,8 +150,6 @@ fn make_install(
     Ok(elevate(args(&["make", "-C", &source, &format!("PREFIX={prefix}"), "install"]), graphical, world))
 }
 
-/// Updates steelmc installed at `root` (`probe` is a file of it the package manager can be asked about), at
-/// `installed` version. 0 when up to date or updated, 10 when checking finds a newer release.
 pub fn update(
     options: Options,
     root: &Path,
@@ -188,6 +164,9 @@ pub fn update(
             return Err(Error(
                 "This is steelmc-git from the AUR: update it with your AUR helper (yay -S steelmc-git, say).".into(),
             ));
+        }
+        Kind::Copr => {
+            return Err(Error("This came from Fedora's Copr: update it with dnf (sudo dnf upgrade steelmc).".into()));
         }
         Kind::Copy if !options.check_only => {
             return Err(Error(format!(
