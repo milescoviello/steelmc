@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The Rival 5** (`1038:183c`) is listed as tested: its owner went through every setting on a real one, and they all work.
 - **Protection** on the Apex Pro Gen 3 and the first Apex Pro and Apex Pro TKL, in the app and as `apex-analog protect`: just after a key fires, the keys around it have to be pressed deeper, so a slip doesn't type.
 - **The first Apex Pro** (`1038:1610`): its owner reports that rebinding a key and saving to the keyboard work too, so those no longer say they haven't been tried. Deeper presses, the SteelSeries layer, the volume wheel and protection still do.
 
