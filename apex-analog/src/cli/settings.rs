@@ -412,7 +412,7 @@ pub fn save(ctx: &mut Context, slot: Option<i64>, yes: bool) -> Result<i32, Erro
     }
     ctx.say(&format!("This writes all the keyboard's current settings to its flash, replacing saved config {slot}."));
     ctx.say(&format!("It sends one command: 09 {slot:02X}. The keyboard's own Save Config menu runs the same code."));
-    if kb.changes.untried(SAVE) {
+    if kb.changes.untried(&[SAVE]) {
         ctx.say(&format!(
             "This hasn't been tried on a real {} yet. Its firmware's save runs the same code as the Apex Pro Gen 3's.",
             kb.model
