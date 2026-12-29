@@ -1,5 +1,6 @@
 use crate::check::{self, Owner};
 use crate::definitions::{Covered, DEDICATED, Definitions, catalog};
+use crate::encode::button_actions;
 use crate::gear::{Gear, remembered};
 use crate::polling;
 use crate::scan::{Found, describe, interfaces, probe_report, report, report_url, report_url_with, scan};
@@ -131,7 +132,11 @@ pub fn describe_setting(name: &str, s: &Json) -> String {
         "color" | "color_split" => "a colour: RRGGBB or a name".to_owned(),
         "reactive_color" => "a colour, or off".to_owned(),
         "action" => "no value".to_owned(),
-        "buttons" => format!("BUTTON=ACTION,..., or default. Buttons: {}", keys("buttons").join(", ")),
+        "buttons" => format!(
+            "BUTTON=ACTION,..., or default; a button left out goes back to its default. Buttons: {}. Actions: {}",
+            keys("buttons").join(", "),
+            button_actions(s)
+        ),
         "eq" => {
             let presets = keys("presets").join(", ");
             let presets = if presets.is_empty() { String::new() } else { format!(", or a preset: {presets}") };

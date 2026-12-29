@@ -1,6 +1,3 @@
-//! What a key does, as the keyboard stores it: a 5-byte record per key and layer. Text in, text out, so what's printed
-//! can be typed back in, and a check on every record before it's sent.
-
 use crate::Error;
 use crate::keys::bind_hids;
 use steelmc_common::py_repr;
@@ -21,9 +18,7 @@ pub const MEDIA: [(u8, &str); 7] = [
 ];
 pub const SIMPLE: [(&str, u8); 5] =
     [("none", 0x00), ("scroll-up", 0x31), ("scroll-down", 0x32), ("tilt-left", 0x33), ("tilt-right", 0x34)];
-/// The keyboard's own functions, as its defaults put them on the SteelSeries layer: (function, when) -> the key they
-/// start on. "When" is 0 on press, 1 while held. Only these can be sent, so they can be moved or put back, never
-/// invented.
+/// Only these can be sent, so the keyboard's own functions can be moved or put back, never invented.
 pub const BUILTINS: [((u8, u8), &str); 9] = [
     ((1, 0), "F9"),
     ((2, 1), "F10"),
@@ -82,7 +77,7 @@ const KEYPAD: [&str; 16] = [
 ];
 const INTERNATIONAL: [&str; 5] = ["int1", "int2", "int3", "int4", "int5"];
 
-/// What a keyboard usage is called in a binding, spelled as aerox spells it, so both tools take the same actions.
+/// Spelled as aerox spells them, so both tools take the same actions.
 pub fn output_key(usage: u8) -> Option<&'static str> {
     named(0x04, &LETTERS, usage)
         .or_else(|| named(0x1E, &DIGITS, usage))
@@ -107,10 +102,15 @@ fn output_usage(name: &str) -> Option<u8> {
     (0..=255).find(|&usage| output_key(usage) == Some(name))
 }
 
-/// A key name in a binding, through its aliases: `control`, `win`, and apex-analog's own names like `lctrl` or `bksp`.
 fn output_alias(name: &str) -> String {
     if let Some((_, to)) = OUTPUT_ALIASES.iter().find(|(from, _)| *from == name) {
         return (*to).to_owned();
+    }
+    if let Some(key) = name.strip_prefix("numpad").map(str::trim_start) {
+        let keypad = if key == "enter" { "kp-enter".to_owned() } else { format!("kp{key}") };
+        if output_usage(&keypad).is_some() {
+            return keypad;
+        }
     }
     bind_hids()
         .find(|(bind, hid)| {
@@ -133,7 +133,7 @@ fn builtin_key(function: u8, when: u8) -> Option<&'static str> {
     BUILTINS.iter().find(|(f, _)| *f == (function, when)).map(|(_, k)| *k)
 }
 
-/// What a key does out of the box on each layer, from the firmware's restore-defaults code.
+/// From the firmware's restore-defaults code.
 pub fn default_binding(layer: u8, hid: u8) -> Record {
     match layer {
         0 => match hid {
@@ -151,12 +151,10 @@ pub fn default_binding(layer: u8, hid: u8) -> Record {
     }
 }
 
-/// What the volume wheel does out of the box: (up, down) on the normal and the SteelSeries layer.
 pub fn default_wheel(layer: u8) -> (Record, Record) {
     if layer == 0 { ([MEDIA_KIND, 0xE9, 0, 0, 0], [MEDIA_KIND, 0xEA, 0, 0, 0]) } else { ([0; 5], [0; 5]) }
 }
 
-/// A binding as the text [`parse_binding`] takes.
 pub fn describe_binding(record: &Record) -> String {
     let (kind, rest) = (record[0], &record[1..]);
     let quiet = |from: usize| record[from..].iter().all(|&b| b == 0);
@@ -188,7 +186,6 @@ fn invalid(message: impl Into<String>) -> Error {
     Error::Invalid(message.into())
 }
 
-/// `esc`, `ctrl+c`, `media:mute`, `mouse4`, `scroll-up`, `builtin:10` or `none`, as the keyboard's 5-byte record.
 pub fn parse_binding(text: &str) -> Result<Record, Error> {
     let t = text.trim().to_lowercase();
     let t = if t == "nothing" { "none".to_owned() } else { t };
@@ -231,7 +228,10 @@ pub fn parse_binding(text: &str) -> Result<Record, Error> {
     }
     let unknown: Vec<&str> = names.iter().filter(|n| output_usage(n).is_none()).map(String::as_str).collect();
     if !unknown.is_empty() {
-        return Err(invalid(format!("Unknown key or action: {}.", unknown.join(", "))));
+        return Err(invalid(format!(
+            "Unknown key or action: {}. Keys look like a, f13, enter, ctrl or numpad8.",
+            unknown.join(", ")
+        )));
     }
     let mut record = [KEYS_KIND, 0, 0, 0, 0];
     for (slot, name) in record[1..].iter_mut().zip(&names) {
@@ -240,7 +240,7 @@ pub fn parse_binding(text: &str) -> Result<Record, Error> {
     Ok(record)
 }
 
-/// `builtin:N` or `builtin:N:W`, numbers only; numbers past a byte can't be a known function either.
+/// Numbers past a byte can't be a known function either, so they clamp.
 fn parse_builtin(t: &str) -> Option<(u8, u8)> {
     let rest = t.strip_prefix("builtin:")?;
     let (function, when) = match rest.split_once(':') {
@@ -257,7 +257,7 @@ fn parse_builtin(t: &str) -> Option<(u8, u8)> {
     Some((byte(function), byte(when)))
 }
 
-/// Splits on `+`, except a `+` at the very end, which is the key itself.
+/// A `+` at the very end is the key itself.
 fn split_plus(t: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut start = 0;
@@ -308,6 +308,10 @@ mod tests {
             check_record(&record).unwrap();
         }
         assert_eq!(parse_binding("LCTRL+Bksp").unwrap(), [0x51, 0xE0, 0x2A, 0, 0]);
+        for (text, same) in [("numpad8", "kp8"), ("numpad enter", "kp-enter"), ("ctrl+numpad+", "ctrl+kp+")] {
+            assert_eq!(parse_binding(text).unwrap(), parse_binding(same).unwrap(), "{text}");
+        }
+        assert!(parse_binding("numpad10").unwrap_err().to_string().starts_with("Unknown key or action: numpad10."));
         assert_eq!(parse_binding("mouse 3").unwrap(), [3, 0, 0, 0, 0]);
         assert_eq!(parse_binding("nothing").unwrap(), [0; 5]);
         assert!(parse_binding("builtin:9").is_err());

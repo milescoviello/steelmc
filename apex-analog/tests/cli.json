@@ -9741,7 +9741,7 @@
    ]
   ],
   "stdout": "",
-  "stderr": "apex-analog: Unknown key or action: nope.\n",
+  "stderr": "apex-analog: Unknown key or action: nope. Keys look like a, f13, enter, ctrl or numpad8.\n",
   "status": 1,
   "files": {},
   "after": {},
