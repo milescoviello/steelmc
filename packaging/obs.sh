@@ -13,14 +13,25 @@ git archive --prefix="$name/" HEAD | tar -x -C "$work"
 (
     cd "$work/$name"
     mkdir .cargo
-    cargo vendor --quiet --locked vendor > .cargo/config.toml
-    printf '\n[net]\noffline = true\n' >> .cargo/config.toml
+    cargo vendor --quiet --locked vendor > /dev/null
+    cat > .cargo/config.toml <<'CONFIG'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+
+[net]
+offline = true
+CONFIG
     # Cargo wants every crate in the lock file to be there, but reads only the manifest of one it doesn't build.
     # Windows' are 60% of the total.
     find vendor/windows* vendor/winapi* -type f \
         ! -name Cargo.toml ! -name .cargo-checksum.json ! -path '*/src/lib.rs' -delete
     # compiled objects, which are for Windows too, don't belong in a source package
     find vendor -type f \( -name '*.o' -o -name '*.a' -o -name '*.lib' \) -delete
+    # with an empty home, so a crate this computer happens to have can't hide one that's missing here
+    CARGO_HOME="$work/cargo-home" cargo fetch --quiet --locked
 )
 tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$committed" -czf "$out/$name.tar.gz" "$name"
 

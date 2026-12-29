@@ -179,7 +179,9 @@ jobs:
         if: matrix.recipe == 'rpm'
         run: |
           if command -v zypper; then
-            zypper --non-interactive install rpm-build cargo gcc make systemd-rpm-macros systemd udev
+            # the image's busybox tools give way to the real ones rpm-build needs
+            zypper --non-interactive install --force-resolution \
+              rpm-build cargo gcc make systemd-rpm-macros systemd udev
           else
             dnf install -y rpm-build dnf-plugins-core && dnf builddep -y obs/steelmc.spec
           fi
