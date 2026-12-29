@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**New**
+
+- **Sound tab** in the app: separate Game and Chat outputs with their balance, an equalizer for the headset and one for its mic, and which output to use. Until now this was only on the command line, as `steelmc-audio`.
+
 ## 0.1.3
 
 Protection for the Apex Pro keyboards, and fixes from the reports people sent in.

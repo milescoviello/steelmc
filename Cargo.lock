@@ -2873,6 +2873,7 @@ dependencies = [
  "eframe",
  "png 0.17.16",
  "serde_json",
+ "steelmc-audio",
  "steelmc-common",
  "steelmc-devices",
  "steelmc-hid",

@@ -49,6 +49,8 @@ Run `steelmc`, or find SteelMC in the application menu.
 
 ![The headset page, with sample data](docs/headset.png)
 
+**Sound:** makes separate Game and Chat outputs, so a game and a voice chat each have their own volume, set by the headset's ChatMix dial or by a slider. It puts an equalizer on the headset and another on its mic, and says where it all plays. It works through PipeWire and changes nothing on the headset. [`steelmc-audio`](audio/README.md) does the same from the command line.
+
 **Other devices:** lists every SteelSeries device plugged in. For the ones the definitions in `devices/` cover, it reads battery, connection and ChatMix and shows a control for every setting, and says whether its commands were checked against its own firmware. Changes there are experimental. **Check each setting** tries them one at a time with you watching, puts each back, and ends with a report to send, which is how a device moves up in [DEVICES.md](DEVICES.md).
 
 ![Another device's settings, with sample data](docs/devices.png)

@@ -8,7 +8,11 @@ use steelmc_app::mouse::{Call, MouseDevice};
 use steelmc_app::other::guided::Stage;
 use steelmc_app::other::input::at;
 use steelmc_app::other::{GearDevices, Scan};
+use steelmc_app::sound::{Heard, SoundDevice};
 use steelmc_app::{App, Devices, Tab};
+use steelmc_audio::cli::Change;
+use steelmc_audio::control::{Endpoint, Running};
+use steelmc_audio::settings::Settings;
 use steelmc_common::Json;
 
 struct SampleMouse(Value);
@@ -43,6 +47,41 @@ impl HeadsetDevice for SampleHeadset {
     }
 
     fn call(&mut self, _call: &headset::Call) -> Result<(), arctis::Error> {
+        Ok(())
+    }
+}
+
+struct SampleSound;
+
+impl SoundDevice for SampleSound {
+    fn hear(&mut self) -> Result<Heard, String> {
+        let endpoint = |name: &str, description: &str| Endpoint { name: name.into(), description: description.into() };
+        let state = serde_json::json!({
+            "running": true, "output": "Arctis Nova 7", "mix": "dial", "game": 100, "chat": 65, "note": ""
+        });
+        Ok(Heard {
+            settings: Settings {
+                on: true,
+                eq: Some(steelmc_audio::eq::OUTPUT_PRESETS[1].1),
+                mic_eq: Some(steelmc_audio::eq::MIC_PRESETS[1].1),
+                ..Settings::default()
+            },
+            running: Some(Running { pid: 1, state: Some(state) }),
+            outputs: vec![endpoint("nova", "Arctis Nova 7"), endpoint("speakers", "Speakers")],
+            mics: vec![endpoint("nova_mic", "Arctis Nova 7 microphone")],
+            at_login: true,
+        })
+    }
+
+    fn turn(&mut self, _on: bool) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn change(&mut self, _change: Change) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn start_at_login(&mut self, _on: bool) -> Result<(), String> {
         Ok(())
     }
 }
@@ -167,7 +206,7 @@ fn recorded_device(name: &str) -> Value {
 
 type Shot = (&'static str, fn(&mut App));
 
-const SHOTS: [Shot; 14] = [
+const SHOTS: [Shot; 15] = [
     ("sample-mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -203,6 +242,7 @@ const SHOTS: [Shot; 14] = [
         }
     }),
     ("sample-headset.png", |app| app.tab = Tab::Headset),
+    ("sample-sound.png", |app| app.tab = Tab::Sound),
     ("sample-devices.png", |app| app.tab = Tab::Other),
     ("sample-devices-rival.png", |app| {
         let rival = app.other.found.first().cloned();
@@ -294,6 +334,7 @@ fn main() -> eframe::Result {
                 keyboard: Box::new(SampleKeyboard(at(&ordered_device("keyboard.json"), "keyboard").clone())),
                 screen: Box::new(SampleScreen),
                 headset: Box::new(SampleHeadset(recorded_device("headset.json"))),
+                sound: Box::new(SampleSound),
                 gear: Box::new(SampleGear(ordered_device("devices.json"))),
                 updates: Box::new(NoUpdate),
                 remembered: Box::new(|pid| {
