@@ -36,7 +36,7 @@ impl SoundPage {
         };
         let [mix, place] = halves(columns[0]);
         at(ui, mix, |ui| well(ui, mix.size(), Some("Game and Chat"), |ui| self.game_and_chat(ui)));
-        at(ui, place, |ui| well(ui, place.size(), Some("Where it plays"), |ui| self.places(ui)));
+        at(ui, place, |ui| well(ui, place.size(), Some("Output and microphone"), |ui| self.places(ui)));
         let [output, mic] = halves(columns[1]);
         for (rect, title, side) in [(output, "Equalizer", Side::Output), (mic, "Microphone equalizer", Side::Mic)] {
             at(ui, rect, |ui| well(ui, rect.size(), Some(title), |ui| self.show_equalizer(ui, side)));

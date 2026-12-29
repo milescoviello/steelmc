@@ -192,8 +192,11 @@ impl SoundPage {
         self.content = true;
         self.retry = false;
         self.on = settings.on && heard.running.is_some();
-        self.show_running(heard.running.as_ref().and_then(|r| r.state.as_ref()), settings.balance);
         // a slider being dragged would jump back to what was last saved
+        if !self.held {
+            self.balance = i64::from(settings.balance);
+        }
+        self.show_running(heard.running.as_ref().and_then(|r| r.state.as_ref()));
         if self.held {
             return;
         }
@@ -201,12 +204,11 @@ impl SoundPage {
         offer(&mut self.output, &heard.outputs, settings.output.as_ref());
         offer(&mut self.mic, &heard.mics, settings.mic.as_ref());
         self.mix = settings.mix;
-        self.balance = i64::from(settings.balance);
         self.output_eq.show(settings.eq.as_ref());
         self.mic_eq.show(settings.mic_eq.as_ref());
     }
 
-    fn show_running(&mut self, state: Option<&Value>, balance: i8) {
+    fn show_running(&mut self, state: Option<&Value>) {
         let field = |key: &str| state.and_then(|s| s.get(key));
         let playing = field("running") == Some(&Value::Bool(true));
         let output = field("output").and_then(Value::as_str).unwrap_or_default();
@@ -227,16 +229,18 @@ impl SoundPage {
         self.mix_text = match mixer {
             Some("the headset") => "This headset mixes them itself: turn its dial.".to_owned(),
             Some("dial") => {
-                let percent = |key: &str| field(key).and_then(Value::as_u64).unwrap_or(0);
-                format!("Set by the headset's dial: Game {}%, Chat {}%", percent("game"), percent("chat"))
+                let percent = |key: &str| field(key).and_then(Value::as_i64).unwrap_or(0);
+                let (game, chat) = (percent("game"), percent("chat"));
+                self.balance = chat - game;
+                format!("Set by the headset's dial: Game {game}%, Chat {chat}%")
             }
-            _ if self.held => self.balance_text(),
-            _ => balance_text(balance),
+            _ => self.balance_text(),
         };
     }
 
     fn balance_text(&self) -> String {
-        balance_text(self.balance_to_save())
+        let mix = Mix::from_balance(self.balance_to_save());
+        format!("Game {}%, Chat {}%", mix.game, mix.chat)
     }
 
     fn balance_to_save(&self) -> i8 {
@@ -322,11 +326,6 @@ impl SoundPage {
             Side::Mic => Change::MicEq(bands),
         });
     }
-}
-
-fn balance_text(balance: i8) -> String {
-    let mix = Mix::from_balance(balance);
-    format!("Game {}%, Chat {}%", mix.game, mix.chat)
 }
 
 fn offer(choice: &mut Choice<Option<String>>, endpoints: &[Endpoint], chosen: Option<&String>) {

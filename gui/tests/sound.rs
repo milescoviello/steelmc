@@ -88,6 +88,7 @@ fn it_says_where_it_plays_and_leaves_the_balance_to_a_dial() {
     let (page, _) = page(on(), Some(playing(&json!({"mix": "dial", "game": 100, "chat": 40}))));
     assert_eq!((page.title.as_str(), page.on, page.balance_enabled), ("Playing to Arctis Nova 7", true, false));
     assert_eq!(page.mix_text, "Set by the headset's dial: Game 100%, Chat 40%");
+    assert_eq!(page.balance, -60, "the slider sits where the dial is");
 
     let (page, _) = self::page(on(), Some(playing(&json!({"mix": "the headset"}))));
     assert_eq!(
