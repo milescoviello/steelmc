@@ -93,8 +93,8 @@ impl KeyboardPage {
             let model = info["model"].as_str().unwrap_or("keyboard");
             self.status.say(
                 format!(
-                    "Bindings, protection and saving are experimental on the {model}: nobody has tried them on a \
-                     real one yet. Unplugging undoes anything not saved."
+                    "Deeper presses, the SteelSeries layer, the wheel and protection are experimental on the {model}: \
+                     nobody has tried them on a real one yet. Unplugging undoes anything not saved."
                 ),
                 "warn",
             );
