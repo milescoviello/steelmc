@@ -29,7 +29,11 @@ CONFIG
     find vendor/windows* vendor/winapi* -type f \
         ! -name Cargo.toml ! -name .cargo-checksum.json ! -path '*/src/lib.rs' -delete
     # compiled objects, which are for Windows too, don't belong in a source package
-    find vendor -type f \( -name '*.o' -o -name '*.a' -o -name '*.lib' \) -delete
+    find vendor -type f \( -name '*.o' -o -name '*.a' -o -name '*.lib' \) -print -delete | cut -d/ -f2 | sort -u |
+        while read -r crate; do
+            # cargo won't build a crate with a file missing from this list
+            sed -i 's/"files":{[^}]*}/"files":{}/' "vendor/$crate/.cargo-checksum.json"
+        done
     # with an empty home, so a crate this computer happens to have can't hide one that's missing here
     CARGO_HOME="$work/cargo-home" cargo fetch --quiet --locked
 )
