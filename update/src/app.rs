@@ -51,7 +51,10 @@ pub fn check_for_app(look: &Look<'_>, world: &mut dyn World) -> Option<String> {
     let mut state = load(state_file);
     let due = state.get("checked").and_then(Json::as_f64).is_none_or(|checked| now - checked >= DAY);
     if due {
-        if matches!(install_kind(look.root, look.probe, world), Kind::Git | Kind::AurGit | Kind::Copr | Kind::Copy) {
+        if matches!(
+            install_kind(look.root, look.probe, world),
+            Kind::Git | Kind::AurGit | Kind::Repository | Kind::Copy
+        ) {
             return None;
         }
         let release = Release::parse(&world.fetch(API, "application/vnd.github+json").ok()?).ok()?;
