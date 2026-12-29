@@ -6,7 +6,7 @@ pub enum Kind {
     Git,
     Deb,
     Rpm,
-    Copr,
+    Repository,
     Arch,
     AurGit,
     Make,
@@ -35,9 +35,8 @@ pub fn install_kind(root: &Path, probe: &Path, world: &mut dyn World) -> Kind {
         if kind == Kind::Arch && owner.is_some_and(|o| o.ends_with("-git")) {
             return Kind::AurGit;
         }
-        // Copr puts its own name on what it builds, and dnf already gets the next version from there
-        if kind == Kind::Rpm && ran.stdout.starts_with("Fedora Copr") {
-            return Kind::Copr;
+        if in_a_repository(kind, &ran.stdout, world) {
+            return Kind::Repository;
         }
         return kind;
     }
@@ -47,4 +46,14 @@ pub fn install_kind(root: &Path, probe: &Path, world: &mut dyn World) -> Kind {
         return Kind::Make;
     }
     Kind::Copy
+}
+
+fn in_a_repository(kind: Kind, vendor: &str, world: &mut dyn World) -> bool {
+    match kind {
+        // Copr and the Build Service put themselves on what they build; the release's own .rpm has no vendor
+        Kind::Rpm => vendor.starts_with("Fedora Copr") || vendor.starts_with("obs://"),
+        Kind::Deb => !world.run(&args(&["apt-cache", "madison", "steelmc"]), true).stdout.trim().is_empty(),
+        Kind::Arch => world.run(&args(&["pacman", "-Si", "steelmc"]), true).ok(),
+        _ => false,
+    }
 }

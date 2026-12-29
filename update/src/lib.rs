@@ -165,8 +165,12 @@ pub fn update(
                 "This is steelmc-git from the AUR: update it with your AUR helper (yay -S steelmc-git, say).".into(),
             ));
         }
-        Kind::Copr => {
-            return Err(Error("This came from Fedora's Copr: update it with dnf (sudo dnf upgrade steelmc).".into()));
+        Kind::Repository => {
+            return Err(Error(
+                "This came from a package repository, so it updates with the rest of the system: run your package \
+                 manager's update."
+                    .into(),
+            ));
         }
         Kind::Copy if !options.check_only => {
             return Err(Error(format!(

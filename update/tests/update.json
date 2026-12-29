@@ -324,9 +324,13 @@
     "which": [
      "pacman"
     ],
-    "pacman": [
+    "pacman -Qo": [
      0,
      "/x is owned by steelmc-git r101-1\n"
+    ],
+    "pacman -Si": [
+     1,
+     ""
     ]
    },
    "typed": null
@@ -370,7 +374,7 @@
   "result": {
    "status": 1,
    "said": [
-    "steelmc-update: This came from Fedora's Copr: update it with dnf (sudo dnf upgrade steelmc)."
+    "steelmc-update: This came from a package repository, so it updates with the rest of the system: run your package manager's update."
    ],
    "asked": [],
    "ran": [
@@ -380,6 +384,133 @@
      "--qf",
      "%{VENDOR}",
      "$PROBE"
+    ]
+   ],
+   "fetched": []
+  }
+ },
+ {
+  "call": "update",
+  "args": {
+   "name": "build-service-rpm",
+   "layout": "plain",
+   "options": {},
+   "installed": "0.1.0",
+   "pages": {},
+   "programs": {
+    "which": [
+     "rpm",
+     "zypper"
+    ],
+    "rpm": [
+     0,
+     "obs://build.opensuse.org/home:example"
+    ]
+   },
+   "typed": null
+  },
+  "result": {
+   "status": 1,
+   "said": [
+    "steelmc-update: This came from a package repository, so it updates with the rest of the system: run your package manager's update."
+   ],
+   "asked": [],
+   "ran": [
+    [
+     "rpm",
+     "-qf",
+     "--qf",
+     "%{VENDOR}",
+     "$PROBE"
+    ]
+   ],
+   "fetched": []
+  }
+ },
+ {
+  "call": "update",
+  "args": {
+   "name": "repository-deb",
+   "layout": "plain",
+   "options": {},
+   "installed": "0.1.0",
+   "pages": {},
+   "programs": {
+    "which": [
+     "dpkg",
+     "apt-get"
+    ],
+    "dpkg": [
+     0,
+     "steelmc: /usr/bin/steelmc-update\n"
+    ],
+    "apt-cache": [
+     0,
+     "   steelmc | 0.1.4-1 | https://download.opensuse.org/repositories/home:/example/Debian_13  Packages\n"
+    ]
+   },
+   "typed": null
+  },
+  "result": {
+   "status": 1,
+   "said": [
+    "steelmc-update: This came from a package repository, so it updates with the rest of the system: run your package manager's update."
+   ],
+   "asked": [],
+   "ran": [
+    [
+     "dpkg",
+     "-S",
+     "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
+    ]
+   ],
+   "fetched": []
+  }
+ },
+ {
+  "call": "update",
+  "args": {
+   "name": "repository-arch",
+   "layout": "plain",
+   "options": {},
+   "installed": "0.1.0",
+   "pages": {},
+   "programs": {
+    "which": [
+     "pacman"
+    ],
+    "pacman -Qo": [
+     0,
+     "/usr/bin/steelmc-update is owned by steelmc 0.1.4-1\n"
+    ],
+    "pacman -Si": [
+     0,
+     "Repository : steelmc\n"
+    ]
+   },
+   "typed": null
+  },
+  "result": {
+   "status": 1,
+   "said": [
+    "steelmc-update: This came from a package repository, so it updates with the rest of the system: run your package manager's update."
+   ],
+   "asked": [],
+   "ran": [
+    [
+     "pacman",
+     "-Qo",
+     "$PROBE"
+    ],
+    [
+     "pacman",
+     "-Si",
+     "steelmc"
     ]
    ],
    "fetched": []
@@ -480,6 +611,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -529,6 +665,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -578,6 +719,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -629,6 +775,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ],
     [
      "sudo",
@@ -696,6 +847,11 @@
      "$PROBE"
     ],
     [
+     "apt-cache",
+     "madison",
+     "steelmc"
+    ],
+    [
      "sudo",
      "dpkg",
      "-i",
@@ -760,6 +916,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ],
     [
      "apt-get",
@@ -829,6 +990,11 @@
      "$PROBE"
     ],
     [
+     "apt-cache",
+     "madison",
+     "steelmc"
+    ],
+    [
      "pkexec",
      "apt-get",
      "install",
@@ -894,6 +1060,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ],
     [
      "sudo",
@@ -962,6 +1133,11 @@
      "$PROBE"
     ],
     [
+     "apt-cache",
+     "madison",
+     "steelmc"
+    ],
+    [
      "sudo",
      "apt-get",
      "install",
@@ -1025,6 +1201,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -1074,6 +1255,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ],
     [
      "sudo",
@@ -1184,6 +1370,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -1243,6 +1434,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -1301,6 +1497,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -1351,6 +1552,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -1410,6 +1616,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ],
     [
      "sudo",
@@ -1705,9 +1916,13 @@
     "which": [
      "pacman"
     ],
-    "pacman": [
+    "pacman -Qo": [
      0,
      "/x is owned by steelmc 1.0-1\n"
+    ],
+    "pacman -Si": [
+     1,
+     ""
     ]
    },
    "typed": null
@@ -1724,6 +1939,11 @@
      "pacman",
      "-Qo",
      "$PROBE"
+    ],
+    [
+     "pacman",
+     "-Si",
+     "steelmc"
     ],
     [
      "sudo",
@@ -1783,6 +2003,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -1834,6 +2059,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2111,6 +2341,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2160,6 +2395,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2209,6 +2449,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2254,6 +2499,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2299,6 +2549,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2378,6 +2633,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2486,6 +2746,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2526,6 +2791,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2566,6 +2836,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2645,9 +2920,13 @@
     "which": [
      "pacman"
     ],
-    "pacman": [
+    "pacman -Qo": [
      0,
      "/x is owned by steelmc-git r101-1\n"
+    ],
+    "pacman -Si": [
+     1,
+     ""
     ]
    },
    "installed": "0.1.0",
@@ -2811,6 +3090,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
@@ -2856,6 +3140,11 @@
      "dpkg",
      "-S",
      "$PROBE"
+    ],
+    [
+     "apt-cache",
+     "madison",
+     "steelmc"
     ]
    ],
    "fetched": [
