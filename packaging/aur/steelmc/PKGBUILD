@@ -1,6 +1,6 @@
 # Maintainer: milescoviello <miles@milescoviello.com>
 pkgname=steelmc
-pkgver=1.0.0
+pkgver=0.1.3
 pkgrel=1
 pkgdesc="Configure SteelSeries mice, keyboards, headsets and more on Linux, with no vendor software"
 arch=('x86_64' 'aarch64')
@@ -16,8 +16,10 @@ optdepends=('kdotool: switch setups by the focused window on KDE (apex-analog au
             'libnotify: low battery notifications (steelmc-tray)'
             'pipewire: Game and Chat outputs and EQ (steelmc-audio)')
 install=steelmc.install
+# with makepkg's LTO, ring's C code comes out in GCC's own format, which Rust's linker can't read
+options=('!lto')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')  # set by updpkgsums once v1.0.0 is tagged
+sha256sums=('SKIP')  # the release workflow fills this in: the tag's checksum isn't known before the tag
 
 prepare() {
     cd "$pkgname-$pkgver"

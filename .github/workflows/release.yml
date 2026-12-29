@@ -116,9 +116,74 @@ jobs:
           DISPLAY=:9 STEELMC_NO_UPDATE_CHECK=1 timeout 10 steelmc || code=$?
           [ "$code" = 124 ] || { echo "the app exited with $code"; exit 1; }
 
+  from-source:
+    # the AUR and Copr recipes build this commit, install, and start; what they publish is kept with the run
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { recipe: aur, image: "archlinux:latest" }
+          - { recipe: copr, image: "fedora:43" }
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - name: git
+        run: if command -v pacman; then pacman -Syu --noconfirm git; else dnf install -y git; fi
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: the source, as GitHub serves the tag, or as this commit has it before there is one
+        run: |
+          git config --global --add safe.directory "$PWD"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' devices/Cargo.toml)
+          mkdir -p out
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            curl -fsSL -o "out/steelmc-$version.tar.gz" \
+              "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz"
+          else
+            git archive --prefix="steelmc-$version/" -o "out/steelmc-$version.tar.gz" HEAD
+          fi
+          echo "version=$version" >> "$GITHUB_ENV"
+      - name: build and install the Arch package
+        if: matrix.recipe == 'aur'
+        run: |
+          cp -r packaging/aur/steelmc packaging/aur/steelmc-git out/
+          mv "out/steelmc-$version.tar.gz" out/steelmc/
+          (. packaging/aur/steelmc/PKGBUILD
+           pacman -S --noconfirm --needed base-devel pacman-contrib "${depends[@]}" "${makedepends[@]}")
+          # makepkg refuses to run as root
+          useradd -m builder && chown -R builder out
+          runuser -u builder -- bash -euc '
+            cd out/steelmc && updpkgsums && makepkg && makepkg --printsrcinfo > .SRCINFO
+            cd ../steelmc-git && makepkg --printsrcinfo > .SRCINFO'
+          pacman -U --noconfirm out/steelmc/steelmc-"$version"-*.pkg.tar.zst
+          mkdir publish
+          for name in steelmc steelmc-git; do
+            install -Dm644 -t "publish/$name" "out/$name"/{PKGBUILD,.SRCINFO,steelmc.install}
+          done
+      - name: build and install the Fedora package
+        if: matrix.recipe == 'copr'
+        run: |
+          dnf install -y rpm-build dnf-plugins-core
+          dnf builddep -y packaging/rpm/steelmc.spec
+          rpmbuild -ba --define "_topdir $PWD/rpmbuild" --define "_sourcedir $PWD/out" packaging/rpm/steelmc.spec
+          dnf install -y rpmbuild/RPMS/x86_64/steelmc-"$version"-*.rpm
+          mkdir publish && cp rpmbuild/SRPMS/*.src.rpm publish/
+      - name: every command starts
+        run: |
+          for c in arctis apex-analog aerox steelmc-devices apex-oled apex-oledd steelmc-update steelmc-tray steelmc-audio; do
+            "/usr/bin/$c" --help >/dev/null || { echo "$c doesn't start"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.recipe }}
+          path: publish/
+          include-hidden-files: true
+          if-no-files-found: error
+
   publish:
     if: github.ref_type == 'tag'
-    needs: [packages, try]
+    needs: [packages, try, from-source]
     runs-on: ubuntu-latest
     permissions:
       contents: write
