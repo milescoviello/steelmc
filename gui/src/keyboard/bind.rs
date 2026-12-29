@@ -1,6 +1,3 @@
-//! Bindings: what a key does normally, while the SteelSeries key is held, or on a deeper press, set on the keyboard
-//! itself. The same keys as actuation, picked on the plate, with a different panel under them.
-
 use super::device::Call;
 use super::plate::key_label;
 use super::words::{BIND_LAYERS, binding_changes, control_label};
@@ -38,7 +35,6 @@ impl KeyboardPage {
         lower_first(BIND_LAYERS[self.bind_layer.index.unwrap_or(0)].0)
     }
 
-    /// Why these can't be bound on this layer, or None.
     fn bind_refusal(&self, names: &[String]) -> Option<String> {
         let layer = self.bind_layer_name();
         if names.is_empty() {
@@ -98,7 +94,6 @@ impl KeyboardPage {
         self.show_changed_bindings();
     }
 
-    /// Where the deeper press starts, when every key picked has it in the same place.
     fn deep_note(&self, names: &[String]) -> String {
         let points: Vec<Option<f64>> =
             names.iter().map(|n| self.settings.get(n).and_then(|k| k["deep"].as_f64())).collect();
@@ -113,7 +108,6 @@ impl KeyboardPage {
         }
     }
 
-    /// Each key changed on the picked layer, with a Remove that puts just that one back.
     fn show_changed_bindings(&mut self) {
         let layer = self.bind_layer_name();
         self.changed_title = format!("Your bindings, {}", self.when());
@@ -148,6 +142,18 @@ impl KeyboardPage {
             self.show_caps();
         }
         self.show_binding_target();
+    }
+
+    pub fn pick_control(&mut self, name: &str) {
+        if self.bindings_enabled {
+            self.set_mode("bindings");
+            self.bind_other.pick(&Some(name.to_owned()));
+            self.other_picked();
+        }
+    }
+
+    pub(super) fn picked_control(&self) -> Option<&str> {
+        self.bind_control.as_deref()
     }
 
     pub fn other_picked(&mut self) {
@@ -206,8 +212,6 @@ impl KeyboardPage {
     }
 }
 
-/// The keys on a layer that don't do what they do out of the box, keys before the wheel, each where it first
-/// appears.
 fn changed_on(bindings: &Json, layer: &str) -> Vec<(String, Json)> {
     let mut entries: Vec<(String, Json)> = Vec::new();
     for table in ["layers", "wheel"] {

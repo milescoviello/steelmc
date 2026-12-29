@@ -158,7 +158,7 @@ impl KeyboardPage {
     ) -> Self {
         let mut deep_depth = Choice::new(std::iter::once(("the bottom (off)".to_owned(), 0.0)));
         deep_depth.items.extend(DEPTHS.iter().map(|mm| (format!("{mm:.1} mm"), *mm)));
-        let mut other = Choice::new(std::iter::once(("Or pick another control".to_owned(), None)));
+        let mut other = Choice::new(std::iter::once(("Or pick the wheel or its button".to_owned(), None)));
         other.items.extend(OTHER_CONTROLS.iter().map(|(label, name)| ((*label).to_owned(), Some((*name).to_owned()))));
         let mut page = KeyboardPage {
             runner,
