@@ -85,3 +85,23 @@ jobs:
           code=0
           STEELMC_NO_UPDATE_CHECK=1 timeout 10 xvfb-run -a root/usr/bin/steelmc || code=$?
           [ "$code" = 124 ] || { echo "the app exited with $code"; exit 1; }
+
+  pictures:
+    # every page with sample data, kept with the run, so a change to the app can be looked at before it's merged
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: a display, a font, and Mesa to draw with
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb fonts-noto-core fontconfig libxkbcommon0 libxkbcommon-x11-0 libegl1 libgl1 \
+            libx11-6 libx11-xcb1 libxcb1 libxcursor1 libxi6 libegl-mesa0 libglx-mesa0 libgl1-mesa-dri
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --locked -p steelmc --example screenshots
+      - run: xvfb-run -a -s "-screen 0 1400x1000x24" timeout 120 target/debug/examples/screenshots pictures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: pictures/
+          if-no-files-found: error
