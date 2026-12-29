@@ -236,8 +236,7 @@ impl KeyboardPage {
                 }
             });
         });
-        muted(ui, "Wheel: volume, press to mute.");
-        muted(ui, "Button: play or pause.");
+        note(ui, "To rebind the wheel or the button under it, click it on the keyboard above.");
     }
 
     pub(super) fn lighting_panel(&mut self, ui: &mut Ui) {

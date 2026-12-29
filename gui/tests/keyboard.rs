@@ -4,9 +4,10 @@ mod support;
 
 use support::keys::{Shared, device_step};
 
+use eframe::egui::{self, Event, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
 use serde_json::{Map, Value, json};
 use steelmc_app::ask::Confirm;
-use steelmc_app::keyboard::plate::IRect;
+use steelmc_app::keyboard::plate::{IRect, NUMPAD_X, UNIT};
 use steelmc_app::keyboard::{KeyboardPage, NameAsk};
 use steelmc_app::other::input::at;
 use steelmc_app::widgets::number::Spin;
@@ -295,4 +296,59 @@ fn protection_shows_on_its_keys_and_is_set_on_the_picked_ones() {
         calls,
         [json!(["set_protection", ["E", "Z"], true, 1.5]), json!(["set_protection", ["E", "Z"], false, null])]
     );
+}
+
+const PLATE_AT: Pos2 = pos2(20.0, 20.0);
+
+fn click(page: &mut KeyboardPage, ctx: &egui::Context, right_of_numpad: f64, down: f64) {
+    let pos = PLATE_AT + vec2(((NUMPAD_X + right_of_numpad) * UNIT) as f32, (down * UNIT) as f32);
+    let button =
+        |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    for event in [Event::PointerMoved(pos), button(true), button(false)] {
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1200.0, 400.0));
+        let input = egui::RawInput { screen_rect: Some(screen), events: vec![event], ..Default::default() };
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| page.show_plate(ui, PLATE_AT, screen, &mut None));
+        });
+    }
+}
+
+#[test]
+fn clicking_the_wheel_or_its_button_picks_it_for_a_binding() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/keyboard.json");
+    let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (mut page, state) = support::keys::page(at(&ordered, "device"));
+    let ctx = egui::Context::default();
+    steelmc_app::theme::apply(&ctx);
+    page.pick(Some(&["W"]));
+
+    for (down, title) in
+        [(0.1, "Wheel up, normally"), (0.5, "Wheel down, normally"), (0.8, "Button under the wheel, normally")]
+    {
+        click(&mut page, &ctx, 3.5, down);
+        assert_eq!((page.mode, page.bind_title.as_str(), page.bind_apply_enabled), ("bindings", title, true));
+        assert_eq!(page.selected_keys().len(), 0);
+    }
+    click(&mut page, &ctx, 3.5, 0.1);
+    page.bind_picker.set_action("media:next");
+    state.lock().unwrap().calls.clear();
+    page.apply_binding();
+    page.pump();
+    assert_eq!(state.lock().unwrap().calls, [json!(["bind", ["WHEEL_UP"], "media:next", "base"])]);
+
+    click(&mut page, &ctx, 0.5, 1.8);
+    assert_eq!((page.bind_title.as_str(), page.selected_keys().len()), ("Num, normally", 1));
+}
+
+#[test]
+fn the_wheel_leaves_the_picked_keys_alone_without_bindings() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/keyboard.json");
+    let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (mut page, state) = support::keys::page(at(&ordered, "device"));
+    state.lock().unwrap().bindings = None;
+    page.refresh();
+    page.pump();
+    page.pick(Some(&["W"]));
+    page.pick_control("WHEEL_UP");
+    assert_eq!((page.mode, page.selected_keys()), ("actuation", vec!["W".to_owned()]));
 }

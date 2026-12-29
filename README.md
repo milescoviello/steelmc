@@ -58,7 +58,7 @@ Run `steelmc`, or find SteelMC in the application menu.
 - Drag across keys to pick several, or drag from an empty spot (beside the keys too) to box them, then set their actuation or rapid trigger and its distance.
 - **Rapid tap**: of two keys held together, the last one pressed wins, for clean strafing. Pairs like A/D W/S.
 - The keyboard's screen is mirrored live. The page chooses what it shows, turn it off, or send it a message.
-- **Bindings** rebinds any key on the keyboard itself, numpad and wheel included, so it works with no software running. Each key has three layers: normally, while the SteelSeries key is held, and on a deeper press.
+- **Bindings** rebinds any key on the keyboard itself, numpad and wheel included, so it works with no software running. Click a key, the wheel or the button under it on the picture to pick it. Each key has three layers: normally, while the SteelSeries key is held, and on a deeper press.
 - Keys bound on the SteelSeries layer glow while it's held, like the keyboard's own; pick the glow colour.
 - A lighting effect can reach the Aerox 9 Wireless too (The mouse too): its zones follow the keyboard's left, middle and right. **Your bindings** lists every change with a Remove button.
 - Shortcuts fire while the SteelSeries key is held and another key is pressed. The keys the keyboard keeps for itself light up red while it is held, and can't be used.

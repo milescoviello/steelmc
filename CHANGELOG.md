@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The volume wheel** and the button under it can be clicked on the app's picture of the keyboard to rebind them. They were only in a list that didn't say so.
 - **The Rival 5** (`1038:183c`) is listed as tested: its owner went through every setting on a real one, and they all work.
 - **Setting a mouse's buttons** takes `numpad8`, `numpad+` and the like for the numpad, which only had names like `kp8`. `steelmc-devices settings` and the message for an unknown name now say what a button can do. `apex-analog bind` takes the numpad names too.
 - **Protection** on the Apex Pro Gen 3 and the first Apex Pro and Apex Pro TKL, in the app and as `apex-analog protect`: just after a key fires, the keys around it have to be pressed deeper, so a slip doesn't type.

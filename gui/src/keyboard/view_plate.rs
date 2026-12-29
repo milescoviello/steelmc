@@ -1,10 +1,8 @@
-//! The whole keyboard on screen, to scale: click a key to pick it, drag across keys to pick them all, or drag from an
-//! empty spot (on the plate or beside it) to box them. Its screen shows what the real one does, live.
-
 use super::KeyboardPage;
 use super::board::Board;
 use super::plate::{IRect, NUMPAD_X, PLATE_HEIGHT, PLATE_WIDTH, UNIT, area};
 use super::screen::{HEIGHT, WIDTH};
+use super::words::control_label;
 use crate::theme::{ACCENT, CAP, EDGE, LIGHT, MUTED};
 use crate::widgets::cap::{Press, paint};
 use crate::widgets::paint::{fill, inset, outline};
@@ -12,7 +10,6 @@ use eframe::egui::{
     Color32, ColorImage, PointerButton, Pos2, Rect, Sense, TextureHandle, TextureOptions, Ui, pos2, vec2,
 };
 
-/// The plate's size on the page.
 pub fn plate_size() -> eframe::egui::Vec2 {
     let px = |v: f64| (v * UNIT).round_ties_even() as f32;
     vec2(px(PLATE_WIDTH), px(PLATE_HEIGHT))
@@ -22,14 +19,12 @@ fn on_page(origin: Pos2, r: IRect) -> Rect {
     Rect::from_min_size(origin + vec2(r.x as f32, r.y as f32), vec2(r.w as f32, r.h as f32))
 }
 
-/// A point on the page, in the plate's own pixels.
 fn on_plate(origin: Pos2, p: Pos2) -> (i32, i32) {
     ((p.x - origin.x).floor() as i32, (p.y - origin.y).floor() as i32)
 }
 
 impl KeyboardPage {
-    /// The plate with its top-left at `origin`; `around` is where a box may start, beside the keys.
-    pub(super) fn show_plate(
+    pub fn show_plate(
         &mut self,
         ui: &mut Ui,
         origin: Pos2,
@@ -39,12 +34,43 @@ impl KeyboardPage {
         if show_board(ui, &mut self.board, origin, around) {
             self.selection_changed();
         }
+        self.show_wheel(ui, origin);
         let screen = on_page(origin, area(NUMPAD_X, 0.0, 3.0, 1.0));
         show_screen(ui, screen, 1.0, self, texture);
     }
+
+    fn show_wheel(&mut self, ui: &Ui, origin: Pos2) {
+        if !self.bindings_enabled {
+            return;
+        }
+        let (wheel, button) = (wheel_rect(origin), wheel_button_rect(origin));
+        let (up, down) = wheel.split_top_bottom_at_fraction(0.5);
+        for (name, rect) in [("WHEEL_UP", up), ("WHEEL_DOWN", down), ("MEDIA_BUTTON", button)] {
+            let response = ui.interact(rect, ui.id().with(name), Sense::click());
+            if self.picked_control() == Some(name) {
+                outline(ui.painter(), rect, 2.0, ACCENT);
+            } else if response.hovered() {
+                outline(ui.painter(), rect, 1.0, ACCENT);
+            }
+            let label = control_label(name).expect("a control the list has");
+            if response.on_hover_text(format!("{label}: click to rebind it")).clicked() {
+                self.pick_control(name);
+            }
+        }
+        if self.picked_control() == Some("WHEEL_PRESS") {
+            outline(ui.painter(), wheel, 2.0, ACCENT);
+        }
+    }
 }
 
-/// The keys, the volume wheel and the button under it, with the pointer picking keys. True when the picks changed.
+fn wheel_rect(origin: Pos2) -> Rect {
+    on_page(origin, area(NUMPAD_X + 3.0, 0.0, 1.0, 0.58))
+}
+
+fn wheel_button_rect(origin: Pos2) -> Rect {
+    on_page(origin, area(NUMPAD_X + 3.0, 0.62, 1.0, 0.38))
+}
+
 pub fn show_board(ui: &mut Ui, board: &mut Board, origin: Pos2, around: Rect) -> bool {
     let enabled = ui.is_enabled();
     let response =
@@ -88,9 +114,8 @@ pub fn show_board(ui: &mut Ui, board: &mut Board, origin: Pos2, around: Rect) ->
     changed
 }
 
-/// The volume wheel, with the ridges of the real one, and the button under it with its printed bar.
 fn paint_wheel(ui: &Ui, origin: Pos2) {
-    let wheel = on_page(origin, area(NUMPAD_X + 3.0, 0.0, 1.0, 0.58));
+    let wheel = wheel_rect(origin);
     fill(ui.painter(), wheel, EDGE);
     let inner = inset(wheel, 2.0, 1.0, 2.0, 1.0);
     fill(ui.painter(), inner, Color32::from_rgb(0x2b, 0x2d, 0x30));
@@ -99,14 +124,13 @@ fn paint_wheel(ui: &Ui, origin: Pos2) {
         fill(ui.painter(), Rect::from_min_size(pos2(inner.left(), y), vec2(inner.width(), 1.0)), LIGHT);
         y += 3.0;
     }
-    let media = on_page(origin, area(NUMPAD_X + 3.0, 0.62, 1.0, 0.38));
+    let media = wheel_button_rect(origin);
     fill(ui.painter(), media, EDGE);
     fill(ui.painter(), inset(media, 1.0, 1.0, 1.0, 2.0), CAP);
     let bar = Rect::from_center_size(pos2(media.center().x.floor(), media.center().y.floor()), vec2(16.0, 2.0));
     fill(ui.painter(), bar, MUTED);
 }
 
-/// What's on the keyboard's screen, black around it, at a whole-number `zoom`, sharp.
 pub(super) fn show_screen(
     ui: &Ui,
     rect: Rect,
