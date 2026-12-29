@@ -1,5 +1,4 @@
-//! The controls, drawn to the app's own look rather than egui's.
-
+pub mod bands;
 pub mod button;
 pub mod cap;
 pub mod check;

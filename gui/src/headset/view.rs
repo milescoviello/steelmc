@@ -1,14 +1,13 @@
-//! The headset page on screen: its state, its settings, and the equalizer.
-
 use super::HeadsetPage;
 use crate::layout::{at, bottom_row, header, page_rect, rows};
+use crate::widgets::bands::bands;
 use crate::widgets::button::Button;
 use crate::widgets::check::checkbox;
 use crate::widgets::choice::combo;
 use crate::widgets::number::slider;
 use crate::widgets::panel::{label, line, muted, note, split, well};
-use arctis::protocol::{EQ_BANDS, MIC_DB};
-use eframe::egui::{Align, Align2, Layout, Rect, Ui, pos2, vec2};
+use arctis::protocol::MIC_DB;
+use eframe::egui::{Align, Layout, Rect, Ui, pos2, vec2};
 
 impl HeadsetPage {
     pub fn show(&mut self, ui: &mut Ui) {
@@ -88,13 +87,8 @@ impl HeadsetPage {
             }
         });
         let area = ui.available_rect_before_wrap();
-        let bands = Rect::from_min_max(area.min, pos2(area.right(), area.bottom() - 38.0));
-        let width = bands.width() / EQ_BANDS.len() as f32;
-        for (i, name) in EQ_BANDS.iter().enumerate() {
-            let column =
-                Rect::from_min_size(pos2(bands.left() + i as f32 * width, bands.top()), vec2(width, bands.height()));
-            self.band(ui, column, i, name);
-        }
+        let sliders = Rect::from_min_max(area.min, pos2(area.right(), area.bottom() - 38.0));
+        bands(ui, sliders, &mut self.bands, &(-100..=100));
         let button = Button::new("Use these bands");
         let used = button.width(ui);
         let place = Rect::from_min_size(pos2(area.right() - used, area.bottom() - 30.0), vec2(used, 30.0));
@@ -102,31 +96,5 @@ impl HeadsetPage {
             self.bands_picked();
         }
         ui.allocate_rect(area, eframe::egui::Sense::hover());
-    }
-
-    /// One band: its value above, the slider, and its frequency below.
-    fn band(&mut self, ui: &mut Ui, column: Rect, i: usize, name: &str) {
-        let font = crate::theme::body_font();
-        let muted_color = crate::theme::MUTED;
-        let value = self.band_label(i);
-        ui.painter().text(
-            pos2(column.center().x, column.top() + 9.0),
-            Align2::CENTER_CENTER,
-            value,
-            font.clone(),
-            muted_color,
-        );
-        ui.painter().text(
-            pos2(column.center().x, column.bottom() - 9.0),
-            Align2::CENTER_CENTER,
-            name,
-            font,
-            muted_color,
-        );
-        let track = Rect::from_min_max(
-            pos2(column.center().x - 9.0, column.top() + 22.0),
-            pos2(column.center().x + 9.0, column.bottom() - 22.0),
-        );
-        at(ui, track, |ui| slider(ui, &mut self.bands[i], -100..=100, true, track.height()));
     }
 }

@@ -4,6 +4,7 @@ pub mod view;
 use crate::ask::{Confirm, Question};
 use crate::other::ON_OTHER_DEVICES;
 use crate::runner::{Apply, Runner};
+use crate::widgets::bands::gain_text;
 use crate::widgets::choice::Choice;
 use crate::widgets::panel::Status;
 use arctis::Error;
@@ -39,7 +40,6 @@ pub enum Call {
 }
 
 impl Call {
-    /// As `[method, args...]`, the way the recordings write calls.
     pub fn to_json(&self) -> Value {
         match self {
             Call::SetSidetone(db) => json!(["set_sidetone", db]),
@@ -116,10 +116,9 @@ impl HeadsetPage {
     }
 
     pub fn band_label(&self, i: usize) -> String {
-        format!("{:+.1}", self.bands[i] as f64 / 10.0)
+        gain_text(self.bands[i])
     }
 
-    /// Apply finished calls, and the ones they start in turn when those finish straight away.
     pub fn pump(&mut self) {
         loop {
             let done = self.runner.finished();

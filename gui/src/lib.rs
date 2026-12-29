@@ -1,5 +1,4 @@
-//! The steelmc app: one window for the SteelSeries devices steelmc supports, with no vendor software. Each page
-//! talks to its device off the GUI thread, because a sleeping device takes seconds to fail.
+//! Each page talks to its device off the GUI thread, because a sleeping device takes seconds to fail.
 
 pub mod ask;
 pub mod font;
@@ -10,6 +9,7 @@ pub mod mouse;
 pub mod other;
 pub mod pick;
 pub mod runner;
+pub mod sound;
 pub mod text;
 pub mod theme;
 pub mod update;
@@ -23,23 +23,21 @@ use keyboard::screen::Screen;
 use mouse::{MouseDevice, MousePage};
 use other::{DevicesPage, GearDevices};
 use runner::Runner;
+use sound::{SoundDevice, SoundPage};
 use theme::{ACCENT, CHASSIS, EDGE, MUTED, TEXT, bold_font};
 use update::UpdateBar;
 use widgets::paint::{fill, text_width};
 
 const TAB_HEIGHT: f32 = 38.0;
 
-/// The devices the window talks to. The real ones, or stand-ins for tests and screenshots.
 pub struct Devices {
     pub mouse: Box<dyn MouseDevice>,
     pub keyboard: Box<dyn KeyboardDevice>,
-    /// The keyboard's screen, through apex-oledd.
     pub screen: Box<dyn Screen>,
     pub headset: Box<dyn HeadsetDevice>,
+    pub sound: Box<dyn SoundDevice>,
     pub gear: Box<dyn GearDevices>,
-    /// What was last set on a product through the Other devices page.
     pub remembered: Box<dyn Fn(&str) -> steelmc_common::Json>,
-    /// Where the update notice learns of new releases.
     pub updates: Box<dyn update::Updates>,
 }
 
@@ -50,6 +48,7 @@ impl Devices {
             keyboard: Box::new(keyboard::device::Analog::find()),
             screen: Box::new(keyboard::screen::Oledd::new()),
             headset: Box::new(headset::device::Arctis9),
+            sound: Box::new(sound::device::Pipewire::here()),
             gear: Box::new(other::device::Steelmc::new()),
             remembered: Box::new(other::device::last_set),
             updates: Box::new(update::Releases),
@@ -57,7 +56,6 @@ impl Devices {
     }
 }
 
-/// Opens a link in the desktop's browser; false when it can't be started.
 fn open_url(url: &str) -> bool {
     match std::process::Command::new("xdg-open").arg(url).spawn() {
         Ok(mut child) => {
@@ -68,30 +66,35 @@ fn open_url(url: &str) -> bool {
     }
 }
 
-/// The pages, in the order of their tabs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     Mouse,
     Keyboard,
     Headset,
+    Sound,
     Other,
 }
 
-const TABS: [(Tab, &str); 4] =
-    [(Tab::Mouse, "Mouse"), (Tab::Keyboard, "Keyboard"), (Tab::Headset, "Headset"), (Tab::Other, "Other devices")];
+const TABS: [(Tab, &str); 5] = [
+    (Tab::Mouse, "Mouse"),
+    (Tab::Keyboard, "Keyboard"),
+    (Tab::Headset, "Headset"),
+    (Tab::Sound, "Sound"),
+    (Tab::Other, "Other devices"),
+];
 
 pub struct App {
     pub mouse: MousePage,
     pub keyboard: KeyboardPage,
     keyboard_drawn: keyboard::view::Drawn,
     pub headset: HeadsetPage,
+    pub sound: SoundPage,
     pub other: DevicesPage,
     pub update_bar: UpdateBar,
     pub tab: Tab,
 }
 
 impl App {
-    /// The window's pages, each with a thread for its device, starting to load straight away.
     pub fn new(ctx: &Context, devices: Devices) -> App {
         theme::apply(ctx);
         let wake = || {
@@ -107,6 +110,7 @@ impl App {
         };
         let mut keyboard = KeyboardPage::new(keys, screen, ask::Confirm::Ask, stream, stream_wake);
         let mut headset = HeadsetPage::new(Runner::thread(devices.headset, wake()), ask::Confirm::Ask);
+        let sound = SoundPage::new(Runner::thread(devices.sound, wake()));
         let runner = Runner::thread(devices.gear, wake());
         let mut other = DevicesPage::new(runner, ask::Confirm::Ask, Box::new(open_url), devices.remembered);
         mouse.refresh();
@@ -117,10 +121,9 @@ impl App {
         let mut update_bar = UpdateBar::new(Runner::thread(devices.updates, wake()), Box::new(update::dismiss), launch);
         update_bar.look();
         let keyboard_drawn = keyboard::view::Drawn::default();
-        App { mouse, keyboard, keyboard_drawn, headset, other, update_bar, tab: Tab::Mouse }
+        App { mouse, keyboard, keyboard_drawn, headset, sound, other, update_bar, tab: Tab::Mouse }
     }
 
-    /// The tab bar, `top` points down (under the update notice, when it's showing).
     fn tabs(&mut self, ui: &mut egui::Ui, top: f32) {
         let bar = Rect::from_min_size(ui.max_rect().min + vec2(0.0, top), vec2(ui.max_rect().width(), TAB_HEIGHT));
         fill(ui.painter(), bar, EDGE);
@@ -161,6 +164,7 @@ impl eframe::App for App {
                 Tab::Mouse => self.mouse.show(ui),
                 Tab::Keyboard => self.keyboard.show(ui, &mut self.keyboard_drawn),
                 Tab::Headset => self.headset.show(ui),
+                Tab::Sound => self.sound.show(ui),
                 Tab::Other => self.other.show(ui),
             });
         });
@@ -173,6 +177,7 @@ impl eframe::App for App {
             self.mouse.tick(self.tab == Tab::Mouse),
             self.keyboard.tick(self.tab == Tab::Keyboard),
             self.headset.tick(self.tab == Tab::Headset),
+            self.sound.tick(self.tab == Tab::Sound),
         ];
         if let Some(at) = next.into_iter().flatten().min() {
             ctx.request_repaint_after(at.saturating_duration_since(std::time::Instant::now()));

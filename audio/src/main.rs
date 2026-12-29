@@ -1,15 +1,11 @@
-//! `steelmc-audio`: Game and Chat outputs balanced by a headset's ChatMix dial, and EQ for the headset's output and
-//! microphone, through PipeWire.
-
 use clap::{Parser, Subcommand};
-use std::path::Path;
-use std::process::{Command, ExitCode, Stdio};
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use steelmc_audio::cli::{self, Change};
+use steelmc_audio::control::{self, Control};
 use steelmc_audio::eq::{self, MIC_PRESETS, OUTPUT_PRESETS};
-use steelmc_audio::pw::Graph;
 use steelmc_audio::runner::{Next, Runner};
 use steelmc_audio::settings::{self, Settings};
 use steelmc_audio::system::{self, Real};
@@ -97,81 +93,40 @@ fn gains(words: &[String], presets: &[(&str, eq::Bands)]) -> Result<Option<eq::B
     if words == ["off"] { Ok(None) } else { eq::parse(words, presets).map(Some) }
 }
 
+fn control() -> Result<Control, String> {
+    std::env::current_exe().map(Control::here).map_err(|e| format!("can't find this program: {e}"))
+}
+
 fn set(change: Result<Change, String>) -> Result<(), String> {
-    let path = settings::path();
-    let (new, said) = cli::change(&Settings::load(&path)?, change?);
-    new.save(&path)?;
-    let running = system::runtime_dir().ok().and_then(|dir| system::runner_pid(&dir)).is_some();
-    println!("{said}{}", if running { "" } else { " It takes effect with `steelmc-audio on`." });
+    let control = control()?;
+    let said = control.change(change?)?;
+    println!("{said}{}", if control.running().is_some() { "" } else { " It takes effect with `steelmc-audio on`." });
     Ok(())
 }
 
 fn status() -> Result<(), String> {
-    let settings = Settings::load(&settings::path())?;
-    let dir = system::runtime_dir()?;
-    let pid = system::runner_pid(&dir);
-    let state = std::fs::read_to_string(dir.join("state.json")).ok().and_then(|t| serde_json::from_str(&t).ok());
-    print!("{}", cli::status(&settings, pid, state.as_ref().filter(|_| pid.is_some())));
+    let control = control()?;
+    let settings = control.load()?;
+    control.runtime.clone()?;
+    let running = control.running();
+    let state = running.as_ref().and_then(|r| r.state.as_ref());
+    print!("{}", cli::status(&settings, running.as_ref().map(|r| r.pid), state));
     Ok(())
 }
 
 fn on() -> Result<(), String> {
-    let path = settings::path();
-    let mut settings = Settings::load(&path)?;
-    settings.on = true;
-    settings.save(&path)?;
-    let dir = system::runtime_dir()?;
-    if system::runner_pid(&dir).is_none() {
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let log = std::fs::File::create(dir.join("log")).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let exe = std::env::current_exe().map_err(|e| format!("can't find this program: {e}"))?;
-        // its own process group, so closing the terminal doesn't end it
-        std::os::unix::process::CommandExt::process_group(
-            Command::new(exe).arg("run").stdin(Stdio::null()).stdout(Stdio::null()).stderr(log),
-            0,
-        )
-        .spawn()
-        .map_err(|e| format!("couldn't start: {e}"))?;
-    }
-    // give it a moment to find the headset, so status says where it plays
-    let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(3) && !reported(&dir) {
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    control()?.turn_on()?;
     status()
 }
 
-/// Whether the running process has said where it plays, or why it can't yet.
-fn reported(dir: &Path) -> bool {
-    std::fs::read_to_string(dir.join("state.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .is_some_and(|s| {
-            s.get("running") == Some(&serde_json::Value::Bool(true)) || s.get("note").is_some_and(|n| n != "")
-        })
-        && system::runner_pid(dir).is_some()
-}
-
 fn off() -> Result<(), String> {
-    let path = settings::path();
-    let mut settings = Settings::load(&path)?;
-    settings.on = false;
-    settings.save(&path)?;
-    let dir = system::runtime_dir()?;
-    let started = Instant::now();
-    while system::runner_pid(&dir).is_some() {
-        if started.elapsed() > Duration::from_secs(5) {
-            return Err("it's still running after 5 s; `steelmc-audio status` shows its process".to_owned());
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    control()?.turn_off()?;
     println!("Off: the Game, Chat and EQ outputs are gone.");
     Ok(())
 }
 
 fn list() -> Result<(), String> {
-    let graph = Graph::parse(&system::output("pw-dump", &[], Duration::from_secs(5))?)?;
-    print!("{}", cli::list(&graph));
+    print!("{}", cli::list(&control::graph()?));
     Ok(())
 }
 
@@ -203,30 +158,11 @@ fn run() -> Result<(), String> {
 }
 
 fn autostart(state: &str) -> Result<(), String> {
-    let config = std::env::var_os("XDG_CONFIG_HOME").filter(|d| !d.is_empty()).map_or_else(
-        || std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"),
-        Into::into,
-    );
-    let path = config.join("autostart/steelmc-audio.desktop");
-    let done = if state == "on" {
-        let exe = std::env::current_exe().map_err(|e| format!("can't find this program: {e}"))?;
-        let entry = format!(
-            "[Desktop Entry]\nType=Application\nName=SteelMC audio\nComment=Game and Chat outputs and EQ\n\
-             Exec={} run\nIcon=audio-headset\nTerminal=false\nNoDisplay=true\n",
-            exe.display()
-        );
-        path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&path, entry))
-    } else {
-        std::fs::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
-    };
-    done.map_err(|e| format!("{}: {e}", path.display()))?;
+    let on = state == "on";
+    control()?.start_at_login(on)?;
     println!(
         "{}",
-        if state == "on" {
-            "It will start at your next login, while it's on."
-        } else {
-            "It won't start at login any more."
-        }
+        if on { "It will start at your next login, while it's on." } else { "It won't start at login any more." }
     );
     Ok(())
 }

@@ -10,6 +10,8 @@ Some headsets report their ChatMix dial but have only one output, so the dial do
 
 ## Use
 
+The app's Sound tab does all of this. From the command line:
+
 ```
 steelmc-audio on               # start it; it stays on until `off`
 steelmc-audio                  # what's on, and where it plays
