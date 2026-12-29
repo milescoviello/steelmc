@@ -16,6 +16,8 @@ optdepends=('kdotool: switch setups by the focused window on KDE (apex-analog au
             'libnotify: low battery notifications (steelmc-tray)'
             'pipewire: Game and Chat outputs and EQ (steelmc-audio)')
 install=steelmc.install
+# with makepkg's LTO, ring's C code comes out in GCC's own format, which Rust's linker can't read
+options=('!lto')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')  # the release workflow fills this in: the tag's checksum isn't known before the tag
 
