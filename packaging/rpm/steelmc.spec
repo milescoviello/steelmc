@@ -74,7 +74,7 @@ modprobe uinput 2>/dev/null || :
 udevadm control --reload-rules 2>/dev/null || :
 
 %files
-%license %{_licensedir}/%{name}/LICENSE
+%license %{_licensedir}/%{name}/
 %doc %{_docdir}/%{name}/
 %{_bindir}/aerox
 %{_bindir}/apex-analog
