@@ -9,6 +9,7 @@
 - A rule for `apex-analog auto` can name the app itself, with `"app"`, and not only a part of its window's title. `apex-analog auto --windows` lists the apps that are open.
 - **Batteries in the tray** has a switch in the app, at the top right. It starts at once and at every login.
 - `steelmc-tray stop` ends the one that's running, and `steelmc-tray autostart status` says whether it starts at login.
+- **Test this device** on the Other devices tab, in plain sight next to the line that says nobody has tried yours. It was called Check each setting, at the bottom.
 
 **Fixed**
 
