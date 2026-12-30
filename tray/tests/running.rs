@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 use steelmc_tray::instance::{become_the_only_one, stop_the_running_one, wait_for_stop};
-use steelmc_tray::login;
+use steelmc_tray::login::{self, AtLogin};
+
+const TRAY: AtLogin = AtLogin { file: "steelmc-tray", name: "SteelMC tray", comment: "Batteries", arguments: " stop" };
 
 fn empty_folder(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("steelmc-tray-{}-{name}", std::process::id()));
@@ -45,8 +47,8 @@ fn starting_at_login_is_one_file_that_comes_and_goes() {
     let folder = empty_folder("login");
     let entry = folder.join("autostart/steelmc-tray.desktop");
     login::turn_off(&entry).unwrap();
-    login::turn_on(&entry, &PathBuf::from("/usr/bin/steelmc-tray")).unwrap();
-    assert!(std::fs::read_to_string(&entry).unwrap().contains("\nExec=/usr/bin/steelmc-tray\n"));
+    login::turn_on(&TRAY, &entry, &PathBuf::from("/usr/bin/steelmc-tray")).unwrap();
+    assert!(std::fs::read_to_string(&entry).unwrap().contains("\nExec=/usr/bin/steelmc-tray stop\n"));
     login::turn_off(&entry).unwrap();
     assert!(!entry.exists());
     let _ = std::fs::remove_dir_all(&folder);

@@ -1,6 +1,8 @@
 use super::{DevicesPage, name_of, pid_of};
 use crate::keyboard::device::{config_file, keep_json};
 use crate::layout::{at, header, page_rect, rows};
+use crate::mouse::view::SETUPS_TIP;
+use crate::widgets::button::Button;
 use crate::widgets::choice::Choice;
 use eframe::egui::Ui;
 use serde_json::{Map, Value};
@@ -43,6 +45,7 @@ pub struct GearTab {
     pub gear: DevicesPage,
     pub pick: Choice<String>,
     kind: &'static str,
+    pub setups_asked: bool,
     devices: Vec<Json>,
     shown: Option<Shown>,
     picks: Picks,
@@ -68,7 +71,7 @@ fn once_for_its_own_page(found: &[Json]) -> Vec<Json> {
 impl GearTab {
     pub fn new(kind: &'static str, gear: DevicesPage, picks: Picks) -> GearTab {
         let pick = Choice { items: Vec::new(), index: None };
-        GearTab { gear: gear.only(kind), pick, kind, devices: Vec::new(), shown: None, picks }
+        GearTab { gear: gear.only(kind), pick, kind, setups_asked: false, devices: Vec::new(), shown: None, picks }
     }
 
     pub fn look(&mut self) {
@@ -110,6 +113,15 @@ impl GearTab {
         Some(self.shows())
     }
 
+    pub fn device(&self) -> (String, String) {
+        let shown = self.pick.index.and_then(|i| self.devices.get(i));
+        shown.map_or_else(Default::default, |device| (pid_of(device), name_of(device)))
+    }
+
+    pub fn show_again(&mut self) {
+        self.gear.show_device(self.gear.current.clone());
+    }
+
     pub fn shows(&self) -> Shows {
         if self.gear.current.is_some() { Shows::TheSettings } else { Shows::ItsOwnPage }
     }
@@ -118,7 +130,13 @@ impl GearTab {
         self.gear.ask_to_save(ui.ctx());
         let (top, body, bottom) = rows(page_rect(ui));
         let title = self.gear.current.as_ref().map(name_of).unwrap_or_default();
-        at(ui, top, |ui| header(ui, Some(&mut self.pick), (&title, ""), false, |_| {}));
+        let (is_a_mouse, mut asked) = (self.kind == "mouse", false);
+        at(ui, top, |ui| {
+            header(ui, Some(&mut self.pick), (&title, ""), false, |ui| {
+                asked = is_a_mouse && Button::new("Setups\u{2026}").show(ui).on_hover_text(SETUPS_TIP).clicked();
+            })
+        });
+        self.setups_asked |= asked;
         at(ui, body, |ui| self.gear.tab_body(ui, self.kind));
         at(ui, bottom, |ui| self.gear.tab_bottom(ui, self.kind));
     }

@@ -165,6 +165,7 @@ pub struct MousePage {
     pub picker: Picker,
     pub save_enabled: bool,
     pub undo_enabled: bool,
+    pub setups_asked: bool,
 }
 
 fn timers() -> Choice<i64> {
@@ -224,6 +225,7 @@ impl MousePage {
             picker: Picker::new(&ACTION_KINDS, KEY_PRESETS[0]),
             save_enabled: false,
             undo_enabled: false,
+            setups_asked: false,
         }
     }
 

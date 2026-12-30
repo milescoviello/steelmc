@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["aerox", "apex-analog", "apex-oled", "arctis", "audio", "common", "devices", "gui", "hid", "keymap", "tray", "update"]
+members = ["aerox", "apex-analog", "apex-oled", "arctis", "audio", "common", "devices", "focus", "gui", "hid", "keymap", "setups", "tray", "update"]
 
 [workspace.package]
 version = "0.1.6"
@@ -14,8 +14,10 @@ clap = { version = "4.5", default-features = false, features = ["std", "derive",
 libc = "0.2"
 serde_json = "1"
 steelmc-common = { path = "common" }
+steelmc-focus = { path = "focus" }
 steelmc-hid = { path = "hid" }
 steelmc-keymap = { path = "keymap" }
+steelmc-setups = { path = "setups" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

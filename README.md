@@ -110,7 +110,7 @@ Experimental means the commands come from the device's own firmware or from how 
 
 ![W, A, S and D picked for a stick](docs/controller.png)
 
-**Mouse.** Rebind any button, and set the DPI steps, polling rate, sleep time and lighting.
+**Mouse.** Rebind any button, and set the DPI steps, polling rate, sleep time and lighting. Save setups and pick which app or game gets which, with or without a SteelSeries keyboard.
 
 ![The mouse page](docs/mouse.png)
 

@@ -6,7 +6,6 @@ use apex_analog::mapping::{MacroEvent, play_macro};
 use apex_analog::midi::MidiOut;
 use apex_analog::profile::KeySource;
 use apex_analog::vdev::{SharedKeys, VirtualDevice};
-use apex_analog::window::Window;
 use apex_analog::{Direct, Error, Keyboard, Link};
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -17,6 +16,7 @@ use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use steelmc_focus::Window;
 use steelmc_hid::uinput::Capabilities;
 use steelmc_hid::{Replay, Transport, fixtures};
 

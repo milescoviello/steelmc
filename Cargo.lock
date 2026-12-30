@@ -189,6 +189,7 @@ dependencies = [
  "sha1_smol",
  "signal-hook",
  "steelmc-common",
+ "steelmc-focus",
  "steelmc-hid",
  "steelmc-keymap",
 ]
@@ -2877,8 +2878,10 @@ dependencies = [
  "steelmc-audio",
  "steelmc-common",
  "steelmc-devices",
+ "steelmc-focus",
  "steelmc-hid",
  "steelmc-keymap",
+ "steelmc-setups",
  "steelmc-update",
 ]
 
@@ -2909,6 +2912,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "steelmc-focus"
+version = "0.1.6"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "steelmc-hid"
 version = "0.1.6"
 dependencies = [
@@ -2925,6 +2935,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "steelmc-setups"
+version = "0.1.6"
+dependencies = [
+ "aerox",
+ "serde_json",
+ "steelmc-common",
+ "steelmc-devices",
+ "steelmc-focus",
+ "steelmc-hid",
+]
+
+[[package]]
 name = "steelmc-tray"
 version = "0.1.6"
 dependencies = [
@@ -2934,7 +2956,9 @@ dependencies = [
  "ksni",
  "steelmc-common",
  "steelmc-devices",
+ "steelmc-focus",
  "steelmc-hid",
+ "steelmc-setups",
 ]
 
 [[package]]

@@ -1,0 +1,19 @@
+[package]
+name = "steelmc-setups"
+description = "A mouse's saved setups, and which app gets which"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+aerox = { path = "../aerox" }
+serde_json.workspace = true
+steelmc-common.workspace = true
+steelmc-devices = { path = "../devices" }
+steelmc-focus.workspace = true
+steelmc-hid.workspace = true
+
+[lints]
+workspace = true

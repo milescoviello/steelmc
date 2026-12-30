@@ -8,8 +8,9 @@ use steelmc_devices::System;
 use steelmc_devices::definitions::Definitions;
 use steelmc_tray::alerts::Alerts;
 use steelmc_tray::batteries::{Aerox9, Arctis9, Covered, Reading, Source};
+use steelmc_tray::login::AtLogin;
 use steelmc_tray::view::{icon, lines};
-use steelmc_tray::{instance, login};
+use steelmc_tray::{instance, login, mouse_apps};
 
 #[derive(Parser)]
 #[command(
@@ -37,7 +38,20 @@ enum Action {
     },
     /// stop the one that's running
     Stop,
+    /// give each mouse the setup its app has in SteelMC, whenever another app comes to the front
+    MouseApps {
+        /// on: now and at every login. off: neither. Without either it runs here
+        #[arg(value_parser = ["on", "off", "status"])]
+        state: Option<String>,
+    },
 }
+
+const TRAY: AtLogin = AtLogin {
+    file: "steelmc-tray",
+    name: "SteelMC tray",
+    comment: "Battery of SteelSeries wireless devices",
+    arguments: "",
+};
 
 struct Tray {
     lines: Vec<String>,
@@ -117,11 +131,11 @@ fn finish(done: std::io::Result<String>) -> ExitCode {
 }
 
 fn autostart(state: &str) -> std::io::Result<String> {
-    let entry = login::entry_path();
+    let entry = login::entry_path(&TRAY);
     let named = |e: std::io::Error| std::io::Error::new(e.kind(), format!("{}: {e}", entry.display()));
     match state {
         "on" => {
-            login::turn_on(&entry, &std::env::current_exe()?).map_err(named)?;
+            login::turn_on(&TRAY, &entry, &std::env::current_exe()?).map_err(named)?;
             Ok("It will start at your next login.".to_owned())
         }
         "off" => {
@@ -133,7 +147,7 @@ fn autostart(state: &str) -> std::io::Result<String> {
 }
 
 fn stop() -> std::io::Result<String> {
-    let stopped = instance::stop_the_running_one(&instance::socket_path())?;
+    let stopped = instance::stop_the_running_one(&instance::socket_path(TRAY.file))?;
     Ok(if stopped { "Stopped." } else { "It isn't running." }.to_owned())
 }
 
@@ -142,6 +156,8 @@ fn main() -> ExitCode {
     match &args.command {
         Some(Action::Autostart { state }) => return finish(autostart(state)),
         Some(Action::Stop) => return finish(stop()),
+        Some(Action::MouseApps { state: None }) => return finish(mouse_apps::run()),
+        Some(Action::MouseApps { state: Some(state) }) => return finish(mouse_apps::turn(state)),
         None => {}
     }
     let mut sources: Vec<Box<dyn Source>> = vec![
@@ -156,7 +172,7 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    let socket = instance::socket_path();
+    let socket = instance::socket_path(TRAY.file);
     match instance::become_the_only_one(&socket) {
         Ok(Some(listener)) => {
             std::thread::spawn(move || {

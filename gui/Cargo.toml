@@ -23,8 +23,10 @@ serde_json.workspace = true
 steelmc-audio = { path = "../audio" }
 steelmc-devices = { path = "../devices" }
 steelmc-common.workspace = true
+steelmc-focus.workspace = true
 steelmc-hid.workspace = true
 steelmc-keymap.workspace = true
+steelmc-setups.workspace = true
 steelmc-update = { path = "../update" }
 
 [dev-dependencies]
