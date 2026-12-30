@@ -3,7 +3,7 @@ resolver = "3"
 members = ["aerox", "apex-analog", "apex-oled", "arctis", "audio", "common", "devices", "focus", "gui", "hid", "keymap", "setups", "tray", "update"]
 
 [workspace.package]
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
