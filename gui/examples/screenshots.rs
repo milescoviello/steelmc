@@ -2,6 +2,7 @@ use eframe::egui::{self, Context, UserData, ViewportCommand};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use steelmc_app::headset::{self, HeadsetDevice};
 use steelmc_app::keyboard::device::{Call as KeyCall, KeyboardDevice, KeyboardError, Reading};
 use steelmc_app::keyboard::screen::Screen;
@@ -130,12 +131,19 @@ impl GearDevices for SampleGear {
     }
 }
 
+static ISO: AtomicBool = AtomicBool::new(false);
+
 struct SampleKeyboard(Json);
 
 impl KeyboardDevice for SampleKeyboard {
     fn read(&mut self) -> Result<Reading, KeyboardError> {
         let mut data: Value = serde_json::from_str(&self.0.dumps()).expect("JSON");
         data.as_object_mut().expect("an object").remove("bindings");
+        if ISO.load(Ordering::Relaxed) {
+            let keys = data["info"]["keys"].as_object_mut().expect("the keys");
+            let key = keys.remove("\\").expect("an ANSI board");
+            keys.extend(["#", "ISO\\"].map(|name| (name.to_owned(), key.clone())));
+        }
         let keys = data["info"]["keys"].as_object().expect("the keys").keys();
         let protection = keys.map(|k| {
             let on = ["Q", "W", "CAPS", "LSHIFT"].contains(&k.as_str());
@@ -235,7 +243,7 @@ type Shot = (&'static str, fn(&mut App));
 
 const APPS_WINDOW: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(860.0, 560.0) };
 
-const SHOTS: [Shot; 17] = [
+const SHOTS: [Shot; 18] = [
     ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -279,6 +287,16 @@ const SHOTS: [Shot; 17] = [
         if let Some(apps) = app.keyboard.apps.as_mut() {
             apps.shown = false;
         }
+    }),
+    ("sample-keyboard-iso.png", |app| {
+        ISO.store(true, Ordering::Relaxed);
+        app.keyboard.refresh();
+        while !app.keyboard.settings.contains_key("ISO\\") {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.keyboard.pump();
+        }
+        app.keyboard.pick(Some(&["ENTER", "ISO\\"]));
+        app.keyboard.show_depths(serde_json::json!({"#": 3.2}).as_object().expect("an object"));
     }),
     ("headset.png", |app| app.tab = Tab::Headset),
     ("sample-headset-off.png", |app| app.headset.show_status(&serde_json::json!({"ready": false}))),

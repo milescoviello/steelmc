@@ -1,25 +1,20 @@
-//! Lighting that follows the keys: a glow with depth, ripples, and the drawing every effect shares.
-
 use crate::curve::TRAVEL_MM;
 use crate::press::Tracker;
 use crate::{Error, Keyboard, Link};
 
 pub type Board = Keyboard<Box<dyn Link>>;
 pub type Rgb = [u8; 3];
-/// Colours per key, in the order they're sent.
 pub type Colors = Vec<(String, Rgb)>;
 
-/// Something that lights the keyboard while the keys are read.
 pub trait Lighting {
     fn start(&mut self, kb: &mut Board) -> Result<(), Error>;
     fn update(&mut self, kb: &mut Board, depths: &[(&'static str, f64)], now: f64) -> Result<(), Error>;
-    /// Puts the normal lighting back.
     fn stop(&mut self, kb: &mut Board) -> Result<(), Error> {
         clear(kb)
     }
 }
 
-/// The keyboard's normal lighting back. A keyboard that went away has its lighting reset anyway.
+/// A keyboard that went away has its lighting reset anyway.
 pub fn clear(kb: &mut Board) -> Result<(), Error> {
     match kb.clear_colors() {
         Ok(()) | Err(Error::Disconnected(_)) => Ok(()),
@@ -38,23 +33,20 @@ fn put<T>(list: &mut Vec<(String, T)>, key: &str, value: T) {
     }
 }
 
-/// A colour at a share of its brightness.
 pub fn scale(color: Rgb, amount: f64) -> Rgb {
     let amount = amount.clamp(0.0, 1.0);
     color.map(|c| (f64::from(c) * amount) as u8)
 }
 
-/// Green at the bottom of a meter, through yellow, to red at the top.
 pub fn meter_color(t: f64) -> Rgb {
     if t < 0.6 { [(255.0 * t / 0.6) as u8, 200, 0] } else { [255, (200.0 * (1.0 - (t - 0.6) / 0.4)) as u8, 0] }
 }
 
-/// Blue for rarely used, through magenta and red, to yellow for most used.
 pub fn heat_color(t: f64) -> Rgb {
     if t < 0.5 { [(510.0 * t) as u8, 0, (255.0 * (1.0 - 2.0 * t)) as u8] } else { [255, (400.0 * (t - 0.5)) as u8, 0] }
 }
 
-/// Where each key sits on an ANSI board, in key widths, for effects that move across the keyboard.
+/// Covers ANSI and ISO boards: `Canvas::draw` leaves out the keys a board doesn't have.
 pub fn positions() -> Vec<(&'static str, (f64, f64))> {
     let mut out = Vec::new();
     let mut place = |y: f64, x: f64, names: &[&'static str]| {
@@ -76,8 +68,10 @@ pub fn positions() -> Vec<(&'static str, (f64, f64))> {
     place(2.25, 15.25, &["DELETE", "END", "PGDN"]);
     place(3.25, 0.4, &["CAPS"]);
     place(3.25, 1.75, &["A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'"]);
+    place(3.25, 12.75, &["#"]);
     place(3.25, 13.4, &["ENTER"]);
     place(4.25, 0.6, &["LSHIFT"]);
+    place(4.25, 1.25, &["ISO\\"]);
     place(4.25, 2.25, &["Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"]);
     place(4.25, 13.4, &["RSHIFT"]);
     place(4.25, 16.25, &["UP"]);
@@ -99,7 +93,6 @@ pub fn positions() -> Vec<(&'static str, (f64, f64))> {
     out
 }
 
-/// Each key glows with how far it's pressed, and fades after it's let go.
 pub struct Glow {
     color: Rgb,
     base: Rgb,
@@ -115,7 +108,6 @@ impl Glow {
         Glow { color, base, fade, period: 1.0 / 30.0, levels: Vec::new(), shown: Vec::new(), last: 0.0 }
     }
 
-    /// The new brightness of each key: its depth, or what's left of its fade.
     fn level(&mut self, key: &str, mm: f64, elapsed: f64) -> f64 {
         let mut level = mm / TRAVEL_MM;
         if self.fade > 0.0 {
@@ -154,15 +146,13 @@ impl Lighting for Glow {
     }
 }
 
-/// Leaves the keyboard's normal lighting alone: a pressed key glows brighter the deeper it goes, then goes back to
-/// normal. The firmware can only release every key at once, so letting go of one releases them all and re-sends the
-/// ones still held.
+/// The firmware can only release every key at once, so letting go of one releases them all and re-sends the ones still
+/// held.
 pub struct GlowOverNormal {
     glow: Glow,
 }
 
 impl GlowOverNormal {
-    /// Brightness of the lightest touch, as a share of the colour.
     const FLOOR: f64 = 0.25;
 
     pub fn new(color: Rgb, fade: f64) -> GlowOverNormal {
@@ -204,7 +194,6 @@ impl Lighting for GlowOverNormal {
     }
 }
 
-/// Drawing shared by the effects: keys an effect leaves out go dark, or back to normal with `keep`.
 pub struct Canvas {
     keep: bool,
     base: Rgb,
@@ -226,7 +215,6 @@ impl Canvas {
         if self.keep { kb.clear_colors() } else { kb.set_all_colors(self.base[0], self.base[1], self.base[2]) }
     }
 
-    /// The time since the last frame, when it's time for another.
     pub fn due(&mut self, now: f64) -> Option<f64> {
         let elapsed = now - self.last;
         if elapsed < self.period {
@@ -237,6 +225,7 @@ impl Canvas {
     }
 
     pub fn draw(&mut self, kb: &mut Board, mut wanted: Colors, now: f64) -> Result<(), Error> {
+        wanted.retain(|(key, _)| kb.has_key(key));
         let gone: Vec<String> =
             self.shown.iter().map(|(k, _)| k.clone()).filter(|k| get(&wanted, k).is_none()).collect();
         let mut changes: Colors = Vec::new();
@@ -268,7 +257,6 @@ impl Canvas {
     }
 }
 
-/// Pressing a key sends a wave across the keyboard. Pressing faster makes it stronger.
 pub struct Ripple {
     canvas: Canvas,
     color: Rgb,

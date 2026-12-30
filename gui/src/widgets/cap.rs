@@ -3,7 +3,7 @@ use crate::theme::{
     ACCENT, ACCENT_DIM, CAP, CAP_HOVER, CAP_LIP, EDGE, INERT, INERT_TEXT, LIGHT, MUTED, OFF, OFF_TEXT, TEXT, WARN,
     small_size, tiny_size,
 };
-use eframe::egui::{Align2, Color32, FontId, Rect, Response, Sense, Ui, WidgetInfo, WidgetType, pos2, vec2};
+use eframe::egui::{Align2, Color32, FontId, Painter, Rect, Response, Sense, Ui, WidgetInfo, WidgetType, pos2, vec2};
 
 pub const TRAVEL_MM: f64 = 4.0;
 
@@ -45,7 +45,7 @@ pub fn keycap(ui: &mut Ui, rect: Rect, cap: &Cap, checked: bool) -> Response {
     response.widget_info(|| WidgetInfo::selected(WidgetType::Button, enabled, checked, &cap.title));
     let look =
         Press { hovered: response.hovered(), down: response.is_pointer_button_down_on(), focus: response.has_focus() };
-    paint(ui, rect, cap, checked, look, enabled);
+    paint(ui, rect, None, cap, checked, look, enabled);
     if cap.tip.is_empty() { response } else { response.on_hover_text(&cap.tip) }
 }
 
@@ -56,41 +56,72 @@ pub struct Press {
     pub focus: bool,
 }
 
-pub fn paint(ui: &Ui, rect: Rect, cap: &Cap, checked: bool, press: Press, enabled: bool) {
+pub fn paint(ui: &Ui, body: Rect, ledge: Option<Rect>, cap: &Cap, checked: bool, press: Press, enabled: bool) {
+    let sunk = checked || press.down || cap.fired();
+    let draw = |p: &Painter, rect: Rect| {
+        if cap.inert {
+            fill(p, rect, EDGE);
+            fill(p, inset(rect, 1.0, 1.0, 1.0, 1.0), INERT);
+        } else {
+            paint_cap(p, rect, cap, sunk, press, enabled);
+            if checked {
+                outline(p, inset(rect, 0.0, 0.0, 1.0, 1.0), 2.0, if enabled { ACCENT } else { LIGHT });
+            } else if press.focus {
+                outline(p, rect, 1.0, ACCENT);
+            }
+        }
+    };
+    match ledge {
+        None => draw(ui.painter(), body),
+        Some(ledge) => {
+            let whole = body.union(ledge);
+            let (top, _) = whole.split_top_bottom_at_y(ledge.bottom());
+            let (_, bottom) = body.split_top_bottom_at_y(ledge.bottom());
+            for part in [top, bottom] {
+                draw(&ui.painter().with_clip_rect(part.intersect(ui.clip_rect())), whole);
+            }
+            let (edge, width) = match (checked && !cap.inert, enabled) {
+                (true, true) => (ACCENT, 2.0),
+                (true, false) => (LIGHT, 2.0),
+                _ => (EDGE, 1.0),
+            };
+            let corner = pos2(body.left(), ledge.bottom());
+            fill(
+                ui.painter(),
+                Rect::from_min_max(pos2(ledge.left(), corner.y - width), corner + vec2(width, 0.0)),
+                edge,
+            );
+            fill(ui.painter(), Rect::from_min_max(corner, pos2(corner.x + width, body.bottom() + 1.0 - width)), edge);
+        }
+    }
     if cap.inert {
-        paint_inert(ui, rect, cap);
+        let font = FontId::proportional(tiny_size());
+        ui.painter().text(body.min + vec2(6.0, 4.0), Align2::LEFT_TOP, &cap.title, font, INERT_TEXT);
     } else {
-        paint_cap(ui, rect, cap, checked, press, enabled);
+        paint_labels(ui, face(body, sunk), cap, enabled);
     }
 }
 
-fn paint_inert(ui: &Ui, r: Rect, cap: &Cap) {
-    let p = ui.painter();
-    fill(p, r, EDGE);
-    fill(p, inset(r, 1.0, 1.0, 1.0, 1.0), INERT);
-    p.text(
-        pos2(r.left() + 6.0, r.top() + 4.0),
-        Align2::LEFT_TOP,
-        &cap.title,
-        FontId::proportional(tiny_size()),
-        INERT_TEXT,
-    );
+fn face(r: Rect, sunk: bool) -> Rect {
+    let (top, lip) = if sunk { (3.0, 1.0) } else { (1.0, 4.0) };
+    inset(r, 1.0, top, 1.0, lip)
 }
 
-fn paint_cap(ui: &Ui, r: Rect, cap: &Cap, checked: bool, press: Press, enabled: bool) {
-    let p = ui.painter();
-    let sunk = checked || press.down || cap.fired();
-    let (top, lip) = if sunk { (3.0, 1.0) } else { (1.0, 4.0) };
-    let face = Rect::from_min_max(pos2(r.left() + 1.0, r.top() + top), pos2(r.right() - 1.0, r.bottom() - lip));
+fn paint_cap(p: &Painter, r: Rect, cap: &Cap, sunk: bool, press: Press, enabled: bool) {
+    let face = face(r, sunk);
     fill(p, r, EDGE);
     fill(p, inset(r, 1.0, 1.0, 1.0, 1.0), CAP_LIP);
     fill(p, face, if enabled && press.hovered { CAP_HOVER } else { CAP });
     if let (Some(level), true) = (cap.fill, enabled) {
-        shade(ui, face, level, cap);
+        shade(p, face, level, cap);
     }
     if !sunk {
         fill(p, Rect::from_min_max(face.min, pos2(face.right(), face.top() + 1.0)), LIGHT);
     }
+}
+
+fn paint_labels(ui: &Ui, face: Rect, cap: &Cap, enabled: bool) {
+    let p = ui.painter();
     let inner = inset(face, 7.0, 4.0, 5.0, 3.0);
     let color = if enabled { TEXT } else { OFF_TEXT };
     p.text(inner.left_top(), Align2::LEFT_TOP, &cap.title, crate::theme::bold_font(), color);
@@ -111,15 +142,9 @@ fn paint_cap(ui: &Ui, r: Rect, cap: &Cap, checked: bool, press: Press, enabled: 
     for (_, from_right, color) in dots.into_iter().filter(|(shown, ..)| *shown && enabled) {
         fill(p, Rect::from_min_size(pos2(face.right() - from_right, face.top() + 5.0), vec2(4.0, 4.0)), color);
     }
-    if checked {
-        outline(p, inset(r, 0.0, 0.0, 1.0, 1.0), 2.0, if enabled { ACCENT } else { LIGHT });
-    } else if press.focus {
-        outline(p, r, 1.0, ACCENT);
-    }
 }
 
-fn shade(ui: &Ui, face: Rect, level: f64, cap: &Cap) {
-    let p = ui.painter();
+fn shade(p: &Painter, face: Rect, level: f64, cap: &Cap) {
     let height = (face.height() * level.clamp(0.0, 1.0) as f32).round();
     fill(p, Rect::from_min_size(face.min, vec2(face.width(), height)), ACCENT.gamma_multiply(80.0 / 255.0));
     if cap.live_mm > 0.0 {

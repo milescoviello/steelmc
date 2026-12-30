@@ -1,6 +1,3 @@
-//! Every keyboard call recorded from the Python version (before it was removed) must send the same reports and give the
-//! same result or error here; and every key name the app sends must be one this reads back as that key.
-
 use apex_analog::bindings::{Record, parse_binding};
 use apex_analog::keyboard::{Pair, Point, check_firmware};
 use apex_analog::{Direct, Error, Keyboard, Keys};
@@ -128,7 +125,6 @@ fn call(kb: &mut Board, name: &str, args: &[Value]) -> Result<Json, Error> {
     })
 }
 
-/// The calls about rapid tap, the deeper press, bindings, the layer, the wheel, colours and saving.
 fn change(kb: &mut Board, name: &str, args: &[Value]) -> Result<Json, Error> {
     let arg = |i: usize| args.get(i);
     Ok(match name {
@@ -270,8 +266,6 @@ fn every_recorded_call_matches_the_python_tool() {
     assert!(failures.is_empty(), "{} of {} cases differ:\n\n{}", failures.len(), cases.len(), failures.join("\n\n"));
 }
 
-/// The keys the app draws (tests/app_keys.json, which the app's own test checks against its plate): the ones it sends,
-/// as it spells them, read back as themselves, one at a time and all together; the others aren't keys with a sensor.
 #[test]
 fn every_key_the_app_sends_reads_back_as_itself() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/app_keys.json");
@@ -282,7 +276,7 @@ fn every_key_the_app_sends_reads_back_as_itself() {
         .iter()
         .map(|pair| (pair[0].as_str().unwrap(), pair[1].as_str().unwrap()))
         .collect();
-    assert_eq!(sends.len(), 61);
+    assert_eq!(sends.len(), 63);
     for (name, arg) in &sends {
         assert_eq!(apex_analog::keys::key_names(&Keys::from(*arg)).unwrap(), Some(vec![*name]), "{arg}");
     }

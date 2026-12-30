@@ -1,5 +1,5 @@
 use super::device::KeyboardError;
-use super::plate::{DEPTHS, RAPID_TRIGGER_MODE};
+use super::plate::{DEPTHS, RAPID_TRIGGER_MODE, Shape};
 use super::words::{BIND_LAYERS, EFFECTS, Job, binding_label, jobs_of, shortcut_label};
 use super::{KeyboardPage, RAPID_TIP, controller};
 use crate::other::ON_OTHER_DEVICES;
@@ -56,6 +56,7 @@ impl KeyboardPage {
         let info = &data["info"];
         info["model"].as_str().unwrap_or("Apex Pro Gen 3").clone_into(&mut self.connection);
         self.settings = info["keys"].as_object().cloned().unwrap_or_default();
+        self.board.fit(Shape::with_sensors(self.settings.keys()));
         let firmware = info["firmware"].as_str().unwrap_or("");
         self.firmware = format!("firmware {firmware}, {} keys with sensors", self.settings.len());
         self.show_rapid_tap(&info["rapid_tap"]);
