@@ -272,10 +272,8 @@ impl DevicesPage {
         }
         let question = Question {
             title: "Save to device",
-            text: format!(
-                "This device saves a new {} to its memory at once, with everything else set on it now. Go on?",
-                change.name
-            ),
+            text: "The device saves this one to its memory at once, with everything else set on it now. Go on?"
+                .to_owned(),
             yes: "Set and save",
             then: Then::Set(change),
         };
