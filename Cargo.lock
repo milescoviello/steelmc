@@ -180,7 +180,7 @@ checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "apex-analog"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "aerox",
  "clap",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "apex-oled"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "gif",
@@ -240,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "arctis"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "steelmc-common",
@@ -2867,7 +2867,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "steelmc"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "aerox",
  "arctis",
@@ -2884,7 +2884,7 @@ dependencies = [
 
 [[package]]
 name = "steelmc-audio"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "serde_json",
@@ -2896,11 +2896,11 @@ dependencies = [
 
 [[package]]
 name = "steelmc-common"
-version = "0.1.5"
+version = "0.1.6"
 
 [[package]]
 name = "steelmc-devices"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "serde_json",
@@ -2910,7 +2910,7 @@ dependencies = [
 
 [[package]]
 name = "steelmc-hid"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "libc",
  "serde_json",
@@ -2918,7 +2918,7 @@ dependencies = [
 
 [[package]]
 name = "steelmc-keymap"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "x11rb",
  "xkeysym",
@@ -2926,7 +2926,7 @@ dependencies = [
 
 [[package]]
 name = "steelmc-tray"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "aerox",
  "arctis",
@@ -2939,7 +2939,7 @@ dependencies = [
 
 [[package]]
 name = "steelmc-update"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "clap",
  "ring",
