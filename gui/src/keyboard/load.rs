@@ -93,8 +93,8 @@ impl KeyboardPage {
             let model = info["model"].as_str().unwrap_or("keyboard");
             self.status.say(
                 format!(
-                    "The wheel, where a deeper press starts and the SteelSeries layer's glow colour are experimental on the \
-                     {model}: nobody has tried them on a real one yet. Unplugging undoes anything not saved."
+                    "The SteelSeries layer's glow colour is experimental on the {model}: nobody has tried it on a real one \
+                     yet. Unplugging undoes anything not saved."
                 ),
                 "warn",
             );

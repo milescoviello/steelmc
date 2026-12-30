@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Tried on a real one**
+
+- **The first Apex Pro** (`1038:1610`): its owner reports that the volume wheel, the button under it and where a deeper press starts work too. Moving the SteelSeries layer to another key, its glow colour and how long protection lasts are the only ones left untried.
+
 ## 0.1.4
 
 The app gets a Sound tab, and steelmc is ready for package repositories.
