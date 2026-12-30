@@ -1,0 +1,155 @@
+name: Test a keyboard
+description: Try what steelmc changes on your keyboard, and tick what works. The Apex Pro, Apex Pro TKL and Apex Pro Gen 3 have a form of their own
+labels: ["device"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **The easiest way:** plug it in, open the app's Other devices tab, pick it and press **Check each setting**. It tries everything one at a time, asks what you see, puts it back, and writes the report for you. `steelmc-devices check` does the same in a terminal. If you did that, you don't need this form.
+
+        **To go through it yourself,** use the same tab, or `steelmc-devices settings ID` for the names and `steelmc-devices set ID NAME VALUE` to change one. `steelmc-devices` shows your device's ID.
+
+        - Do as much or as little as you like, in any order. You can tick more later, in the issue itself.
+        - Your keyboard may not have everything here. Leave both boxes empty for what it doesn't have, or what you didn't try.
+        - Nothing here is permanent, except saving. Unplug the keyboard and it's back to what was last saved on it.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Its name and ID, as `steelmc-devices` shows them
+      placeholder: Apex 7 TKL (1038:1618)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and distro
+      description: What `steelmc-devices --version` prints, and your distro
+      placeholder: 0.1.4, Fedora 45
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: colours
+    attributes:
+      label: Colours
+      description: |
+        Make every key green, then W, A, S and D red: only those four change.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: brightness
+    attributes:
+      label: Brightness
+      description: |
+        Try the lowest and the highest.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: reset
+    attributes:
+      label: Back to the saved lighting
+      description: |
+        After changing colours, this brings your own lighting back.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: effect
+    attributes:
+      label: Lighting effects
+      description: |
+        Try each effect it lists: the lights do what the name says.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: lock-keys
+    attributes:
+      label: Lock keys' own colour
+      description: |
+        Give them a colour and press Caps Lock: it lights in that colour while it's on.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: idle
+    attributes:
+      label: Dimming when idle
+      description: |
+        Set it to 5 seconds and don't touch the keyboard: the lights dim to the brightness you set, and come back when you press a key.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: polling-rate
+    attributes:
+      label: Polling rate
+      description: |
+        You can't see this one. Tick Works if it's accepted and the keyboard still types.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: actuation
+    attributes:
+      label: Actuation
+      description: |
+        Set W to 3.5 mm and type: W only types when it's pressed nearly all the way. At 0.4 mm a light touch is enough.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: rapid-trigger
+    attributes:
+      label: Rapid trigger
+      description: |
+        Turn it on for W. Hold W halfway and move it up and down a little: it types again each time it goes down.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: rapid-tap
+    attributes:
+      label: Rapid tap
+      description: |
+        Turn it on. In a text field hold A, and then hold D as well: only D types.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: protection
+    attributes:
+      label: Protection
+      description: |
+        Turn it on for W. Press Q and right after it touch W lightly: W doesn't type.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: layer-key
+    attributes:
+      label: The key that opens the SteelSeries layer
+      description: |
+        Move it to another key and hold that: its shortcuts work, like changing the brightness. Then put it back to `ss`.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: configs
+    attributes:
+      label: Switching saved configs
+      description: |
+        Switch to another of the five: its lighting and settings come up. Then switch back.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: screen
+    attributes:
+      label: The keyboard's screen
+      description: |
+        Send it a message with `apex-oled text Hello`: it's sharp and in the right place.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: battery
+    attributes:
+      label: Battery
+      description: |
+        On a wireless one, it shows about what you'd expect.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: save
+    attributes:
+      label: Saving
+      description: |
+        **This one stays.** It keeps everything set right now on the keyboard, so skip it if you'd rather keep what's there. Change one thing you can see or feel, save, and unplug the keyboard or turn it off and on: the change is still there.
+      options: [{ label: Works }, { label: Doesn't work }]
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't work, or was confusing
+      description: What you did, what you expected, and what happened instead.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: What `steelmc-devices report` prints, if you can. It has the firmware version, which says what your results count for, and nothing private.
+      render: text

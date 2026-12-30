@@ -7,7 +7,7 @@ Which SteelSeries devices steelmc works with, and how sure that is. `steelmc-dev
 - **Experimental**: covered by the definitions, but nobody has tried changing its settings on a real one yet. Where "Firmware read" names a version, every command is in that firmware's command table; otherwise the definition follows how the model is known to work.
 - **Read-only**: its settings can be read, not changed.
 
-A device moves up a level only on a report that shows each setting applied and seen to take. `steelmc-devices check ID` walks its owner through that: it reads what the device reports, tries each setting one at a time and puts it back, saves nothing to the device, and ends with a link to a report with the results filled in. `steelmc-devices report ID`, or Report how it went on the app's Other devices tab, opens one without the check.
+A device moves up a level only on a report that shows each setting applied and seen to take. `steelmc-devices check ID` walks its owner through that: it reads what the device reports, tries each setting one at a time and puts it back, saves nothing to the device, and ends with a link to a report with the results filled in. `steelmc-devices report ID`, or Report how it went on the app's Other devices tab, opens one without the check. Or go through it by hand: [each kind of device has a form](https://github.com/milescoviello/steelmc/issues/new/choose) that says how to try each thing, with boxes to tick.
 
 ## Tools of their own
 

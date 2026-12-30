@@ -1,0 +1,134 @@
+name: Test a mouse
+description: Try what steelmc changes on your mouse, and tick what works
+labels: ["device"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **The easiest way:** plug it in, open the app's Other devices tab, pick it and press **Check each setting**. It tries everything one at a time, asks what you see, puts it back, and writes the report for you. `steelmc-devices check` does the same in a terminal. If you did that, you don't need this form.
+
+        **To go through it yourself,** use the same tab, or `steelmc-devices settings ID` for the names and `steelmc-devices set ID NAME VALUE` to change one. `steelmc-devices` shows your device's ID.
+
+        - Do as much or as little as you like, in any order. You can tick more later, in the issue itself.
+        - Your mouse may not have everything here. Leave both boxes empty for what it doesn't have, or what you didn't try.
+        - Nothing here is permanent, except saving. Unplug the mouse, or turn it off and on, and it's back to what was last saved on it.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Its name and ID, as `steelmc-devices` shows them
+      placeholder: Rival 3 (1038:1824)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and distro
+      description: What `steelmc-devices --version` prints, and your distro
+      placeholder: 0.1.4, Fedora 45
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: sensitivity
+    attributes:
+      label: Sensitivity (DPI)
+      description: |
+        Set the first step to 400 and move the mouse, then to 3200: the pointer is slow, then fast.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: dpi-button
+    attributes:
+      label: DPI button
+      description: |
+        With two or more steps set, press the DPI button: the pointer's speed changes each time.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: polling-rate
+    attributes:
+      label: Polling rate
+      description: |
+        You can't see this one. **Check each setting** measures it while you move the mouse in circles.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: colours
+    attributes:
+      label: Colours
+      description: |
+        Give each light its own colour, like red, green and blue. The right light changes each time.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: rainbow
+    attributes:
+      label: Rainbow effect
+      description: |
+        The lights cycle through colours.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: reactive
+    attributes:
+      label: Lights that react to clicks
+      description: |
+        Set a reactive colour and click: the lights flash in that colour.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: default-lighting
+    attributes:
+      label: Default lighting
+      description: |
+        Turn the rainbow effect on first, then set this to off: the lights go dark. It only shows on lights you gave no colour.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: brightness
+    attributes:
+      label: Brightness and light effects
+      description: |
+        Try the lowest and the highest brightness, and the breathing effect if it has one.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: timers
+    attributes:
+      label: Dim and sleep timers
+      description: |
+        Set the shortest time and leave the mouse alone for that long: the lights dim, or the mouse sleeps and wakes when you move it.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: buttons
+    attributes:
+      label: Buttons
+      description: |
+        Make a side button send a key, like `a`, and press it in a text field. Then put it back with `default`.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: lift-off
+    attributes:
+      label: Lift-off distance
+      description: |
+        Lift the mouse slowly while moving it: at the lowest setting the pointer stops sooner.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: battery
+    attributes:
+      label: Battery
+      description: |
+        It shows about what you'd expect. Plugged in, it says charging. Turned off, it doesn't keep showing the last level.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: save
+    attributes:
+      label: Saving
+      description: |
+        **This one stays.** It keeps everything set right now on the mouse, so skip it if you'd rather keep what's there. Change one thing you can see or feel, save, and unplug the mouse or turn it off and on: the change is still there.
+      options: [{ label: Works }, { label: Doesn't work }]
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't work, or was confusing
+      description: What you did, what you expected, and what happened instead.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: What `steelmc-devices report` prints, if you can. It has the firmware version, which says what your results count for, and nothing private.
+      render: text

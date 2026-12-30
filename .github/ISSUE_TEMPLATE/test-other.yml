@@ -1,0 +1,113 @@
+name: Test something else
+description: Mousepads, microphones, speakers, and the lights in MSI laptops and monitors
+labels: ["device"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **The easiest way:** plug it in, open the app's Other devices tab, pick it and press **Check each setting**. It tries everything one at a time, asks what you see, puts it back, and writes the report for you. `steelmc-devices check` does the same in a terminal. If you did that, you don't need this form.
+
+        **To go through it yourself,** use the same tab, or `steelmc-devices settings ID` for the names and `steelmc-devices set ID NAME VALUE` to change one. `steelmc-devices` shows your device's ID.
+
+        - Do as much or as little as you like, in any order. You can tick more later, in the issue itself.
+        - Your device may not have everything here. Leave both boxes empty for what it doesn't have, or what you didn't try.
+        - Nothing here is permanent, except saving. Unplug it, or restart a laptop, and it's back to what was last saved on it.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Its name and ID, as `steelmc-devices` shows them
+      placeholder: QcK Prism Cloth XL (1038:150d)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and distro
+      description: What `steelmc-devices --version` prints, and your distro
+      placeholder: 0.1.4, Fedora 45
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: colours
+    attributes:
+      label: Colours
+      description: |
+        Set each light or zone to red, green and blue: the right one changes each time.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: brightness
+    attributes:
+      label: Brightness
+      description: |
+        Try the lowest and the highest.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: reset
+    attributes:
+      label: Back to its own lighting
+      description: |
+        After changing colours, this brings its own lighting back.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: mic-volume
+    attributes:
+      label: Microphone volume or gain
+      description: |
+        Record yourself at the lowest and at the highest: the second is louder.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: mute
+    attributes:
+      label: Muting
+      description: |
+        Mute the microphone or the output from the app: it goes quiet, and its light says so.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: monitoring
+    attributes:
+      label: Hearing yourself
+      description: |
+        Turn monitoring or sidetone up and talk: you hear yourself. Turned off, you don't.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: equalizer
+    attributes:
+      label: Equalizer
+      description: |
+        Play music and raise the two lowest bands all the way: the bass gets stronger.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: levels
+    attributes:
+      label: Output levels
+      description: |
+        Try the lowest and the highest headphone and line output level.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: knobs
+    attributes:
+      label: Knobs, buttons and their lights
+      description: |
+        Change what a second knob or button controls, and the lights around them: they do what you picked.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: save
+    attributes:
+      label: Saving
+      description: |
+        **This one stays.** It keeps everything set right now on the device, so skip it if you'd rather keep what's there. Change one thing you can see or feel, save, and unplug the device or turn it off and on: the change is still there.
+      options: [{ label: Works }, { label: Doesn't work }]
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't work, or was confusing
+      description: What you did, what you expected, and what happened instead.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: What `steelmc-devices report` prints, if you can. It has the firmware version, which says what your results count for, and nothing private.
+      render: text

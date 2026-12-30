@@ -1,0 +1,155 @@
+name: Test an Apex Pro keyboard
+description: Try what steelmc does on the Apex Pro, the Apex Pro TKL and the Apex Pro Gen 3, and tick what works
+labels: ["device", "analog"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is for the Apex Pro, the Apex Pro TKL and the Apex Pro Gen 3. Other keyboards have their own form.
+
+        - **Do as much or as little as you like, in any order.** Leave both boxes empty for what you didn't try. You can tick more later, in the issue itself.
+        - **Nothing here is permanent, except saving.** Unplug the keyboard and it's back to what was last saved on it.
+        - Each step is in the app's Keyboard tab, with the command that does the same.
+  - type: input
+    id: device
+    attributes:
+      label: Keyboard
+      description: The first line that `apex-analog info` prints. It has the model, its ID and the firmware.
+      placeholder: Apex Pro (1038:1610), firmware 0416, 61 keys with sensors
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and distro
+      description: What `apex-analog --version` prints, and your distro
+      placeholder: 0.1.4, Fedora 45
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: depth
+    attributes:
+      label: Key depth
+      description: |
+        Open the Keyboard tab and press a few keys slowly. Each fills up as it goes down, and empties when you let go.
+        `apex-analog bars`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: actuation
+    attributes:
+      label: Actuation
+      description: |
+        Pick W, set it to 3.5 mm, and type in a text field: W only types when it's pressed nearly all the way. Then set it to 0.4 mm: a light touch is enough.
+        `apex-analog actuation W 3.5`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: rapid-trigger
+    attributes:
+      label: Rapid trigger and its distance
+      description: |
+        Turn it on for W at 0.2 mm. Hold W halfway and move it up and down a little: it types again each time it goes down. At 1.5 mm, the same small movement does nothing.
+        `apex-analog rapid W on --distance 0.2`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: rapid-tap
+    attributes:
+      label: Rapid tap
+      description: |
+        Turn it on for A/D. In a text field, hold A, and then hold D as well: only D types. Let go of D while still holding A, and A types again.
+        `apex-analog rapid-tap on A/D`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: protection
+    attributes:
+      label: Protection
+      description: |
+        Turn it on for W at 2.0 mm deeper. Press Q and hold it, and right after it touch W lightly: W doesn't type. Pressed all the way, it does.
+        `apex-analog protect W on --deeper 2`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: protection-time
+    attributes:
+      label: How long protection lasts
+      description: |
+        With protection on for W, set the time to 1000 ms and then to 50 ms, and try the step above with each. At 50 ms, W types with a light touch almost straight after Q.
+        `apex-analog protect --time 1000`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: binding
+    attributes:
+      label: Rebinding a key
+      description: |
+        Under Bindings, make Caps Lock send Esc, try it, and put it back.
+        `apex-analog bind CAPS esc`, then `apex-analog bind CAPS default`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: binding-ss
+    attributes:
+      label: Rebinding a key while the SteelSeries key is held
+      description: |
+        Make J play or pause on that layer, and press Light up SteelSeries-layer keys. Hold the SteelSeries key: J lights up, and pressing it plays or pauses.
+        `apex-analog bind J media:play-pause --layer ss`, then `apex-analog ss-lights sync`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: binding-deep
+    attributes:
+      label: A deeper press, and where it starts
+      description: |
+        Make W send E on a deeper press. Set where it starts to 2.0 mm and then to 3.8 mm: E comes sooner with the first.
+        `apex-analog bind W e --layer deep`, then `apex-analog actuation W 2.0 --deep`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: wheel
+    attributes:
+      label: Rebinding the wheel and the button under it
+      description: |
+        Click the wheel on the picture and make it skip tracks. Do the same with the button. Try both, and put them back.
+        `apex-analog bind WHEEL_DOWN media:next`, then `apex-analog bind WHEEL_DOWN default`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: ss-color
+    attributes:
+      label: The SteelSeries layer's glow colour
+      description: |
+        Pick green under Bindings, and hold the SteelSeries key: its keys glow green.
+        `apex-analog ss-lights --color 00ff00`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: layer-key
+    attributes:
+      label: Moving the SteelSeries layer to another key
+      description: |
+        Only as a command. Hold Scroll Lock: the layer's keys light up, as they did with the SteelSeries key.
+        `apex-analog layer-key SCRLK`, then `apex-analog layer-key SS`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: lighting
+    attributes:
+      label: Lighting
+      description: |
+        Try a few effects, like ripples, and press keys. Then pick Your normal lighting: it comes back.
+        `apex-analog lights --effect ripple`, then `apex-analog off lights`
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: screen
+    attributes:
+      label: The keyboard's screen
+      description: |
+        Send it a message, and see whether it's sharp and in the right place. Turn the screen off and on again.
+        `apex-oled text Hello`, then `apex-oled blank` twice
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: save
+    attributes:
+      label: Saving to the keyboard
+      description: |
+        **This one stays.** It replaces the active saved config with everything set right now, so skip it if you'd rather keep yours. Change one key's actuation, save, unplug the keyboard and plug it back in: the change is still there.
+        `apex-analog save`
+      options: [{ label: Works }, { label: Doesn't work }]
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't work, or was confusing
+      description: What you did, what you expected, and what happened instead.
