@@ -1,6 +1,3 @@
-//! Talking to one device its definition covers: sending a setting's reports, reading what it reports about itself, and
-//! keeping the values last set here, since most of these devices can't report their settings back.
-
 use crate::definitions::Covered;
 use crate::encode::{Value, bytes, frames, strip};
 use crate::{Error, System};
@@ -10,13 +7,11 @@ use std::time::Duration;
 use steelmc_common::{Json, py_repr};
 use steelmc_hid::{OpenError, Transport, nodes};
 
-/// A pause after every report, so a device that's slow to take one isn't sent the next too soon.
+/// Without it, a device that's slow to take one report is sent the next too soon.
 pub const COMMAND_GAP: Duration = Duration::from_millis(50);
-/// How long a device has to answer.
 pub const REPLY_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// (usage page, usage) of a HID report descriptor's first collection.
-pub fn top_usage(descriptor: &[u8]) -> Option<(u64, u64)> {
+pub fn first_page_and_usage(descriptor: &[u8]) -> Option<(u64, u64)> {
     let (mut page, mut i) = (None, 0);
     while i < descriptor.len() {
         let item = descriptor[i];
@@ -34,8 +29,6 @@ pub fn top_usage(descriptor: &[u8]) -> Option<(u64, u64)> {
     None
 }
 
-/// The hidraw node for one product: the one whose report descriptor starts with the given usage page and usage, when
-/// the definition names them, or else the one on the given interface.
 pub fn find_node(
     hidraw: &Path,
     pid: &str,
@@ -51,7 +44,7 @@ pub fn find_node(
         }
         if let Some(page) = usage_page {
             let Ok(descriptor) = node.report_descriptor() else { continue };
-            let matches = top_usage(&descriptor).is_some_and(|(top_page, top_usage)| {
+            let matches = first_page_and_usage(&descriptor).is_some_and(|(top_page, top_usage)| {
                 i64::try_from(top_page) == Ok(page) && usage.is_none_or(|u| i64::try_from(top_usage) == Ok(u))
             });
             if matches {
@@ -73,7 +66,6 @@ pub fn find_node(
     None
 }
 
-/// One value from a status reply: a percentage, a yes or no, or null when its condition doesn't hold.
 pub fn decode_field(spec: &Json, reply: &[u8]) -> Json {
     let at = |spec: &Json| spec.get("byte").and_then(Json::as_i64).and_then(|b| usize::try_from(b).ok());
     let Some(&raw) = at(spec).and_then(|b| reply.get(b)) else {
@@ -103,8 +95,6 @@ pub fn decode_field(spec: &Json, reply: &[u8]) -> Json {
     Json::Int(raw.into())
 }
 
-/// A battery reply: `{"percent": n}`, with `"charging"` when the definition says where that is. None when the reply is
-/// too short to hold it.
 pub fn decode_battery(spec: &Json, reply: &[u8]) -> Option<Json> {
     let number = |spec: &Json, key: &str, default: i64| spec.get(key).and_then(Json::as_i64).unwrap_or(default);
     let byte_at =
@@ -119,7 +109,6 @@ pub fn decode_battery(spec: &Json, reply: &[u8]) -> Option<Json> {
     Some(out)
 }
 
-/// One device, opened for a few commands.
 pub struct Gear<'a, T: Transport> {
     device: T,
     pid: String,
@@ -134,7 +123,6 @@ fn lost(e: &io::Error) -> Error {
 }
 
 impl<'a, T: Transport> Gear<'a, T> {
-    /// Finds the product's control interface and opens it with `open`.
     pub fn open(
         pid: &str,
         covered: Covered<'a>,
@@ -160,7 +148,6 @@ impl<'a, T: Transport> Gear<'a, T> {
         Ok(Gear::new(device, pid, covered, system, pause))
     }
 
-    /// A device already open.
     pub fn new(device: T, pid: &str, covered: Covered<'a>, system: &System, pause: fn(Duration)) -> Gear<'a, T> {
         Gear {
             device,
@@ -176,8 +163,6 @@ impl<'a, T: Transport> Gear<'a, T> {
         self.family.get("save").is_some_and(Json::truthy)
     }
 
-    /// Sends one report. Families marked raw list the exact bytes, report ID first, padded to their packet size;
-    /// the rest get report 0 put in front. Anything the device sent unasked is read away first.
     fn send(&mut self, spec: &Json, data: &[u8]) -> Result<(), Error> {
         let report = if self.family.get("raw").is_some_and(Json::truthy) {
             let packet = self.family.get("packet").and_then(Json::as_i64).unwrap_or(0);
@@ -198,6 +183,10 @@ impl<'a, T: Transport> Gear<'a, T> {
     fn reply(&mut self, length: i64) -> Result<Vec<u8>, Error> {
         let length = usize::try_from(length).unwrap_or(0).max(64);
         match self.device.read(length, REPLY_TIMEOUT).map_err(|e| lost(&e))? {
+            Some(reply) if self.not_passed_on(&reply) => Err(Error::Message(format!(
+                "The {} can't be reached: it's off, asleep or out of range. Wake it and retry.",
+                self.name
+            ))),
             Some(reply) => Ok(reply),
             None => {
                 Err(Error::Message(format!("The {} didn't answer. If it's wireless, wake it and retry.", self.name)))
@@ -205,19 +194,22 @@ impl<'a, T: Transport> Gear<'a, T> {
         }
     }
 
+    fn not_passed_on(&self, reply: &[u8]) -> bool {
+        let unreachable = bytes(self.family, "unreachable");
+        !unreachable.is_empty() && reply.starts_with(&unreachable)
+    }
+
     fn too_short(&self) -> Error {
         Error::Message(format!("The {}'s answer was too short to read.", self.name))
     }
 
-    /// Sends a setting, remembers it, and returns its first report.
     pub fn set(&mut self, name: &str, value: Value<'_>) -> Result<Vec<u8>, Error> {
-        let sent = self.apply(name, value)?;
+        let first_report = self.apply(name, value)?;
         remember(&self.remembered, &self.pid, name, value)
             .map_err(|e| Error::Message(format!("Sent, but couldn't keep it in {}: {e}", self.remembered.display())))?;
-        Ok(sent)
+        Ok(first_report)
     }
 
-    /// Sends a setting without remembering it, and returns its first report.
     pub fn apply(&mut self, name: &str, value: Value<'_>) -> Result<Vec<u8>, Error> {
         let settings = self.family.get("settings").and_then(Json::as_obj).unwrap_or_default();
         let Some((_, spec)) = settings.iter().find(|(n, _)| n == name) else {
@@ -230,20 +222,18 @@ impl<'a, T: Transport> Gear<'a, T> {
             )));
         };
         let reports = frames(spec, value)?;
-        self.extras(spec, "before")?;
+        self.send_fixed_reports(spec, "before")?;
         for data in &reports {
             self.send(spec, data)?;
             if let Some(length) = spec.get("readback_length").and_then(Json::as_i64).filter(|n| *n != 0) {
                 self.reply(length)?;
             }
         }
-        self.extras(spec, "then")?;
+        self.send_fixed_reports(spec, "then")?;
         Ok(reports.into_iter().next().unwrap_or_default())
     }
 
-    /// Fixed reports sent before or after a setting: a list of bytes sent the setting's way, or `{command, report,
-    /// packet_length}` for one that goes another way, like an output report after a feature report.
-    fn extras(&mut self, spec: &Json, key: &str) -> Result<(), Error> {
+    fn send_fixed_reports(&mut self, spec: &Json, key: &str) -> Result<(), Error> {
         for extra in spec.get(key).and_then(Json::as_list).unwrap_or_default() {
             if extra.as_obj().is_some() {
                 let mut data = bytes(extra, "command");
@@ -260,7 +250,6 @@ impl<'a, T: Transport> Gear<'a, T> {
         Ok(())
     }
 
-    /// What the device reports about itself: battery, charging, whether a wireless one is connected, ChatMix.
     pub fn status(&mut self, product: &Json) -> Result<Json, Error> {
         let mut out = Json::Obj(Vec::new());
         for read in self.family.get("status").and_then(Json::as_list).unwrap_or_default() {
@@ -297,7 +286,6 @@ impl<'a, T: Transport> Gear<'a, T> {
         Ok(Json::Str(parts.join(".")))
     }
 
-    /// Keeps the current settings after the device loses power.
     pub fn save(&mut self) -> Result<(), Error> {
         let Some(spec) = self.family.get("save").filter(|s| s.truthy()) else {
             return Err(Error::Message(format!(
@@ -305,10 +293,9 @@ impl<'a, T: Transport> Gear<'a, T> {
                 self.name
             )));
         };
-        self.extras(spec, "before")?;
+        self.send_fixed_reports(spec, "before")?;
         let mut data = bytes(spec, "command");
         if let Some(slot) = spec.get("slot").filter(|s| s.truthy()) {
-            // save over the config that's active now, which the device reports
             let number = |key: &str| slot.get(key).and_then(Json::as_i64).unwrap_or(0);
             self.send(slot, &bytes(slot, "command"))?;
             let reply = self.reply(number("length"))?;
@@ -331,11 +318,10 @@ impl<'a, T: Transport> Gear<'a, T> {
         if let Some(length) = spec.get("readback_length").and_then(Json::as_i64).filter(|n| *n != 0) {
             self.reply(length)?;
         }
-        self.extras(spec, "then")
+        self.send_fixed_reports(spec, "then")
     }
 }
 
-/// Everything set here, by product ID. Anything unreadable, or not an object, counts as nothing set yet.
 pub fn remembered_all(path: &Path) -> Json {
     std::fs::read_to_string(path)
         .ok()
@@ -344,7 +330,6 @@ pub fn remembered_all(path: &Path) -> Json {
         .unwrap_or(Json::Obj(Vec::new()))
 }
 
-/// The values last set here on one product, in the order they were first set.
 pub fn remembered(path: &Path, pid: &str) -> Json {
     let all = remembered_all(path);
     if pid.is_empty() {
@@ -353,7 +338,6 @@ pub fn remembered(path: &Path, pid: &str) -> Json {
     all.get(pid).filter(|values| values.as_obj().is_some()).cloned().unwrap_or(Json::Obj(Vec::new()))
 }
 
-/// Adds one value to what's remembered, writing the file whole and then moving it into place.
 pub fn remember(path: &Path, pid: &str, name: &str, value: Value<'_>) -> io::Result<()> {
     let mut data = remembered_all(path);
     let mut values = data.get(pid).filter(|v| v.as_obj().is_some()).cloned().unwrap_or(Json::Obj(Vec::new()));
@@ -370,15 +354,15 @@ pub fn remember(path: &Path, pid: &str, name: &str, value: Value<'_>) -> io::Res
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_battery, decode_field, remember, remembered, top_usage};
+    use super::{decode_battery, decode_field, first_page_and_usage, remember, remembered};
     use steelmc_common::Json;
 
     #[test]
-    fn top_usage_of_a_descriptor() {
-        assert_eq!(top_usage(&[0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01]), Some((0xFFC0, 1)));
-        assert_eq!(top_usage(&[0x05, 0x01, 0x09, 0x06, 0xA1, 0x01]), Some((1, 6)));
-        assert_eq!(top_usage(&[0xA1, 0x01]), None);
-        assert_eq!(top_usage(&[0x06, 0xC0]), None, "cut short");
+    fn first_page_and_usage_of_a_descriptor() {
+        assert_eq!(first_page_and_usage(&[0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01]), Some((0xFFC0, 1)));
+        assert_eq!(first_page_and_usage(&[0x05, 0x01, 0x09, 0x06, 0xA1, 0x01]), Some((1, 6)));
+        assert_eq!(first_page_and_usage(&[0xA1, 0x01]), None);
+        assert_eq!(first_page_and_usage(&[0x06, 0xC0]), None, "cut short");
     }
 
     #[test]
