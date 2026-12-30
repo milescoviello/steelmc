@@ -260,6 +260,9 @@ impl KeyboardPage {
         if Button::new("Use this lighting").show_in(ui, place).clicked() {
             self.apply_effect();
         }
+        if !self.lights_taken.is_empty() {
+            note(ui, self.lights_taken);
+        }
         heading(ui, "Features");
         for i in 0..self.features.len() {
             let (name, label, hint) = FEATURES[i];

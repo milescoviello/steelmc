@@ -39,8 +39,15 @@ pub const EFFECTS: [Effect; 7] = [
     ("Heatmap of what you press", Some(&["lights", "--effect", "heatmap"]), None),
 ];
 pub const AUTO_LIGHTS: [&str; EFFECTS.len()] = ["off", "glow-keep", "glow", "ripple", "music", "stats", "heatmap"];
-pub const FEATURES: [(&str, &str, &str); 1] =
-    [("oled", "Key depth on the keyboard's screen", "Shows how far each key is pressed on the small display.")];
+pub const FEATURES: [(&str, &str, &str); 2] = [
+    ("oled", "Key depth on the keyboard's screen", "Shows how far each key is pressed on the small display."),
+    (
+        "gamesense",
+        "Lights from games",
+        "Games that send GameSense events light the keys, in the lighting effect's place. A game that's already open \
+         needs a restart to find it.",
+    ),
+];
 /// Keys the keyboard keeps for its own settings while its SteelSeries key is held.
 pub const SHORTCUT_TAKEN: [&str; 5] = ["Q", "I", "O", "T", "LGUI"];
 pub const SHORTCUT_KINDS: [(&str, &str, &str); 7] = [
@@ -129,6 +136,12 @@ pub struct Job {
 
 pub fn parse_jobs(status: &str) -> Vec<Job> {
     status.lines().filter_map(|line| job(line.trim())).collect()
+}
+
+impl Job {
+    pub fn program(&self) -> &str {
+        self.command.split_whitespace().next().unwrap_or_default()
+    }
 }
 
 /// `(\S+)\s+(on|off)\s+(.*?)\s+\((.*)\)`, matched the way Python's regex engine does: the gap before the command

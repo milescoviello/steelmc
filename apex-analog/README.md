@@ -185,6 +185,8 @@ apex-analog gamesense                # in the background, in the lights' place
 apex-analog off gamesense
 ```
 
+In the steelmc app it's **Lights from games**, on the Keyboard tab.
+
 Many games send lighting events through GameSense, SteelSeries' documented API. `apex-analog gamesense` answers them, and lights the keys as the game asks: zones like the function keys or WASD, bars that fill, counts, flashes, and pictures across the whole keyboard. When the game quits, or sends nothing for a while, the keyboard's own lighting comes back.
 
 - It listens on 127.0.0.1 only, and turns away web pages from other sites. Nothing listens until it's started.
