@@ -4,8 +4,8 @@ use super::screen::Screen;
 use crate::Error;
 use crate::keys::{Keys, SENSORS, sensor};
 use crate::lights::Board;
-use crate::net::{ServeSink, Sink};
-use crate::oled::{depth_frame, map_frame, send, socket_path};
+use crate::net::{ServeSink, Sink, overlay_page};
+use crate::oled::{depth_frame, map_frame, on_screen, send, socket_path};
 use crate::press::{Press, PressLog};
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -20,7 +20,8 @@ pub fn overlay(ctx: &mut Context, port: u16, keys: &str, hz: Option<f64>) -> Res
         );
     }
     let explicit = selected(Some(keys))?;
-    let mut sink = ServeSink::new(port)?;
+    let layout = (ctx.layout)();
+    let mut sink = ServeSink::with_page(port, overlay_page(layout.as_ref()))?;
     let _ = writeln!(ctx.err, "Overlay ready. Add this as an OBS browser source: http://127.0.0.1:{port}/overlay");
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(60.0);
     let names = explicit.map_or(Keys::All, |n| Keys::List(n.iter().map(|&k| k.to_owned()).collect()));
@@ -53,6 +54,7 @@ pub fn oled(ctx: &mut Context, map: bool, hz: Option<f64>) -> Result<i32, Error>
         "Press a key and watch the OLED. It goes back to its normal view when you let go. Ctrl-C quits."
     );
     let hz = hz.filter(|h| *h != 0.0).unwrap_or(30.0);
+    let layout = (ctx.layout)();
     let (mut last, mut sent): (Option<Vec<u8>>, f64) = (None, 0.0);
     let mut due = (ctx.clock)();
     while !(ctx.stopped)() {
@@ -68,7 +70,7 @@ pub fn oled(ctx: &mut Context, map: bool, hz: Option<f64>) -> Result<i32, Error>
         } else {
             deepest.map(|(mm, name)| {
                 let at = settings.iter().find(|(k, _)| *k == name).map(|(_, (p, _))| p.press);
-                depth_frame(name, mm, at)
+                depth_frame(&on_screen(name, layout.as_ref()), mm, at)
             })
         };
         if let Some(frame) = frame {

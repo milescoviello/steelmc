@@ -1,5 +1,6 @@
 use crate::Error;
 use steelmc_common::py_repr;
+use steelmc_keymap::Keymap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sensor {
@@ -176,6 +177,10 @@ pub const LED_HIDS: [u8; 113] = [
 
 pub fn sensor(name: &str) -> Option<&'static Sensor> {
     SENSORS.iter().find(|s| s.name == name)
+}
+
+pub fn printed(name: &str, layout: Option<&Keymap>) -> Option<char> {
+    layout?.printed(sensor(name)?.code?)
 }
 
 pub fn sensor_by_hid(hid: u8) -> Option<&'static Sensor> {

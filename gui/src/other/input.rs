@@ -1,5 +1,7 @@
 //! A field for each setting a definition offers, filled with what was last set here, and the text it sends.
 
+use super::typed_keys::{self, KeysIn};
+use crate::legend::Legend;
 use crate::widgets::choice::Choice;
 use steelmc_common::Json;
 
@@ -29,6 +31,7 @@ pub struct Setting {
     pub name: String,
     pub label: String,
     pub input: Input,
+    pub keys_in: Option<KeysIn>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,6 +58,20 @@ pub enum Input {
     Action,
 }
 
+impl Setting {
+    pub fn relabel(&mut self, before: &Legend, now: &Legend) {
+        let (Input::Text { text, .. } | Input::Editable { text, .. }) = &mut self.input else { return };
+        if let Some(keys_in) = self.keys_in {
+            *text = typed_keys::show(now, &typed_keys::read(before, text, keys_in), keys_in);
+        }
+    }
+
+    pub fn value(&self, legend: &Legend) -> Option<String> {
+        let value = self.input.value()?;
+        Some(self.keys_in.map_or(value.clone(), |keys_in| typed_keys::read(legend, &value, keys_in)))
+    }
+}
+
 impl Input {
     /// The text to send, as the Qt app read it from the field: lists as they read, typed text trimmed.
     pub fn value(&self) -> Option<String> {
@@ -76,7 +93,12 @@ pub fn settings(family: &Json, last: &Json) -> Vec<Setting> {
         .map(|(name, s)| {
             let label = at(s, "label");
             let label = if label.truthy() { label.py_str() } else { name.clone() };
-            Setting { name: name.clone(), label, input: input_for(s, at(last, name)) }
+            let keys_in = match at(s, "type").as_str() {
+                Some("per_key") => Some(KeysIn::KeyIsValue),
+                Some("buttons") => Some(KeysIn::ButtonIsKey),
+                _ => None,
+            };
+            Setting { name: name.clone(), label, input: input_for(s, at(last, name)), keys_in }
         })
         .collect()
 }

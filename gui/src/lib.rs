@@ -222,6 +222,10 @@ impl eframe::App for App {
         if let Some(legend) = self.lettering.changed(ctx) {
             self.mouse.relabel(&legend);
             self.keyboard.relabel(&legend);
+            self.other.relabel(&legend);
+            for tab in [&mut self.mouse_tab, &mut self.keyboard_tab, &mut self.headset_tab] {
+                tab.gear.relabel(&legend);
+            }
         }
         CentralPanel::default().frame(Frame::new().fill(CHASSIS)).show(ctx, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);

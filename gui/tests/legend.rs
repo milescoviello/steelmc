@@ -6,6 +6,7 @@ use steelmc_app::keyboard::controller::{controller_rules, parse_controller_rules
 use steelmc_app::keyboard::plate::{Shape, key_arg, key_label, layout};
 use steelmc_app::legend::Legend;
 use steelmc_app::other::input::at;
+use steelmc_app::other::typed_keys::{self, KeysIn};
 use steelmc_app::text::pretty_action;
 use steelmc_common::Json;
 use support::layouts::{RECORDED, keymap};
@@ -155,6 +156,23 @@ fn a_layout_that_changes_while_the_app_is_open_takes_what_is_typed_along() {
     assert_eq!((page.rapid_pairs.as_str(), page.bind_picker.keys.as_str()), ("Q/D Z/S:first", "ctrl+a"));
     page.relabel(&legend("us"));
     assert_eq!((page.rapid_pairs.as_str(), page.bind_picker.keys.as_str()), ("A/D W/S:first", "ctrl+q"));
+}
+
+#[test]
+fn keys_typed_for_other_devices_follow_the_layout() {
+    let german = legend("de");
+    for (keys_in, typed, sent) in [
+        (KeysIn::KeyIsValue, "1.5,y=0.5,\u{f6}=2,comma=3", "1.5,z=0.5,semicolon=2,comma=3"),
+        (KeysIn::ButtonIsKey, "button4=z,button5=disable,button3=-", "button4=y,button5=disable,button3=slash"),
+    ] {
+        assert_eq!(typed_keys::read(&german, typed, keys_in), sent);
+        assert_eq!(typed_keys::show(&german, sent, keys_in), typed);
+        let us = Legend::default();
+        assert_eq!(
+            (typed_keys::read(&us, sent, keys_in), typed_keys::show(&us, sent, keys_in)),
+            (sent.into(), sent.into())
+        );
+    }
 }
 
 #[test]

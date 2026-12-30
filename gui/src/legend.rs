@@ -32,15 +32,6 @@ pub struct Legend {
     keys: Arc<[Key]>,
 }
 
-fn printed(alone: char, shifted: Option<char>) -> char {
-    match shifted {
-        // French and Czech keyboards need Shift for these, and the keys are still called 1 to 0
-        Some(s) if s.is_ascii_digit() => s,
-        Some(s) if alone.is_lowercase() && s.is_uppercase() => s,
-        _ => alone,
-    }
-}
-
 fn lower(c: char) -> String {
     c.to_lowercase().collect()
 }
@@ -72,8 +63,7 @@ impl Legend {
     pub fn new(map: &Keymap) -> Legend {
         let rows = ROWS.iter().flat_map(|(keys, first)| (*first..).zip(0..keys.len()).map(|(c, i)| (&keys[i..=i], c)));
         let main = rows.chain(OTHERS).filter_map(|(name, code)| {
-            let types = map.types(code, false)?;
-            Some(Key { name, types, shows: printed(types, map.types(code, true)), joins: false })
+            Some(Key { name, types: map.types(code, false)?, shows: map.printed(code)?, joins: false })
         });
         let dot = map.types(KEYPAD_DOT.1, true).map(|c| Key { name: KEYPAD_DOT.0, types: c, shows: c, joins: false });
         Legend { keys: main.chain(dot).collect() }
