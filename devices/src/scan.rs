@@ -198,15 +198,47 @@ pub fn interfaces(device: &Path) -> Json {
                 Json::obj(fields)
             })
             .collect();
+        let driver = driver(&interface).map_or(Json::Null, Json::from);
         out.push(Json::obj([
             ("number", attribute("bInterfaceNumber")),
             ("class", attribute("bInterfaceClass")),
             ("subclass", attribute("bInterfaceSubClass")),
             ("protocol", attribute("bInterfaceProtocol")),
+            ("driver", driver),
             ("hid", Json::List(hid)),
         ]));
     }
     Json::List(out)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Taken {
+    NoDriver,
+    ByProgram,
+}
+
+fn driver(interface: &Path) -> Option<String> {
+    fs::read_link(interface.join("driver")).ok().map(|driver| base_name(&driver))
+}
+
+fn has_node(interface: &Path) -> bool {
+    children(interface, "").iter().any(|child| !children(&child.join("hidraw"), "hidraw").is_empty())
+}
+
+pub fn taken(usb: &Path, pid: &str, interface: i64) -> Option<Taken> {
+    let is = |path: &Path, name: &str, want: &str| read(&path.join(name)).is_some_and(|v| v.eq_ignore_ascii_case(want));
+    let device = children(usb, "").into_iter().find(|d| is(d, "idVendor", VENDOR) && is(d, "idProduct", pid))?;
+    let number = format!("{interface:02x}");
+    let wanted = |i: &PathBuf| is(i, "bInterfaceNumber", &number) && is(i, "bInterfaceClass", "03");
+    let interface = children(&device, &format!("{}:", base_name(&device))).into_iter().find(wanted)?;
+    if has_node(&interface) {
+        return None;
+    }
+    match driver(&interface).as_deref() {
+        None => Some(Taken::NoDriver),
+        Some("usbfs") => Some(Taken::ByProgram),
+        Some(_) => None,
+    }
 }
 
 fn level_words(support: &Json) -> String {
@@ -263,7 +295,12 @@ pub fn probe_report(found: &Found) -> String {
             field("subclass"),
             field("protocol")
         ));
-        for hid in interface.get("hid").and_then(Json::as_list).unwrap_or_default() {
+        let nodes = interface.get("hid").and_then(Json::as_list).unwrap_or_default();
+        if nodes.is_empty() && field("class") == "03" {
+            let driver = interface.get("driver").filter(|d| d.truthy()).map_or_else(|| "none".to_owned(), Json::py_str);
+            lines.push(format!("    no hidraw node, driver: {driver}"));
+        }
+        for hid in nodes {
             let list = |key: &str| hid.get(key).and_then(Json::as_list).unwrap_or_default();
             let reports: Vec<String> = list("reports")
                 .iter()

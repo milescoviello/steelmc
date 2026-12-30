@@ -5,6 +5,7 @@
 **Fixed**
 
 - **The polling rate of the first Apex keyboards** (Apex, Apex 350, Apex [RAW], Apex 300, Guild Wars 2 Keyboard, OMEN Keyboard): the keyboard saves a new rate at once, with the colours and brightness it has at that moment. `steelmc-devices` and the app now ask first, and the guided check leaves it out. Before, the check said it saved nothing, and then saved its test colour.
+- **A device that another program has taken over** was said not to be plugged in. A program that talks to it through libusb, or a udev rule that starts one, takes its control interface away from the system. The error now says so, and a device report names the driver of an interface that has no hidraw node.
 
 ## 0.1.6
 
