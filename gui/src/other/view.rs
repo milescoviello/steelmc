@@ -1,24 +1,23 @@
 use super::input::{Input, Setting};
 use super::{Detail, DevicesPage, name_of};
-use crate::layout::{at, page_rect, rows_with};
+use crate::layout::{at, bottom_row, page_rect, rows_with};
 use crate::widgets::button::Button;
 use crate::widgets::choice::{combo, editable};
 use crate::widgets::edit::line_edit;
 use crate::widgets::number::{Spin, spin_int};
 use crate::widgets::panel::{heading, line, muted, note, split, status, well};
-use eframe::egui::{Align, Layout, Rect, Ui, pos2, vec2};
+use eframe::egui::{Align, Context, Layout, Rect, Ui, pos2, vec2};
 
 const REPORT_TIP: &str = "Opens a GitHub issue in your browser with what Linux knows about this device filled in. \
                           Nothing is sent until you press Submit there.";
 const TEST: &str = "Test this device";
+const FIRST_TO_TEST: &str = "You'd be the first. Each setting is tried while you watch, then put back.";
 const TEST_TIP: &str = "Tries each setting with you watching, one at a time, and puts it back. Nothing is saved to \
                          the device. At the end, Report how it went sends the results.";
 
 impl DevicesPage {
     pub fn show(&mut self, ui: &mut Ui) {
-        if let Some(pid) = crate::ask::dialog(ui.ctx(), &mut self.asking) {
-            self.save_now(pid);
-        }
+        self.ask_to_save(ui.ctx());
         let (top, body, bottom) = rows_with(page_rect(ui), 19.0);
         at(ui, top, |ui| {
             ui.horizontal_centered(|ui| {
@@ -36,6 +35,62 @@ impl DevicesPage {
             at(ui, columns[1], |ui| well(ui, columns[1].size(), None, |ui| self.detail(ui)));
         });
         at(ui, bottom, |ui| status(ui, &self.status));
+    }
+
+    pub(super) fn ask_to_save(&mut self, ctx: &Context) {
+        if let Some(pid) = crate::ask::dialog(ctx, &mut self.asking) {
+            self.save_now(pid);
+        }
+    }
+
+    pub(super) fn tab_body(&mut self, ui: &mut Ui, kind: &str) {
+        let Detail::Settings { title, .. } = self.detail.clone() else {
+            let whole = ui.max_rect().size();
+            well(ui, whole, None, |ui| self.detail(ui));
+            return;
+        };
+        let columns = split(ui, &[5.0, 3.0], 10.0, ui.max_rect().height());
+        at(ui, columns[0], |ui| {
+            well(ui, columns[0].size(), None, |ui| {
+                if self.guided.is_some() { self.check_panel(ui, &title) } else { self.grid(ui) }
+            });
+        });
+        let about = format!("About this {kind}");
+        at(ui, columns[1], |ui| well(ui, columns[1].size(), Some(&about), |ui| self.about(ui)));
+    }
+
+    fn about(&mut self, ui: &mut Ui) {
+        let Detail::Settings { warning, untested, can_read, .. } = self.detail.clone() else { return };
+        note(ui, &warning);
+        if self.guided.is_none() {
+            let test = if untested { Button::new(TEST).primary() } else { Button::new(TEST) };
+            if test.show(ui).on_hover_text(TEST_TIP).clicked() {
+                self.start_check();
+            }
+            if untested {
+                note(ui, FIRST_TO_TEST);
+            }
+        }
+        if can_read && Button::new("Read battery and status").show(ui).clicked() {
+            self.read_status();
+        }
+        if !self.readout.is_empty() {
+            note(ui, &self.readout.clone());
+        }
+        if Button::new("Report how it went").show(ui).on_hover_text(REPORT_TIP).clicked() {
+            self.send_report();
+        }
+    }
+
+    pub(super) fn tab_bottom(&mut self, ui: &mut Ui, kind: &str) {
+        if !matches!(self.detail, Detail::Settings { can_save: true, .. }) {
+            status(ui, &self.status);
+            return;
+        }
+        let save = format!("Save to {kind}");
+        if bottom_row(ui, &self.status, [Button::new(&save).primary()])[0] {
+            self.save();
+        }
     }
 
     fn list(&mut self, ui: &mut Ui) {
@@ -115,7 +170,7 @@ impl DevicesPage {
             if Button::new(TEST).primary().show(ui).on_hover_text(TEST_TIP).clicked() {
                 self.start_check();
             }
-            muted(ui, "You'd be the first. Each setting is tried while you watch, then put back.");
+            muted(ui, FIRST_TO_TEST);
         });
     }
 

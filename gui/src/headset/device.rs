@@ -11,10 +11,6 @@ fn value(json: &steelmc_common::Json) -> Value {
 }
 
 impl HeadsetDevice for Arctis9 {
-    fn elsewhere(&mut self) -> Option<String> {
-        crate::other::device::elsewhere("headset")
-    }
-
     fn read(&mut self) -> Result<Value, Error> {
         let mut h = Arctis::open()?;
         h.ready()?;

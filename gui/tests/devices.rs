@@ -208,7 +208,7 @@ fn run(device: &Json, start: &Map<String, Value>, case: &Value) -> Vec<String> {
         Runner::inline(Box::new(FakeGear(state.clone()))),
         Confirm::Always(true),
         Box::new(|_| true),
-        Box::new(move |pid| at(&remembered, pid).clone()),
+        std::rc::Rc::new(move |pid| at(&remembered, pid).clone()),
     );
     page.refresh();
     page.pump();
@@ -232,7 +232,6 @@ fn run(device: &Json, start: &Map<String, Value>, case: &Value) -> Vec<String> {
     problems
 }
 
-/// A part of a device with no tab of its own points into the list, whichever side of it that device is (#73).
 #[test]
 fn a_part_without_a_tab_of_its_own_points_into_the_list() {
     let device = |id: &str, kind: Json| {
@@ -256,7 +255,7 @@ fn a_part_without_a_tab_of_its_own_points_into_the_list() {
         Runner::inline(Box::new(FakeGear(state))),
         Confirm::Always(true),
         Box::new(|_| true),
-        Box::new(|_| Json::obj::<String>([])),
+        std::rc::Rc::new(|_| Json::obj::<String>([])),
     );
     page.refresh();
     page.pump();
@@ -289,7 +288,7 @@ fn rival_shown() -> (DevicesPage, Arc<Mutex<State>>) {
         Runner::inline(Box::new(FakeGear(state.clone()))),
         Confirm::Always(true),
         Box::new(|_| true),
-        Box::new(move |pid| at(&remembered, pid).clone()),
+        std::rc::Rc::new(move |pid| at(&remembered, pid).clone()),
     );
     page.refresh();
     page.pump();

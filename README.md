@@ -122,6 +122,8 @@ Experimental means the commands come from the device's own firmware or from how 
 
 ![The sound page](docs/sound.png)
 
+**Your device on its own tab.** The Mouse, Keyboard and Headset tabs show the one you have. With two of a kind, pick one at the top.
+
 **Other devices.** Everything SteelSeries that's plugged in, with a control for each setting. **Test this device** tries them one at a time with you watching, puts each back, and ends with a report to send.
 
 ![A Rival 3's settings](docs/devices.png)
@@ -147,7 +149,7 @@ Everything the app does, and a good deal more.
 
 Most devices here have never been tried on a real one, so if you have one, a few minutes help everyone else who does:
 
-- **In the app:** Other devices, pick yours, then **Test this device** (**Check each setting** in 0.1.4 and older). It tries each one, asks what you see, puts it back and writes the report.
+- **In the app:** the Mouse, Keyboard or Headset tab, or Other devices for the rest, then **Test this device** (**Check each setting** in 0.1.4 and older). It tries each one, asks what you see, puts it back and writes the report.
 - **By hand:** [pick the form for your kind of device](https://github.com/milescoviello/steelmc/issues/new/choose). It says how to try each thing, with an example and boxes to tick. The Apex Pro, Apex Pro TKL and Apex Pro Gen 3 have their own, since the app's check doesn't cover them.
 
 You can do part of it and add to it later.

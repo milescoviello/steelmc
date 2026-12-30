@@ -25,7 +25,8 @@ use keyboard::device::KeyboardDevice;
 use keyboard::screen::Screen;
 use lettering::{Desktop, Lettering};
 use mouse::{MouseDevice, MousePage};
-use other::{DevicesPage, GearDevices};
+use other::tab::{GearTab, Picks, Shows};
+use other::{DevicesPage, GearDevices, Remembered};
 use runner::Runner;
 use sound::{SoundDevice, SoundPage};
 use theme::{ACCENT, CHASSIS, EDGE, MUTED, TEXT, bold_font};
@@ -43,8 +44,9 @@ pub struct Devices {
     pub screen: Box<dyn Screen>,
     pub headset: Box<dyn HeadsetDevice>,
     pub sound: Box<dyn SoundDevice>,
-    pub gear: Box<dyn GearDevices>,
-    pub remembered: Box<dyn Fn(&str) -> steelmc_common::Json>,
+    pub gear: Box<dyn Fn() -> Box<dyn GearDevices>>,
+    pub picks: Picks,
+    pub remembered: Remembered,
     pub updates: Box<dyn update::Updates>,
     pub tray: Box<dyn tray::BatteryTray>,
     pub desktop: Desktop,
@@ -58,8 +60,9 @@ impl Devices {
             screen: Box::new(keyboard::screen::Oledd::new()),
             headset: Box::new(headset::device::Arctis9),
             sound: Box::new(sound::device::Pipewire::here()),
-            gear: Box::new(other::device::Steelmc::new()),
-            remembered: Box::new(other::device::last_set),
+            gear: Box::new(|| Box::new(other::device::Steelmc::new())),
+            picks: Picks::here(),
+            remembered: std::rc::Rc::new(other::device::last_set),
             updates: Box::new(update::Releases),
             tray: Box::new(tray::SteelmcTray),
             desktop: Box::new(steelmc_keymap::Keymap::of_desktop),
@@ -107,6 +110,9 @@ pub struct App {
     pub headset: HeadsetPage,
     pub sound: SoundPage,
     pub other: DevicesPage,
+    pub mouse_tab: GearTab,
+    pub keyboard_tab: GearTab,
+    pub headset_tab: GearTab,
     pub update_bar: UpdateBar,
     pub tray: TraySwitch,
     pub lettering: Lettering,
@@ -120,22 +126,27 @@ impl App {
             let ctx = ctx.clone();
             move || ctx.request_repaint()
         };
-        let mut mouse = MousePage::new(Runner::thread(devices.mouse, wake()), ask::Confirm::Ask);
+        let mouse = MousePage::new(Runner::thread(devices.mouse, wake()), ask::Confirm::Ask);
         let stream = devices.keyboard.stream_command();
         let (keys, screen) = (Runner::thread(devices.keyboard, wake()), Runner::thread(devices.screen, wake()));
         let stream_wake: keyboard::stream::Wake = {
             let ctx = ctx.clone();
             std::sync::Arc::new(move || ctx.request_repaint())
         };
-        let mut keyboard = KeyboardPage::new(keys, screen, ask::Confirm::Ask, stream, stream_wake);
-        let mut headset = HeadsetPage::new(Runner::thread(devices.headset, wake()), ask::Confirm::Ask);
+        let keyboard = KeyboardPage::new(keys, screen, ask::Confirm::Ask, stream, stream_wake);
+        let headset = HeadsetPage::new(Runner::thread(devices.headset, wake()), ask::Confirm::Ask);
         let sound = SoundPage::new(Runner::thread(devices.sound, wake()));
-        let runner = Runner::thread(devices.gear, wake());
-        let mut other = DevicesPage::new(runner, ask::Confirm::Ask, Box::new(open_url), devices.remembered);
-        mouse.refresh();
-        keyboard.refresh();
-        headset.refresh();
+        let gear = || {
+            let runner = Runner::thread((devices.gear)(), wake());
+            DevicesPage::new(runner, ask::Confirm::Ask, Box::new(open_url), devices.remembered.clone())
+        };
+        let mut other = gear();
         other.refresh();
+        let [mouse_tab, keyboard_tab, headset_tab] = ["mouse", "keyboard", "headset"].map(|kind| {
+            let mut tab = GearTab::new(kind, gear(), devices.picks.clone());
+            tab.look();
+            tab
+        });
         let launch: update::Launch = Box::new(update::launch_steelmc_update);
         let mut update_bar = UpdateBar::new(Runner::thread(devices.updates, wake()), Box::new(update::dismiss), launch);
         update_bar.look();
@@ -144,7 +155,33 @@ impl App {
         let mut lettering = Lettering::new(Runner::thread(devices.desktop, wake()));
         lettering.look();
         let keyboard_drawn = keyboard::view::Drawn::default();
-        App { mouse, keyboard, keyboard_drawn, headset, sound, other, update_bar, tray, lettering, tab: Tab::Mouse }
+        App {
+            mouse,
+            keyboard,
+            keyboard_drawn,
+            headset,
+            sound,
+            other,
+            mouse_tab,
+            keyboard_tab,
+            headset_tab,
+            update_bar,
+            tray,
+            lettering,
+            tab: Tab::Mouse,
+        }
+    }
+
+    pub fn pump_tabs(&mut self) {
+        if self.mouse_tab.changed() == Some(Shows::ItsOwnPage) {
+            self.mouse.refresh();
+        }
+        if self.keyboard_tab.changed() == Some(Shows::ItsOwnPage) {
+            self.keyboard.refresh();
+        }
+        if self.headset_tab.changed() == Some(Shows::ItsOwnPage) {
+            self.headset.refresh();
+        }
     }
 
     fn tabs(&mut self, ui: &mut egui::Ui, top: f32) {
@@ -177,7 +214,11 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         if ctx.input(|i| i.events.contains(&egui::Event::WindowFocused(true))) {
             self.lettering.look();
+            for tab in [&mut self.mouse_tab, &mut self.keyboard_tab, &mut self.headset_tab] {
+                tab.look();
+            }
         }
+        self.pump_tabs();
         if let Some(legend) = self.lettering.changed(ctx) {
             self.mouse.relabel(&legend);
             self.keyboard.relabel(&legend);
@@ -192,9 +233,12 @@ impl eframe::App for App {
                 ui.max_rect().max,
             );
             layout::at(ui, page, |ui| match self.tab {
-                Tab::Mouse => self.mouse.show(ui),
-                Tab::Keyboard => self.keyboard.show(ui, &mut self.keyboard_drawn),
-                Tab::Headset => self.headset.show(ui),
+                Tab::Mouse if self.mouse_tab.shows() == Shows::TheSettings => self.mouse_tab.show(ui),
+                Tab::Keyboard if self.keyboard_tab.shows() == Shows::TheSettings => self.keyboard_tab.show(ui),
+                Tab::Headset if self.headset_tab.shows() == Shows::TheSettings => self.headset_tab.show(ui),
+                Tab::Mouse => self.mouse.show(ui, &mut self.mouse_tab.pick),
+                Tab::Keyboard => self.keyboard.show(ui, &mut self.keyboard_drawn, &mut self.keyboard_tab.pick),
+                Tab::Headset => self.headset.show(ui, &mut self.headset_tab.pick),
                 Tab::Sound => self.sound.show(ui),
                 Tab::Other => self.other.show(ui),
             });
@@ -207,9 +251,9 @@ impl eframe::App for App {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
         let next = [
-            self.mouse.tick(self.tab == Tab::Mouse),
-            self.keyboard.tick(self.tab == Tab::Keyboard),
-            self.headset.tick(self.tab == Tab::Headset),
+            self.mouse.tick(self.tab == Tab::Mouse && self.mouse_tab.shows() == Shows::ItsOwnPage),
+            self.keyboard.tick(self.tab == Tab::Keyboard && self.keyboard_tab.shows() == Shows::ItsOwnPage),
+            self.headset.tick(self.tab == Tab::Headset && self.headset_tab.shows() == Shows::ItsOwnPage),
             self.sound.tick(self.tab == Tab::Sound),
         ];
         if let Some(at) = next.into_iter().flatten().min() {

@@ -72,9 +72,6 @@ pub trait MouseDevice: Send {
     fn battery(&mut self) -> Result<Value, Error>;
     fn call(&mut self, call: &Call) -> Result<Value, Error>;
     fn undo(&mut self, backup: &Value) -> Result<(), Error>;
-    fn elsewhere(&mut self) -> Option<String> {
-        None
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

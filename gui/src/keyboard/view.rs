@@ -1,28 +1,24 @@
-//! The keyboard page on screen: the plate across the top, and under it the actuation or bindings panel, the screen,
-//! the lighting, and setups with shortcuts.
-
 use super::KeyboardPage;
 use super::view_plate::plate_size;
-use crate::layout::{at, bottom_row, header, page_rect, rows};
+use crate::layout::{Devices, at, bottom_row, header, page_rect, rows};
 use crate::widgets::button::Button;
 use crate::widgets::panel::{split, well};
 use eframe::egui::{Rect, TextureHandle, Ui, pos2, vec2};
 
-/// What the page keeps for drawing between frames: the screen's picture, as a texture.
 #[derive(Default)]
 pub struct Drawn {
     pub screen: Option<(String, TextureHandle)>,
 }
 
 impl KeyboardPage {
-    pub fn show(&mut self, ui: &mut Ui, drawn: &mut Drawn) {
+    pub fn show(&mut self, ui: &mut Ui, drawn: &mut Drawn, devices: &mut Devices) {
         if let Some(then) = crate::ask::dialog(ui.ctx(), &mut self.asking) {
             self.answered(then);
         }
         self.name_dialog(ui);
         let (top, body, bottom) = rows(page_rect(ui));
         at(ui, top, |ui| {
-            if header(ui, &self.connection, &self.firmware, self.retry, |_| {}) {
+            if header(ui, Some(devices), (&self.connection, &self.firmware), self.retry, |_| {}) {
                 self.refresh();
             }
         });
@@ -55,7 +51,6 @@ impl KeyboardPage {
         });
     }
 
-    /// Save as new's "Name this setup" dialog, while it's open.
     fn name_dialog(&mut self, ui: &Ui) {
         let Some(mut name) = self.naming.clone() else { return };
         let (mut ok, mut cancel) = (false, false);

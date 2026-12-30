@@ -2,7 +2,6 @@ pub mod device;
 pub mod view;
 
 use crate::ask::{Confirm, Question};
-use crate::other::ON_OTHER_DEVICES;
 use crate::runner::{Apply, Runner};
 use crate::widgets::bands::gain_text;
 use crate::widgets::choice::Choice;
@@ -19,14 +18,10 @@ const SLEEP_MINUTES: [i64; 7] = [0, 5, 10, 15, 30, 60, 90];
 const POLL: Duration = Duration::from_secs(5);
 const NOT_CONNECTED: &str = "The headset isn't connected. Turn it on, or bring it closer.";
 
-/// The transmitter, opened for each call so `arctis` in a terminal can use it in between.
 pub trait HeadsetDevice: Send {
     fn read(&mut self) -> Result<Value, Error>;
     fn status(&mut self) -> Result<Value, Error>;
     fn call(&mut self, call: &Call) -> Result<(), Error>;
-    fn elsewhere(&mut self) -> Option<String> {
-        None
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -154,10 +149,9 @@ impl HeadsetPage {
     pub fn refresh(&mut self) {
         self.submit(|headset| {
             let read = headset.read();
-            let elsewhere = if read.is_err() { headset.elsewhere() } else { None };
             Box::new(move |page: &mut HeadsetPage| match read {
                 Ok(data) => page.loaded(&data),
-                Err(e) => page.lost(&e, elsewhere.as_deref()),
+                Err(e) => page.lost(&e),
             })
         });
     }
@@ -225,17 +219,14 @@ impl HeadsetPage {
         (if muted { "Mic muted" } else { "Mic on" }).clone_into(&mut self.mic_state);
     }
 
-    fn lost(&mut self, error: &Error, elsewhere: Option<&str>) {
+    fn lost(&mut self, error: &Error) {
         self.loaded = false;
         self.content = false;
         self.save_enabled = false;
-        elsewhere.unwrap_or("Headset not reachable").clone_into(&mut self.connection);
+        "Headset not reachable".clone_into(&mut self.connection);
         self.firmware.clear();
         self.retry = true;
-        match elsewhere {
-            Some(_) => self.status.say(format!("{ON_OTHER_DEVICES} This page is for the Arctis 9 Wireless."), ""),
-            None => self.status.say(error.to_string(), "bad"),
-        }
+        self.status.say(error.to_string(), "bad");
     }
 
     fn apply(&mut self, calls: Vec<Call>, message: String) {
