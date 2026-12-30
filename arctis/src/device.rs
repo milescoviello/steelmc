@@ -1,10 +1,8 @@
-//! One open connection to the transmitter: one command at a time, with the vendor software's gap between them.
-
 use crate::Error;
 use crate::protocol::{
-    self, CUSTOM, DESCRIPTOR, EQ_BANDS_READ, EQ_BANDS_WRITE, EQ_PRESET_READ, EQ_PRESET_WRITE, EQ_UNIT, FIRMWARE_BCD,
-    HELLO, MIC_READ, MIC_WRITE, PRODUCT, READS, SAVE, SIDETONE_READ, SIDETONE_WRITE, SLEEP_READ, SLEEP_WRITE, STATUS,
-    SURROUND_READ, SURROUND_WRITE, Status, VENDOR, VERSIONS, int8, py_list,
+    self, CUSTOM, DESCRIPTOR, EQ_BANDS_READ, EQ_BANDS_WRITE, EQ_PRESET_READ, EQ_PRESET_WRITE, EQ_UNITS_PER_DB,
+    FIRMWARE_BCD, HELLO, MIC_READ, MIC_WRITE, PRODUCT, READS, SAVE, SIDETONE_READ, SIDETONE_WRITE, SLEEP_READ,
+    SLEEP_WRITE, STATUS, SURROUND_READ, SURROUND_WRITE, Status, VENDOR, VERSIONS, int8, py_list,
 };
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -12,13 +10,11 @@ use steelmc_hid::{Hidraw, OpenError, Transport};
 
 /// Between commands, as the vendor's own software leaves.
 const COMMAND_GAP: Duration = Duration::from_millis(20);
-/// Replies come within a few milliseconds.
 const REPLY_TIMEOUT: Duration = Duration::from_millis(350);
 const READ_TRIES: usize = 3;
 const CONFIRM_TRIES: usize = 5;
 const CONFIRM_GAP: Duration = Duration::from_millis(50);
 
-/// The vendor interface of a connected Arctis 9 transmitter, and its bcdDevice.
 pub fn find_device(sysfs: &Path) -> Result<(PathBuf, String), Error> {
     for node in steelmc_hid::nodes(sysfs) {
         let Some((_, VENDOR, PRODUCT)) = node.hid_id() else { continue };
@@ -39,7 +35,6 @@ pub struct Arctis<T: Transport> {
 }
 
 impl Arctis<Hidraw> {
-    /// Finds the transmitter, checks its firmware, and opens it for this program alone.
     pub fn open() -> Result<Arctis<Hidraw>, Error> {
         let (node, bcd) = find_device(Path::new(steelmc_hid::SYSFS_HIDRAW))?;
         check_firmware(&bcd)?;
@@ -69,7 +64,6 @@ fn lost(e: &std::io::Error) -> Error {
 }
 
 impl<T: Transport> Arctis<T> {
-    /// A connection over `io` to a transmitter with this bcdDevice; `sleep` paces the commands.
     pub fn new(io: T, bcd: &str, sleep: fn(Duration)) -> Result<Arctis<T>, Error> {
         check_firmware(bcd)?;
         Ok(Arctis { io, sleep })
@@ -81,8 +75,8 @@ impl<T: Transport> Arctis<T> {
         self.io.write(&frame).map_err(|e| lost(&e))
     }
 
-    /// Sends a read and returns the first reply that has its shape. A reply can go missing while the transmitter is
-    /// busy with one of its own reports, and a read changes nothing, so it's asked again.
+    /// A reply can go missing while the transmitter is busy with one of its own reports, and a read changes nothing, so
+    /// it's asked again.
     pub fn read(&mut self, cmd: u8) -> Result<Vec<u8>, Error> {
         if !READS.contains(&cmd) {
             return Err(Error(format!("command {cmd:#04x} is not a read")));
@@ -119,7 +113,6 @@ impl<T: Transport> Arctis<T> {
         Ok(())
     }
 
-    /// Checks the transmitter answers and runs the firmware these commands were read from.
     pub fn ready(&mut self) -> Result<(), Error> {
         if self.read(HELLO)?[..4] != [0xAA, 0x55, 0x23, 0xDC] {
             return Err(Error("The transmitter answered oddly. Replug it and retry.".to_owned()));
@@ -156,14 +149,12 @@ impl<T: Transport> Arctis<T> {
         Ok(self.read(EQ_PRESET_READ)?[0])
     }
 
-    /// The ten bands in the transmitter's units.
     pub fn eq_band_values(&mut self) -> Result<[i32; 10], Error> {
         Ok(protocol::bands(&self.read(EQ_BANDS_READ)?[..40]))
     }
 
-    /// The ten bands in dB.
     pub fn eq_bands(&mut self) -> Result<[f64; 10], Error> {
-        Ok(self.eq_band_values()?.map(|v| f64::from(v) / f64::from(EQ_UNIT)))
+        Ok(self.eq_band_values()?.map(|v| f64::from(v) / f64::from(EQ_UNITS_PER_DB)))
     }
 
     pub fn sleep_seconds(&mut self) -> Result<u16, Error> {
@@ -210,9 +201,8 @@ impl<T: Transport> Arctis<T> {
         self.confirm("EQ preset", Self::eq_preset, &preset)
     }
 
-    /// Sets the ten bands, in dB, and switches to the custom preset.
     pub fn set_eq_bands(&mut self, dbs: &[f64; 10]) -> Result<(), Error> {
-        let values = dbs.map(|db| (db * f64::from(EQ_UNIT)).round_ties_even() as i32);
+        let values = dbs.map(|db| (db * f64::from(EQ_UNITS_PER_DB)).round_ties_even() as i32);
         let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
         self.write(EQ_BANDS_WRITE, &bytes)?;
         self.confirm("EQ bands", Self::eq_band_values, &values)?;
@@ -224,13 +214,11 @@ impl<T: Transport> Arctis<T> {
         self.confirm("sleep timer", Self::sleep_seconds, &seconds)
     }
 
-    /// Writes the current settings to the transmitter's flash.
     pub fn save(&mut self) -> Result<(), Error> {
         self.write(SAVE, &[])
     }
 }
 
-/// A value as Python prints it in a message.
 trait Repr {
     fn repr(&self) -> String;
 }

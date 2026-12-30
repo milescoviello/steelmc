@@ -1,5 +1,3 @@
-//! The transmitter's vendor protocol: every command this tool may send, how frames are built, and how replies read.
-
 use crate::Error;
 use steelmc_common::Json;
 
@@ -37,19 +35,15 @@ pub const SURROUND_WRITE: u8 = 0x07;
 pub const SAVE: u8 = 0x09;
 pub const EQ_PRESET_WRITE: u8 = 0x0B;
 
-/// The four levels the vendor's own software offers, in dB.
 pub const SIDETONE: [(&str, i8); 4] = [("off", -64), ("low", -18), ("medium", -8), ("high", -3)];
 pub const MIC_DB: std::ops::RangeInclusive<i64> = -25..=0;
 pub const EQ_PRESETS: [(&str, u8); 5] = [("flat", 0), ("bass", 1), ("reference", 2), ("smiley", 3), ("custom", 4)];
 pub const CUSTOM: u8 = 4;
-/// The bands, in Hz.
 pub const EQ_BANDS: [&str; 10] = ["31", "62", "125", "250", "500", "1K", "2K", "4K", "8K", "16K"];
-/// One dB, in the transmitter's EQ units.
-pub const EQ_UNIT: i32 = 1 << 23;
-pub const EQ_LIMIT: i32 = 10 * EQ_UNIT;
+pub const EQ_UNITS_PER_DB: i32 = 1 << 23;
+pub const EQ_LIMIT: i32 = 10 * EQ_UNITS_PER_DB;
 pub const SLEEP_MAX_MIN: i64 = 90;
 
-/// A byte as the signed value the transmitter means by it.
 pub fn int8(value: u8) -> i64 {
     i64::from(value as i8)
 }
@@ -62,7 +56,6 @@ pub fn preset_name(preset: u8) -> Option<&'static str> {
     EQ_PRESETS.iter().find(|(_, n)| *n == preset).map(|(name, _)| *name)
 }
 
-/// The ten EQ bands in a reply or a write: little-endian 32-bit values.
 pub fn bands(bytes: &[u8]) -> [i32; 10] {
     std::array::from_fn(|i| i32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("four bytes")))
 }
@@ -71,8 +64,8 @@ fn ten_bands(args: &[u8]) -> bool {
     args.len() == 40 && bands(args).iter().all(|v| v.unsigned_abs() <= EQ_LIMIT.unsigned_abs())
 }
 
-/// The name of a write and whether it accepts these arguments. The firmware ignores out-of-range surround and preset
-/// values, but stores any byte for the others, so these limits are the vendor software's own ranges.
+/// The firmware ignores out-of-range surround and preset values, but stores any byte for the others, so these limits
+/// are the vendor software's own ranges.
 fn write_rule(cmd: u8, args: &[u8]) -> Option<(&'static str, bool)> {
     Some(match cmd {
         EQ_BANDS_WRITE => ("EQ bands", ten_bands(args)),
@@ -88,7 +81,6 @@ fn write_rule(cmd: u8, args: &[u8]) -> Option<(&'static str, bool)> {
     })
 }
 
-/// Refuses any command or argument not on the allowlist, before anything touches the device.
 pub fn check_allowed(cmd: u8, args: &[u8]) -> Result<(), Error> {
     if READS.contains(&cmd) {
         if args.is_empty() {
@@ -103,7 +95,7 @@ pub fn check_allowed(cmd: u8, args: &[u8]) -> Result<(), Error> {
     }
 }
 
-/// Report number 0, the command, the selector the firmware requires to be 0, then the arguments, zero padded to 64.
+/// The firmware requires the byte after the command to be 0.
 pub fn build_frame(cmd: u8, args: &[u8]) -> Result<[u8; 65], Error> {
     check_allowed(cmd, args)?;
     let mut frame = [0; 65];
@@ -116,8 +108,7 @@ fn zeros(data: &[u8]) -> bool {
     data.iter().all(|&b| b == 0)
 }
 
-/// Whether a reply has the shape `cmd`'s answer has. Replies don't repeat the command, and the transmitter also sends
-/// status reports unasked. Every reply starts from a cleared buffer, so a short answer is followed by zeros, which a
+/// Replies don't repeat the command, and the transmitter also sends status reports unasked. Every reply starts from a cleared buffer, so a short answer is followed by zeros, which a
 /// status report never is.
 pub fn valid(cmd: u8, r: &[u8]) -> bool {
     match cmd {
@@ -134,11 +125,10 @@ pub fn valid(cmd: u8, r: &[u8]) -> bool {
     }
 }
 
-/// The status reply. Battery voltage is in millivolts, as the transmitter reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
-    /// The transmitter is still starting up.
-    Starting,
+    /// Seen for hours with the headset off, and for a moment after the transmitter is plugged in.
+    NothingHeard,
     Ready {
         connected: bool,
         rf_status: u8,
@@ -156,7 +146,7 @@ pub enum Status {
 
 pub fn decode_status(r: &[u8]) -> Status {
     if r[0] != 0xAA {
-        return Status::Starting;
+        return Status::NothingHeard;
     }
     Status::Ready {
         connected: r[1] == 1,
@@ -176,7 +166,7 @@ pub fn decode_status(r: &[u8]) -> Status {
 impl Status {
     pub fn to_json(&self) -> Json {
         match *self {
-            Status::Starting => Json::obj([("ready", Json::Bool(false))]),
+            Status::NothingHeard => Json::obj([("ready", Json::Bool(false))]),
             Status::Ready {
                 connected,
                 rf_status,
@@ -206,12 +196,13 @@ impl Status {
         }
     }
 
-    /// The status as the command line says it.
     pub fn describe(&self) -> String {
         let Status::Ready { connected, battery_mv, mic_muted, mic_db, sidetone_on, sidetone_db, chat, game, .. } =
             *self
         else {
-            return "The transmitter is starting up. Try again in a moment.".to_owned();
+            return "Headset: not heard from. Turn it on, or bring it closer. If the transmitter was only just plugged in, \
+                    try again in a moment."
+                .to_owned();
         };
         let headset = if connected {
             format!("Headset: connected, battery {:.2} V", f64::from(battery_mv) / 1000.0)
@@ -236,7 +227,6 @@ impl Status {
     }
 }
 
-/// The firmware versions reply, in the order the command line lists them.
 pub fn decode_versions(r: &[u8]) -> Vec<(&'static str, String)> {
     let joined = |bytes: &[u8]| bytes.iter().map(u8::to_string).collect::<Vec<_>>().join(".");
     vec![
@@ -250,13 +240,11 @@ pub fn decode_versions(r: &[u8]) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// ASCII text, other bytes replaced by U+FFFD, without the zero padding at either end.
 fn ascii(bytes: &[u8]) -> String {
     let text: String = bytes.iter().map(|&b| if b.is_ascii() { char::from(b) } else { '\u{fffd}' }).collect();
     text.trim_matches('\0').to_owned()
 }
 
-/// A list of numbers as Python prints one: `[1, 2, 3]`.
 pub fn py_list<T: ToString>(values: &[T]) -> String {
     format!("[{}]", values.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "))
 }

@@ -17,6 +17,7 @@ pub const EQ_PRESET_LABELS: [(&str, u8); 5] =
     [("Flat", 0), ("Bass boost", 1), ("Reference", 2), ("Smiley", 3), ("Custom", 4)];
 const SLEEP_MINUTES: [i64; 7] = [0, 5, 10, 15, 30, 60, 90];
 const POLL: Duration = Duration::from_secs(5);
+const NOT_CONNECTED: &str = "The headset isn't connected. Turn it on, or bring it closer.";
 
 /// The transmitter, opened for each call so `arctis` in a terminal can use it in between.
 pub trait HeadsetDevice: Send {
@@ -204,16 +205,19 @@ impl HeadsetPage {
         }
     }
 
-    fn show_status(&mut self, status: &Value) {
+    pub fn show_status(&mut self, status: &Value) {
         if status["ready"] != true {
-            "The transmitter is starting up.".clone_into(&mut self.link);
+            NOT_CONNECTED.clone_into(&mut self.link);
+            for told in [&mut self.battery, &mut self.chatmix, &mut self.mic_state] {
+                told.clear();
+            }
             return;
         }
         if status["connected"] == true {
             "Connected".clone_into(&mut self.link);
             self.battery = format!("Battery {:.2} V", status["battery_mv"].as_f64().unwrap_or(0.0) / 1000.0);
         } else {
-            "The headset isn't connected. Turn it on, or bring it closer.".clone_into(&mut self.link);
+            NOT_CONNECTED.clone_into(&mut self.link);
             self.battery.clear();
         }
         self.chatmix = format!("ChatMix: chat {}, game {}", status["chat"], status["game"]);

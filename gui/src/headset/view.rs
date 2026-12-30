@@ -5,7 +5,7 @@ use crate::widgets::button::Button;
 use crate::widgets::check::checkbox;
 use crate::widgets::choice::combo;
 use crate::widgets::number::slider;
-use crate::widgets::panel::{label, line, muted, note, split, well};
+use crate::widgets::panel::{label, line, muted, note, split, well, wrapped};
 use arctis::protocol::MIC_DB;
 use eframe::egui::{Align, Layout, Rect, Ui, pos2, vec2};
 
@@ -33,7 +33,7 @@ impl HeadsetPage {
         let columns = split(ui, &[2.0, 3.0, 5.0], 10.0, ui.max_rect().height());
         at(ui, columns[0], |ui| {
             well(ui, columns[0].size(), Some("Headset"), |ui| {
-                label(ui, &self.link);
+                wrapped(ui, &self.link);
                 for text in [&self.battery, &self.chatmix, &self.mic_state] {
                     muted(ui, text);
                 }
