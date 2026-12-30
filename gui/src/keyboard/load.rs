@@ -76,7 +76,7 @@ impl KeyboardPage {
         self.preset.pick(&current);
         self.show_jobs(&jobs);
         self.app_rules = data["app_rules"].clone();
-        self.apps_on = jobs.iter().any(|j| j.on && j.command.split_whitespace().next() == Some("auto"));
+        self.apps_on = jobs.iter().any(|j| j.on && j.program() == "auto");
         self.show_app_rules();
         let mut listed: Vec<(&String, &Value)> = self.shortcuts.iter().collect();
         listed.sort_by(|a, b| a.0.cmp(b.0));
@@ -266,9 +266,15 @@ impl KeyboardPage {
 
     fn show_jobs(&mut self, jobs: &[Job]) {
         let running: Vec<&Job> = jobs.iter().filter(|j| j.on).collect();
-        self.show_effect(running.iter().find(|j| j.name == "lights").map(|j| j.command.as_str()));
+        let lights = running.iter().find(|j| j.name == "lights");
+        self.show_effect(lights.map(|j| j.command.as_str()));
+        self.lights_taken = match lights.map(|j| j.program()) {
+            Some("auto") => "Switch by app picks the lighting now. Using this one turns that off.",
+            Some("gamesense") => "Games light the keys now. Using this one turns that off.",
+            _ => "",
+        };
         for (name, on) in &mut self.features {
-            *on = running.iter().any(|j| j.name == *name);
+            *on = running.iter().any(|j| j.program() == name);
         }
         (if running.is_empty() { "Nothing else is running." } else { "" }).clone_into(&mut self.jobs_label);
         self.turn_off = running.iter().map(|j| (j.name.clone(), j.command.clone())).collect();

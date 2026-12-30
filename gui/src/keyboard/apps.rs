@@ -5,7 +5,7 @@ use crate::widgets::choice::Choice;
 use crate::widgets::panel::Status;
 use serde_json::{Map, Value, json};
 
-const KEEP_SETUP: &str = "Leave the keys as they are";
+const KEEP_SETUP: &str = "Leave as it is";
 
 pub struct OpenApp {
     pub app: String,

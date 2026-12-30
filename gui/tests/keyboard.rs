@@ -260,6 +260,32 @@ fn the_mouse_can_follow_the_lighting_effect() {
 }
 
 #[test]
+fn games_and_switching_by_app_take_the_lighting_effects_place() {
+    let ordered = Json::parse(include_str!("keyboard.json")).unwrap();
+    let (mut page, state) = support::keys::page(at(&ordered, "device"));
+    let on = |page: &KeyboardPage, name: &str| page.features.iter().any(|(n, on)| n == name && *on);
+    let lights_run = |page: &mut KeyboardPage, command: &str| {
+        let job = json!([{"name": "lights", "on": true, "command": command, "age": "0 min"}]);
+        state.lock().unwrap().data["jobs"] = job;
+        page.refresh();
+        page.pump();
+        std::mem::take(&mut state.lock().unwrap().calls)
+    };
+    assert_eq!((on(&page, "gamesense"), page.lights_taken), (false, ""));
+    page.toggle_feature("gamesense", true);
+    assert_eq!(lights_run(&mut page, "gamesense --port 4000"), [json!(["start", "gamesense"])]);
+    assert!(on(&page, "gamesense") && page.lights_taken.starts_with("Games light the keys now."));
+    assert_eq!(page.effect.index, Some(0));
+
+    lights_run(&mut page, "auto");
+    assert!(!on(&page, "gamesense") && page.apps_on && page.lights_taken.starts_with("Switch by app picks"));
+
+    page.toggle_feature("gamesense", false);
+    assert_eq!(lights_run(&mut page, "lights --keep"), [json!(["stop", "gamesense"])]);
+    assert_eq!((on(&page, "gamesense"), page.lights_taken, page.effect.index), (false, "", Some(1)));
+}
+
+#[test]
 fn protection_shows_on_its_keys_and_is_set_on_the_picked_ones() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/keyboard.json");
     let ordered = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();

@@ -2987,7 +2987,8 @@
    true
   ],
   "features": {
-   "oled": false
+   "oled": false,
+   "gamesense": false
   },
   "jobs": [
    "",

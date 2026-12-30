@@ -5,6 +5,7 @@
 **New**
 
 - **Switch by app** on the app's Keyboard tab: pick an open app and the saved setup and lighting it gets, and the keyboard changes when that app comes to the front. Until now this was only a file written by hand, for `apex-analog auto`.
+- **Lights from games** on the app's Keyboard tab: the switch for `apex-analog gamesense`, which lights the keys from games that send GameSense events.
 - A rule for `apex-analog auto` can name the app itself, with `"app"`, and not only a part of its window's title. `apex-analog auto --windows` lists the apps that are open.
 
 **Fixed**
