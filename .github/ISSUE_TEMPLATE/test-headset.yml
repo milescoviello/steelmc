@@ -1,0 +1,148 @@
+name: Test a headset
+description: Try what steelmc changes on your headset, and tick what works
+labels: ["device"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **The easiest way:** plug it in, open the app's Other devices tab, pick it and press **Check each setting**. It tries everything one at a time, asks what you see, puts it back, and writes the report for you. `steelmc-devices check` does the same in a terminal. If you did that, you don't need this form.
+
+        **To go through it yourself,** use the same tab, or `steelmc-devices settings ID` for the names and `steelmc-devices set ID NAME VALUE` to change one. `steelmc-devices` shows your device's ID.
+
+        - Do as much or as little as you like, in any order. You can tick more later, in the issue itself.
+        - Your headset may not have everything here. Leave both boxes empty for what it doesn't have, or what you didn't try.
+        - Nothing here is permanent, except saving. Most settings go back when the headset or its transmitter loses power.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Its name and ID, as `steelmc-devices` shows them
+      placeholder: Arctis Nova 7 (1038:2202)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and distro
+      description: What `steelmc-devices --version` prints, and your distro
+      placeholder: 0.1.4, Fedora 45
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: battery
+    attributes:
+      label: Connection and battery
+      description: |
+        It shows about what you'd expect. Turn the headset off: it says it isn't connected.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: chatmix
+    attributes:
+      label: ChatMix dial
+      description: |
+        Turn the dial all the way each way: the Game and Chat numbers follow it.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: sidetone
+    attributes:
+      label: Sidetone
+      description: |
+        Set it to the highest and talk: you hear yourself. Turned off, you don't.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: mic-volume
+    attributes:
+      label: Microphone volume or gain
+      description: |
+        Record yourself at the lowest and at the highest: the second is louder.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: equalizer
+    attributes:
+      label: Equalizer
+      description: |
+        Play music, raise the two lowest bands all the way, and put them back: the bass gets stronger, then normal again.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: volume-limiter
+    attributes:
+      label: Volume limiter
+      description: |
+        Play something loud with it on and off: with it on, the loudest parts are held back.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: mic-led
+    attributes:
+      label: Mute light
+      description: |
+        Mute the microphone and try the lowest and the highest brightness of its light.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: lights
+    attributes:
+      label: Lights
+      description: |
+        Turn them on and off, or give them a colour.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: auto-off
+    attributes:
+      label: Turning itself off
+      description: |
+        Set the shortest time and play nothing for that long: the headset turns itself off.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: bluetooth-start
+    attributes:
+      label: Bluetooth on when powered on
+      description: |
+        Turn this on, then turn the headset off and on: Bluetooth is on without pressing its button.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: bluetooth-calls
+    attributes:
+      label: Bluetooth call volume
+      description: |
+        Take a call over Bluetooth while the computer plays something: the computer's sound gets quieter or stops, as you set it.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: noise
+    attributes:
+      label: Noise cancelling and transparency
+      description: |
+        Switch between them and off, and try the weakest and the strongest.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: base-station
+    attributes:
+      label: Base station
+      description: |
+        Its screen's brightness, dim timer and screen saver, the high gain output, and the line out mode.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: game-and-chat
+    attributes:
+      label: Game and Chat outputs
+      description: |
+        In the app's Sound tab, turn it on. Play music to SteelMC Game and a call or a video to SteelMC Chat, and turn the dial: one gets quieter as the other stays.
+      options: [{ label: Works }, { label: Doesn't work }]
+  - type: checkboxes
+    id: save
+    attributes:
+      label: Saving
+      description: |
+        **This one stays.** It keeps everything set right now on the headset, so skip it if you'd rather keep what's there. Change one thing you can see or feel, save, and unplug the headset or turn it off and on: the change is still there.
+      options: [{ label: Works }, { label: Doesn't work }]
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't work, or was confusing
+      description: What you did, what you expected, and what happened instead.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: What `steelmc-devices report` prints, if you can. It has the firmware version, which says what your results count for, and nothing private.
+      render: text

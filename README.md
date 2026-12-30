@@ -82,6 +82,15 @@ The last three are from a slightly older build, where the enlarged screen view w
 
 **Battery in the tray:** `steelmc-tray` puts each wireless device's battery in the tray: the Aerox 9 Wireless, the Arctis 9 (its voltage, since it gives no percentage), and any other device whose definition reads its battery. It looks once a minute, and with `notify-send` (libnotify) installed it says so when one falls to 20%, and again at 10%. Clicking it opens SteelMC. `steelmc-tray autostart on` starts it at login, and `steelmc-tray --once` just prints the levels. On a desktop without a tray, the notifications still come.
 
+## Help test your device
+
+Most devices here have never been tried on a real one, so if you have one, a few minutes help everyone else who does:
+
+- **In the app:** Other devices, pick yours, then **Check each setting**. It tries each one, asks what you see, puts it back and writes the report.
+- **By hand:** [pick the form for your kind of device](https://github.com/milescoviello/steelmc/issues/new/choose). It says how to try each thing, with an example and boxes to tick. The Apex Pro, Apex Pro TKL and Apex Pro Gen 3 have their own, since the app's check doesn't cover them.
+
+You can do part of it and add to it later.
+
 ## Safety
 
 These tools come from reading each device's firmware, because commands aren't what they look like: on the mouse, some with the "read" bit set restore defaults and save to flash. Each tool only sends commands whose handlers have been read, and stops on firmware it hasn't seen. Writing to flash always takes an explicit save.
