@@ -108,7 +108,8 @@
         "deeper": 2.0
        }
       }
-     }
+     },
+     "app_rules": {}
     }
    }
   },
@@ -163,7 +164,8 @@
       "curve": 1.0,
       "type_too": false
      },
-     "protection": null
+     "protection": null,
+     "app_rules": {}
     }
    }
   },
@@ -996,6 +998,86 @@
    "ran": [],
    "result": {
     "error": "apex-analog isn't installed, so the keyboard can't be reached."
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_app_rules",
+    {
+     "rules": [
+      {
+       "app": "firefox",
+       "lights": "off",
+       "mouse": "dpi 800"
+      }
+     ],
+     "default": {
+      "lights": "glow-keep"
+     }
+    },
+    true
+   ],
+   "ran": [
+    [
+     "auto"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "set_app_rules",
+    {
+     "rules": [
+      {
+       "app": "firefox",
+       "lights": "off",
+       "mouse": "dpi 800"
+      }
+     ],
+     "default": {
+      "lights": "glow-keep"
+     }
+    },
+    false
+   ],
+   "ran": [],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "works",
+   "call": [
+    "open_windows"
+   ],
+   "ran": [
+    [
+     "auto",
+     "--windows"
+    ]
+   ],
+   "result": {
+    "ok": ""
+   }
+  },
+  {
+   "script": "fails",
+   "call": [
+    "open_windows"
+   ],
+   "ran": [
+    [
+     "auto",
+     "--windows"
+    ]
+   ],
+   "result": {
+    "error": "apex-analog: keyboard not found"
    }
   }
  ]

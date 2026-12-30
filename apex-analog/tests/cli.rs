@@ -1,6 +1,3 @@
-//! Every command line recorded from the Python version (before it was removed) must send the same reports, print the
-//! same output, return the same status and leave the same files here.
-
 use apex_analog::cli::{Context, main_with};
 use apex_analog::config::Paths;
 use apex_analog::holder::{KeyGrab, Process, Recorded};
@@ -9,6 +6,7 @@ use apex_analog::mapping::{MacroEvent, play_macro};
 use apex_analog::midi::MidiOut;
 use apex_analog::profile::KeySource;
 use apex_analog::vdev::{SharedKeys, VirtualDevice};
+use apex_analog::window::Window;
 use apex_analog::{Direct, Error, Keyboard, Link};
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -22,22 +20,20 @@ use std::time::Duration;
 use steelmc_hid::uinput::Capabilities;
 use steelmc_hid::{Replay, Transport, fixtures};
 
-/// Car data packets, one list per read.
-type Script = Rc<RefCell<Vec<Vec<(u8, f32, bool)>>>>;
+type PacketsPerRead = Rc<RefCell<Vec<Vec<(u8, f32, bool)>>>>;
 
-/// What the virtual devices, the key grab, the MIDI port and commands did, in order, as the recording keeps it.
 type Log = Arc<Mutex<Vec<Value>>>;
 
 fn note(log: &Log, entry: Value) {
     log.lock().expect("log").push(entry);
 }
 
-/// The rest of the computer, as the recording scripted it.
 struct ScriptedInputs {
     audio: [f64; 14],
     stats: Vec<(String, Vec<f64>)>,
-    packets: Script,
-    title: String,
+    packets: PacketsPerRead,
+    window: Result<Window, String>,
+    open: Vec<Window>,
     presses: Vec<Vec<&'static str>>,
     log: Log,
     made: u32,
@@ -45,8 +41,7 @@ struct ScriptedInputs {
     recorded: Option<Vec<Recorded>>,
 }
 
-/// The key codes the stand-in keyboard had when the command lines were recorded.
-const GRAB_KEYS: [u16; 16] = [1, 2, 3, 4, 5, 15, 16, 17, 18, 19, 30, 31, 32, 42, 57, 119];
+const RECORDED_GRAB_KEYS: [u16; 16] = [1, 2, 3, 4, 5, 15, 16, 17, 18, 19, 30, 31, 32, 42, 57, 119];
 
 struct FakeDevice {
     name: String,
@@ -73,7 +68,7 @@ struct FakeGrab(Log);
 
 impl KeyGrab for FakeGrab {
     fn capabilities(&mut self) -> BTreeSet<u16> {
-        GRAB_KEYS.into_iter().collect()
+        RECORDED_GRAB_KEYS.into_iter().collect()
     }
     fn grab(&mut self, _output: Option<SharedKeys>, _paused: Arc<AtomicBool>) -> bool {
         note(&self.0, json!(["grab"]));
@@ -116,7 +111,6 @@ impl MidiOut for FakeMidi {
     }
 }
 
-/// A command or macro that has already finished.
 struct Finished;
 
 impl Process for Finished {
@@ -133,7 +127,6 @@ impl Audio for Levels {
     }
 }
 
-/// Each reading's values in turn, the last one repeating.
 struct Readings(Vec<(String, Vec<f64>)>);
 
 impl Stats for Readings {
@@ -146,7 +139,7 @@ impl Stats for Readings {
     }
 }
 
-struct Packets(Script);
+struct Packets(PacketsPerRead);
 
 impl CarData for Packets {
     fn packets(&mut self) -> Vec<(u8, f32, bool)> {
@@ -165,8 +158,11 @@ impl Inputs for ScriptedInputs {
     fn car_data(&mut self, _port: u16) -> Result<Box<dyn CarData>, String> {
         Ok(Box::new(Packets(Rc::clone(&self.packets))))
     }
-    fn window_title(&mut self) -> Result<String, String> {
-        Ok(self.title.clone())
+    fn focused_window(&mut self) -> Result<Window, String> {
+        self.window.clone()
+    }
+    fn open_windows(&mut self) -> Result<Vec<Window>, String> {
+        self.window.clone().map(|_| self.open.clone())
     }
     fn key_events(&mut self) -> Option<Box<dyn KeySource>> {
         Some(Box::new(Scripted(self.presses.clone())))
@@ -219,6 +215,11 @@ fn packet(p: &Value) -> (u8, f32, bool) {
     (gear, p[1].as_f64().expect("rpm") as f32, p[2].as_bool().expect("light"))
 }
 
+fn window(named: &Value) -> Window {
+    let text = |key: &str| named[key].as_str().unwrap_or("").to_owned();
+    Window { app: text("app"), title: text("title") }
+}
+
 fn scripted_inputs(case: &Value, presses: Vec<Vec<&'static str>>, log: &Log) -> ScriptedInputs {
     let audio = floats(&case["audio"]);
     let packets: Vec<Vec<(u8, f32, bool)>> = case["packets"]
@@ -232,7 +233,8 @@ fn scripted_inputs(case: &Value, presses: Vec<Vec<&'static str>>, log: &Log) -> 
             .map(|m| m.iter().map(|(k, v)| (k.clone(), floats(v))).collect())
             .unwrap_or_default(),
         packets: Rc::new(RefCell::new(packets)),
-        title: case["title"].as_str().unwrap_or("").to_owned(),
+        window: case["windows_hidden"].as_str().map_or_else(|| Ok(window(case)), |why| Err(why.to_owned())),
+        open: case["open_windows"].as_array().map(|all| all.iter().map(window).collect()).unwrap_or_default(),
         presses,
         log: Arc::clone(log),
         made: 0,
@@ -251,7 +253,6 @@ fn scripted_inputs(case: &Value, presses: Vec<Vec<&'static str>>, log: &Log) -> 
 
 type Kept = Arc<Mutex<Vec<Value>>>;
 
-/// apex-oledd's socket: takes each message and answers it, keeping what it got.
 fn oledd_stand_in(path: &Path) -> (Kept, std::os::unix::net::UnixListener) {
     use std::io::{BufRead, Write};
     let listener = std::os::unix::net::UnixListener::bind(path).expect("bind");
@@ -270,7 +271,6 @@ fn oledd_stand_in(path: &Path) -> (Kept, std::os::unix::net::UnixListener) {
     (messages, listener)
 }
 
-/// Presses of keys with no sensor, scripted one list per call, as the recording had them.
 struct Scripted(Vec<Vec<&'static str>>);
 
 impl KeySource for Scripted {
@@ -279,8 +279,7 @@ impl KeySource for Scripted {
     }
 }
 
-/// The name of a key with no sensor, as the key tables spell it.
-fn static_name(name: &str) -> &'static str {
+fn name_of_key_without_sensor(name: &str) -> &'static str {
     apex_analog::keys::NO_SENSOR
         .iter()
         .chain(&apex_analog::keys::NUMPAD)
@@ -289,7 +288,6 @@ fn static_name(name: &str) -> &'static str {
         .unwrap_or_else(|| panic!("no key called {name}"))
 }
 
-/// One recording shared by every time a command opens the keyboard.
 struct Shared(Rc<RefCell<Replay>>);
 
 impl Transport for Shared {
@@ -325,8 +323,7 @@ fn tree(root: &Path) -> BTreeMap<String, String> {
     out
 }
 
-/// An empty home with the files the case started with.
-fn prepare(case: &Value, home: &Path) {
+fn fill_home(case: &Value, home: &Path) {
     let _ = std::fs::remove_dir_all(home);
     std::fs::create_dir_all(home.join("run")).expect("home");
     for (name, content) in case["files"].as_object().expect("files") {
@@ -336,18 +333,14 @@ fn prepare(case: &Value, home: &Path) {
     }
 }
 
-/// What running one recorded command line left behind.
 struct Ran {
-    /// Its exit status, or what it panicked with.
-    status: Result<i32, String>,
+    status_or_panic: Result<i32, String>,
     err: Vec<u8>,
-    /// How many of the scripted frames it read.
-    frames: u32,
+    frames_read: u32,
     replay: Rc<RefCell<Replay>>,
     log: Log,
 }
 
-/// Runs a recorded command line against its recording, in a home already prepared, with its output going to `out`.
 fn run(case: &Value, home: &Path, out: &mut dyn std::io::Write) -> Ran {
     let text = |key: &str| case[key].as_str().unwrap_or_default().to_owned();
     let replay =
@@ -372,7 +365,12 @@ fn run(case: &Value, home: &Path, out: &mut dyn std::io::Write) -> Ran {
             calls
                 .iter()
                 .map(|names| {
-                    names.as_array().expect("names").iter().map(|n| static_name(n.as_str().expect("name"))).collect()
+                    names
+                        .as_array()
+                        .expect("names")
+                        .iter()
+                        .map(|n| name_of_key_without_sensor(n.as_str().expect("name")))
+                        .collect()
                 })
                 .collect()
         })
@@ -414,17 +412,17 @@ fn run(case: &Value, home: &Path, out: &mut dyn std::io::Write) -> Ran {
         main_with(argv, &mut ctx)
     }))
     .map_err(|panic| panic.downcast_ref::<String>().cloned().unwrap_or_else(|| "panicked".to_owned()));
-    Ran { status, err, frames: read.get(), replay, log }
+    Ran { status_or_panic: status, err, frames_read: read.get(), replay, log }
 }
 
 fn check(case: &Value, home: &Path) -> Vec<String> {
     let text = |key: &str| case[key].as_str().unwrap_or_default().to_owned();
-    prepare(case, home);
+    fill_home(case, home);
     let oledd = case["oledd"].is_array().then(|| oledd_stand_in(&home.join("run/apex-oledd.sock")));
     let mut out = Vec::new();
-    let Ran { status, err, replay, log, .. } = run(case, home, &mut out);
+    let Ran { status_or_panic, err, replay, log, .. } = run(case, home, &mut out);
     let mut problems = Vec::new();
-    let status = match status {
+    let status = match status_or_panic {
         Ok(status) => status,
         Err(panic) => {
             problems.push(panic);
@@ -460,7 +458,6 @@ fn check(case: &Value, home: &Path) -> Vec<String> {
     problems
 }
 
-/// How what apex-oledd got differs from the recording, if it does.
 fn oledd_differs(case: &Value, messages: &Kept, listener: std::os::unix::net::UnixListener) -> Option<String> {
     drop(listener);
     let got = messages.lock().expect("lock").clone();
@@ -469,7 +466,6 @@ fn oledd_differs(case: &Value, messages: &Kept, listener: std::os::unix::net::Un
     })
 }
 
-/// How the files left behind differ from the recording's, if they do.
 fn files_differ(case: &Value, home: &Path) -> Option<String> {
     let after: BTreeMap<String, String> = case["after"]
         .as_object()
@@ -484,7 +480,6 @@ fn files_differ(case: &Value, home: &Path) -> Option<String> {
     None
 }
 
-/// The keyboard model a case ran against.
 fn argv_product(case: &Value) -> &str {
     case["product"].as_str().unwrap_or("1640")
 }
@@ -509,10 +504,9 @@ fn every_recorded_command_line_matches_the_python_tool() {
     assert!(failures.is_empty(), "{} of {} cases differ:\n\n{}", failures.len(), cases.len(), failures.join("\n\n"));
 }
 
-/// Takes this many bytes, then fails as a pipe does once whatever read it has gone.
-struct Pipe(usize);
+struct PipeClosingAfter(usize);
 
-impl std::io::Write for Pipe {
+impl std::io::Write for PipeClosingAfter {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         if self.0 == 0 {
             return Err(std::io::Error::from(std::io::ErrorKind::BrokenPipe));
@@ -528,13 +522,12 @@ impl std::io::Write for Pipe {
 
 #[test]
 fn stream_stops_once_its_reader_goes_away() {
-    // apex-analog stream | head -1 went on reading forever, printing nowhere; the Python stops with status 0.
     let case = cases().into_iter().find(|c| c["name"] == "stream").expect("the stream case");
     let home = std::env::temp_dir().join(format!("apex-analog-pipe-{}", std::process::id()));
-    prepare(&case, &home);
-    let ran = run(&case, &home, &mut Pipe(1));
+    fill_home(&case, &home);
+    let ran = run(&case, &home, &mut PipeClosingAfter(1));
     let _ = std::fs::remove_dir_all(&home);
-    assert_eq!(ran.status, Ok(0));
-    assert_eq!(ran.frames, 1, "it stopped at the first line it couldn't write");
+    assert_eq!(ran.status_or_panic, Ok(0));
+    assert_eq!(ran.frames_read, 1, "it stopped at the first line it couldn't write");
     assert_eq!(String::from_utf8_lossy(&ran.err), "");
 }

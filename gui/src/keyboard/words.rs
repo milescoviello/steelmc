@@ -1,20 +1,15 @@
-//! The keyboard page's tables and the text it builds from apex-analog's answers.
-
 use super::plate::key_label;
 use crate::other::input::at;
 use crate::text::pretty_action;
 use serde_json::Value;
 use steelmc_common::Json;
 
-/// Rebinding on the keyboard itself, through apex-analog bind: which layer.
 pub const BIND_LAYERS: [(&str, &str); 3] =
     [("Normally", "base"), ("While the SteelSeries key is held", "ss"), ("On a deeper press", "deep")];
-/// What a key on the keyboard can be bound to: the mouse's actions, less the DPI button's.
 pub fn bind_action_kinds() -> Vec<(&'static str, &'static str)> {
     crate::mouse::ACTION_KINDS.iter().copied().filter(|(_, kind)| *kind != "dpi").collect()
 }
 
-/// Controls that aren't keys on the plate.
 pub const OTHER_CONTROLS: [(&str, &str); 4] = [
     ("Wheel up", "WHEEL_UP"),
     ("Wheel down", "WHEEL_DOWN"),
@@ -30,9 +25,10 @@ const CAP_MEDIA: [(&str, &str); 7] = [
     ("volume-up", "Vol+"),
     ("volume-down", "Vol-"),
 ];
-/// What the keyboard can show while keys are pressed: label, the apex-analog command, and the pressed-key colour
-/// when the effect has one.
-pub type Effect = (&'static str, Option<&'static [&'static str]>, Option<&'static str>);
+type Label = &'static str;
+type AnalogArgs = Option<&'static [&'static str]>;
+type PressedKeyColor = Option<&'static str>;
+pub type Effect = (Label, AnalogArgs, PressedKeyColor);
 pub const EFFECTS: [Effect; 7] = [
     ("Your normal lighting", None, None),
     ("Keys glow as you press, over normal lighting", Some(&["lights", "--keep"]), Some("ffffff")),
@@ -42,6 +38,7 @@ pub const EFFECTS: [Effect; 7] = [
     ("CPU and memory on the F row", Some(&["lights", "--effect", "stats"]), None),
     ("Heatmap of what you press", Some(&["lights", "--effect", "heatmap"]), None),
 ];
+pub const AUTO_LIGHTS: [&str; EFFECTS.len()] = ["off", "glow-keep", "glow", "ripple", "music", "stats", "heatmap"];
 pub const FEATURES: [(&str, &str, &str); 1] =
     [("oled", "Key depth on the keyboard's screen", "Shows how far each key is pressed on the small display.")];
 /// Keys the keyboard keeps for its own settings while its SteelSeries key is held.
@@ -76,7 +73,6 @@ pub fn screen_source(name: &str) -> String {
     SCREEN_SOURCES.iter().find(|(n, _)| *n == name).map_or(name, |(_, s)| *s).to_owned()
 }
 
-/// SteelSeries + J, or for the SteelSeries key itself, a tap of it.
 pub fn shortcut_label(key: &str) -> String {
     if key == "SS" { "Tap the SteelSeries key alone".to_owned() } else { format!("SteelSeries + {}", key_label(key)) }
 }
@@ -89,7 +85,6 @@ fn text(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
-/// What to print on a keycap for its binding on this layer; empty when it does what's printed on it.
 pub fn binding_label(entry: &Json, layer: &str) -> String {
     let action = at(entry, "action").as_str().unwrap_or("");
     if at(entry, "default").truthy() && (layer == "base" || action == "none") {
@@ -108,8 +103,6 @@ pub fn binding_label(entry: &Json, layer: &str) -> String {
     label.strip_prefix("Key ").map_or(label.clone(), str::to_owned)
 }
 
-/// The binds that put `after` back to `before` (both as `apex-analog bindings --json` gives them, in its order): key,
-/// action, layer.
 pub fn binding_changes(before: &Json, after: &Json) -> Vec<(String, String, String)> {
     let mut items = Vec::new();
     for table in ["layers", "wheel"] {
@@ -126,7 +119,6 @@ pub fn binding_changes(before: &Json, after: &Json) -> Vec<(String, String, Stri
     items
 }
 
-/// One line of `apex-analog status`, like `lights     on      lights --keep  (135 min)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Job {
     pub name: String,
@@ -135,7 +127,6 @@ pub struct Job {
     pub age: String,
 }
 
-/// The jobs in `apex-analog status`.
 pub fn parse_jobs(status: &str) -> Vec<Job> {
     status.lines().filter_map(|line| job(line.trim())).collect()
 }
@@ -159,7 +150,6 @@ fn job(line: &str) -> Option<Job> {
     None
 }
 
-/// `\s+\((.*)\)` to the end: the age inside the brackets.
 fn age_after(text: &str) -> Option<&str> {
     let bracketed = text.trim_start();
     if bracketed.len() == text.len() {
@@ -168,7 +158,6 @@ fn age_after(text: &str) -> Option<&str> {
     bracketed.strip_prefix('(')?.strip_suffix(')')
 }
 
-/// The jobs as the page keeps them, from a read's JSON.
 pub fn jobs_of(data: &Value) -> Vec<Job> {
     data.as_array()
         .into_iter()
@@ -180,4 +169,20 @@ pub fn jobs_of(data: &Value) -> Vec<Job> {
             age: text(&j["age"]).to_owned(),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AUTO_LIGHTS, EFFECTS};
+
+    #[test]
+    fn automatic_lights_are_the_same_effects_in_the_same_order() {
+        for ((label, args, _), auto) in EFFECTS.iter().zip(AUTO_LIGHTS) {
+            let as_auto = args.map_or("off".to_owned(), |args| {
+                let effect = args.iter().skip_while(|a| **a != "--effect").nth(1).unwrap_or(&"glow");
+                if args.contains(&"--keep") { format!("{effect}-keep") } else { (*effect).to_owned() }
+            });
+            assert_eq!(auto, as_auto, "{label}");
+        }
+    }
 }

@@ -1,6 +1,3 @@
-//! test_gui.py's FakeKeyboard and FakeOled as record_fixtures.py extends them, for the keyboard page and the controller
-//! window.
-
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use steelmc_app::keyboard::device::{Call, KeyboardDevice, KeyboardError, Reading};
@@ -19,7 +16,6 @@ pub struct State {
 
 pub type Shared = Arc<Mutex<State>>;
 
-/// record_fixtures.py's Keyboard: the tests' keyboard, reports, and failures on demand.
 pub struct FakeKeyboard(pub Shared);
 
 impl KeyboardDevice for FakeKeyboard {
@@ -47,6 +43,22 @@ impl KeyboardDevice for FakeKeyboard {
             return Err(KeyboardError(fail.clone()));
         }
         state.calls.push(call.to_json());
+        match call {
+            Call::SetAppRules(rules, run) => {
+                state.data["app_rules"] = rules.clone();
+                if *run {
+                    state.data["jobs"] = json!([{"name": "lights", "on": true, "command": "auto", "age": "0 min"}]);
+                }
+            }
+            Call::OpenWindows => {
+                return match &state.data["windows_hidden"] {
+                    Value::String(why) => Err(KeyboardError(why.clone())),
+                    _ => Ok(state.data["open_windows"].to_string()),
+                };
+            }
+            Call::Stop(job) if job == "auto" => state.data["jobs"] = json!([]),
+            _ => {}
+        }
         Ok(String::new())
     }
 
@@ -55,7 +67,6 @@ impl KeyboardDevice for FakeKeyboard {
     }
 }
 
-/// record_fixtures.py's Oled: apex-oledd's answers, and what it's asked.
 pub struct FakeScreen(pub Shared);
 
 impl FakeScreen {
@@ -86,8 +97,6 @@ impl Screen for FakeScreen {
     }
 }
 
-/// A recorded step that changes the stand-ins rather than the page: `ordered` is the step read with the workspace's
-/// Json, for bindings in their own order.
 pub fn device_step(state: &Shared, s: &Value, ordered: &Json) {
     let mut state = state.lock().unwrap();
     match s[0].as_str().unwrap() {
@@ -120,7 +129,6 @@ fn list_item(list: &Json, i: usize) -> &Json {
     list.as_list().and_then(|items| items.get(i)).expect("a step argument")
 }
 
-/// The keyboard page with the stand-ins holding what the recording started from, loaded.
 pub fn page(device: &Json) -> (steelmc_app::keyboard::KeyboardPage, Shared) {
     let keyboard = at(device, "keyboard");
     let mut data: Value = serde_json::from_str(&keyboard.dumps()).unwrap();

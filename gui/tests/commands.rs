@@ -36,6 +36,8 @@ fn call(c: &[Value]) -> Call {
         "save" => Call::Save,
         "report" => Call::Report(text(&c[1])),
         "set_controller" => Call::SetController(c[1].clone(), c[2] == true),
+        "set_app_rules" => Call::SetAppRules(c[1].clone(), c[2] == true),
+        "open_windows" => Call::OpenWindows,
         other => panic!("no call {other}"),
     }
 }
@@ -46,7 +48,11 @@ fn run(scripts: &Value, case: &Value, folder: &Path) -> Value {
         std::fs::write(&exe, script).unwrap();
         std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let mut device = Analog { exe: Some(exe.clone()), controller: folder.join("steelmc/controller.json") };
+    let mut device = Analog {
+        exe: Some(exe.clone()),
+        controller: folder.join("steelmc/controller.json"),
+        app_rules: folder.join("config/auto.json"),
+    };
     let c = case["call"].as_array().unwrap();
     let result = if c[0] == "read" {
         device.read().map(|(mut data, bindings)| {

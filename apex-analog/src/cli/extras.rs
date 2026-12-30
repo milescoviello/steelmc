@@ -1,20 +1,15 @@
-//! The overlay, key depth on the keyboard's screen, switching by the focused window, the magnet view and the typing
-//! print.
-
 use super::Context;
 use super::live::{run_loop, selected};
 use super::screen::Screen;
-use super::settings::apply_preset;
 use crate::Error;
-use crate::effects::{EffectOptions, SharedInputs, make_effect};
 use crate::keys::{Keys, SENSORS, sensor};
-use crate::lights::{Board, Lighting};
+use crate::lights::Board;
 use crate::net::{ServeSink, Sink};
 use crate::oled::{depth_frame, map_frame, send, socket_path};
 use crate::press::{Press, PressLog};
 use serde_json::Value;
 use std::fmt::Write as _;
-use steelmc_common::{Json, py_repr, py_round};
+use steelmc_common::{Json, py_round};
 
 pub fn overlay(ctx: &mut Context, port: u16, keys: &str, hz: Option<f64>) -> Result<i32, Error> {
     let every = keys == "all";
@@ -93,197 +88,6 @@ pub fn oled(ctx: &mut Context, map: bool, hz: Option<f64>) -> Result<i32, Error>
     Ok(0)
 }
 
-const AUTO_EXAMPLE: &str = r#"{"rules": [{"window": "BeamNG", "preset": "gaming", "lights": "ripple"}, {"window": "Firefox", "lights": "glow-keep"}], "default": {"preset": "typing", "lights": "glow-keep"}}"#;
-
-/// Follows the focused window: applies a saved preset and a lighting effect for each app, from a small JSON file.
-struct AutoProfiles {
-    rules: Vec<Value>,
-    default: Value,
-    presets: serde_json::Map<String, Value>,
-    inputs: SharedInputs,
-    profile: std::path::PathBuf,
-    window: String,
-    polled: f64,
-    /// The rule in force, once one has been applied.
-    current: Option<Rule>,
-    effect: Option<Box<dyn Lighting>>,
-    warned: Vec<String>,
-    err: Vec<String>,
-}
-
-/// Which rule applies: one of the rules, or the default.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Rule {
-    Default,
-    Index(usize),
-}
-
-impl AutoProfiles {
-    /// How often the focused window is looked up.
-    const POLL: f64 = 1.5;
-
-    fn choose(&self) -> Rule {
-        let window = self.window.to_lowercase();
-        self.rules
-            .iter()
-            .position(|rule| window.contains(&rule["window"].as_str().unwrap_or("").to_lowercase()))
-            .map_or(Rule::Default, Rule::Index)
-    }
-
-    fn poll(&mut self, now: f64) {
-        if let Ok(title) = self.inputs.borrow_mut().window_title() {
-            self.window = title;
-        }
-        self.polled = now;
-    }
-
-    fn apply(&mut self, kb: &mut Board, chosen: Rule) -> Result<(), Error> {
-        self.current = Some(chosen);
-        let rule = match chosen {
-            Rule::Default => self.default.clone(),
-            Rule::Index(i) => self.rules[i].clone(),
-        };
-        if let Some(name) = rule["preset"].as_str() {
-            match self.presets.get(name).and_then(Value::as_object) {
-                Some(keys) => apply_preset(kb, keys)?,
-                None if !self.warned.iter().any(|w| w == name) => {
-                    self.warned.push(name.to_owned());
-                    self.err.push(format!(
-                        "No preset called {}. Save one with: apex-analog preset save {name}",
-                        py_repr(name)
-                    ));
-                }
-                None => {}
-            }
-        }
-        self.run_device_settings(&rule);
-        if let Some(mut effect) = self.effect.take() {
-            effect.stop(kb)?;
-        }
-        let lights = rule["lights"].as_str().unwrap_or("off");
-        if lights != "off" {
-            let (name, flag) = lights.split_once('-').unwrap_or((lights, ""));
-            let totals = (name == "heatmap")
-                .then(|| {
-                    crate::config::load_json(&self.profile)
-                        .ok()
-                        .filter(|v| v.as_object().is_some_and(|o| !o.is_empty()))
-                })
-                .flatten()
-                .map(|data| crate::profile::TypingProfile::from_json(&data).counts());
-            let options = EffectOptions {
-                name: name.to_owned(),
-                color: None,
-                base: [0, 0, 0],
-                fade: None,
-                keep: flag == "keep",
-                stats: vec!["cpu".to_owned(), "ram".to_owned()],
-                port: 4444,
-                redline: None,
-                totals,
-            };
-            let mut effect = make_effect(options, &self.inputs)?;
-            effect.start(kb)?;
-            self.effect = Some(effect);
-        }
-        Ok(())
-    }
-}
-
-impl AutoProfiles {
-    /// The mouse's and the headset's settings for an app, through their own tools: `"mouse": "dpi 800"` runs
-    /// `aerox dpi 800`, and `"headset"` runs `arctis`. Each takes one command or a list of them.
-    fn run_device_settings(&mut self, rule: &Value) {
-        for (key, program) in [("mouse", "aerox"), ("headset", "arctis")] {
-            let commands: Vec<&str> = match &rule[key] {
-                Value::String(one) => vec![one.as_str()],
-                Value::Array(many) => many.iter().filter_map(Value::as_str).collect(),
-                _ => Vec::new(),
-            };
-            for args in commands.into_iter().map(str::trim).filter(|a| !a.is_empty()) {
-                let command = format!("{program} {args}");
-                if self.inputs.borrow_mut().run(&command).is_none() {
-                    self.err.push(format!("Couldn't run: {command}"));
-                }
-            }
-        }
-    }
-}
-
-impl Lighting for AutoProfiles {
-    fn start(&mut self, _kb: &mut Board) -> Result<(), Error> {
-        self.current = None;
-        self.poll(f64::NEG_INFINITY);
-        Ok(())
-    }
-
-    fn update(&mut self, kb: &mut Board, depths: &[(&'static str, f64)], now: f64) -> Result<(), Error> {
-        if now - self.polled >= Self::POLL {
-            self.poll(now);
-        }
-        let chosen = self.choose();
-        if self.current != Some(chosen) {
-            self.apply(kb, chosen)?;
-        }
-        if let Some(effect) = self.effect.as_mut() {
-            effect.update(kb, depths, now)?;
-        }
-        Ok(())
-    }
-
-    fn stop(&mut self, kb: &mut Board) -> Result<(), Error> {
-        match self.effect.take() {
-            Some(mut effect) => effect.stop(kb),
-            None => crate::lights::clear(kb),
-        }
-    }
-}
-
-pub fn auto(ctx: &mut Context, config: Option<&str>, example: bool, hz: Option<f64>) -> Result<i32, Error> {
-    let path = config.map_or_else(|| ctx.paths.config("auto.json"), std::path::PathBuf::from);
-    if example {
-        let value: Value = serde_json::from_str(AUTO_EXAMPLE).expect("the example parses");
-        ctx.say(&crate::config::to_json(&value).dumps_indented(2));
-        return Ok(0);
-    }
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return Err(Error::Apex(format!(
-            "No rules yet. Put them in {}. See an example with: apex-analog auto --example",
-            path.display()
-        )));
-    };
-    let config: Value = serde_json::from_str(&text).map_err(|e| Error::Invalid(e.to_string()))?;
-    let presets = match crate::config::load_json(&ctx.paths.config("presets.json")) {
-        Ok(Value::Object(map)) => map,
-        _ => serde_json::Map::new(),
-    };
-    let mut auto = AutoProfiles {
-        rules: config["rules"].as_array().cloned().unwrap_or_default(),
-        default: config.get("default").cloned().unwrap_or_else(|| Value::Object(serde_json::Map::new())),
-        presets,
-        inputs: std::rc::Rc::clone(&ctx.inputs),
-        profile: ctx.paths.state("typing-profile.json"),
-        window: String::new(),
-        polled: 0.0,
-        current: None,
-        effect: None,
-        warned: Vec::new(),
-        err: Vec::new(),
-    };
-    let count = auto.rules.len();
-    let _ = writeln!(
-        ctx.err,
-        "Following the focused window with {count} rule{}. Ctrl-C quits and restores your normal lighting.",
-        if count == 1 { "" } else { "s" }
-    );
-    let hz = hz.filter(|h| *h != 0.0).unwrap_or(60.0);
-    let result = run_loop(ctx, hz, &Keys::All, |_, _, _| Ok(()), Some(&mut auto), None);
-    for line in &auto.err {
-        let _ = writeln!(ctx.err, "{line}");
-    }
-    result.map(|()| 0)
-}
-
 pub fn magnet(ctx: &mut Context) -> Result<i32, Error> {
     let mut kb = ctx.keyboard()?;
     if !ctx.terminal {
@@ -349,8 +153,6 @@ const SAMPLES: usize = 8;
 /// The least spread any measurement is allowed, so one lucky match can't dominate a score.
 const FLOOR: f64 = 0.12;
 
-/// One attempt at the phrase as numbers: for each key its depth, speed, how long it was held, and the gap since the
-/// last key.
 fn typing_features(presses: &[Press]) -> Vec<f64> {
     let mut sorted = presses.to_vec();
     sorted.sort_by(|a, b| a.down.total_cmp(&b.down));
@@ -380,21 +182,16 @@ fn template(samples: &[Vec<f64>]) -> (Vec<f64>, Vec<f64>) {
     (means, spreads)
 }
 
-/// Average distance from usual typing, in spreads. Lower is more alike.
 fn score(means: &[f64], spreads: &[f64], sample: &[f64]) -> f64 {
     mean(&sample.iter().zip(means).zip(spreads).map(|((x, m), s)| (x - m).abs() / s).collect::<Vec<_>>())
 }
 
-/// One go at typing the phrase.
 enum Attempt {
-    /// Asked to stop before Enter.
-    Stopped,
-    /// Enter, but the phrase wasn't typed exactly.
-    Missed,
+    StoppedEarly,
+    Mistyped,
     Typed(Vec<f64>),
 }
 
-/// Types the phrase once.
 fn capture(ctx: &mut Context, kb: &mut Board, screen: &Screen, heading: &str) -> Result<Attempt, Error> {
     let wanted: Vec<String> =
         PHRASE.chars().map(|c| if c == ' ' { "SPACE".to_owned() } else { c.to_uppercase().to_string() }).collect();
@@ -426,7 +223,7 @@ fn capture(ctx: &mut Context, kb: &mut Board, screen: &Screen, heading: &str) ->
                 let mut ordered = presses.clone();
                 ordered.sort_by(|a, b| a.down.total_cmp(&b.down));
                 let typed: Vec<&str> = ordered.iter().map(|p| p.key).collect();
-                return Ok(if typed == wanted { Attempt::Typed(typing_features(&ordered)) } else { Attempt::Missed });
+                return Ok(if typed == wanted { Attempt::Typed(typing_features(&ordered)) } else { Attempt::Mistyped });
             }
             presses.push(press.clone());
         }
@@ -435,7 +232,7 @@ fn capture(ctx: &mut Context, kb: &mut Board, screen: &Screen, heading: &str) ->
         }
         (ctx.sleep)(std::time::Duration::from_secs_f64(1.0 / 400.0));
     }
-    Ok(Attempt::Stopped)
+    Ok(Attempt::StoppedEarly)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -467,9 +264,9 @@ pub fn typeprint(ctx: &mut Context, action: TypeprintAction) -> Result<i32, Erro
         let mut samples = Vec::new();
         while samples.len() < SAMPLES {
             match capture(ctx, &mut kb, &screen, &format!("Attempt {} of {SAMPLES}", samples.len() + 1))? {
-                Attempt::Stopped => return Ok(0),
+                Attempt::StoppedEarly => return Ok(0),
                 Attempt::Typed(sample) => samples.push(sample),
-                Attempt::Missed => {}
+                Attempt::Mistyped => {}
             }
         }
         drop(screen);
@@ -501,9 +298,9 @@ pub fn typeprint(ctx: &mut Context, action: TypeprintAction) -> Result<i32, Erro
     }
     let sample = loop {
         match capture(ctx, &mut kb, &screen, "Prove it's you")? {
-            Attempt::Stopped => return Ok(0),
+            Attempt::StoppedEarly => return Ok(0),
             Attempt::Typed(sample) => break sample,
-            Attempt::Missed => {}
+            Attempt::Mistyped => {}
         }
     };
     drop(screen);

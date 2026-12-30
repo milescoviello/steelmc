@@ -28,6 +28,8 @@ use theme::{ACCENT, CHASSIS, EDGE, MUTED, TEXT, bold_font};
 use update::UpdateBar;
 use widgets::paint::{fill, text_width};
 
+/// The name of its desktop entry too, which is how a desktop finds its icon.
+pub const APP_ID: &str = "net.local.steelmc";
 const TAB_HEIGHT: f32 = 38.0;
 
 pub struct Devices {
@@ -169,6 +171,7 @@ impl eframe::App for App {
             });
         });
         self.keyboard.show_controller(ctx);
+        self.keyboard.show_apps(ctx);
         self.other.pump();
         if self.update_bar.tick() {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));

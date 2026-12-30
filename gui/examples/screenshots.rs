@@ -1,6 +1,7 @@
 use eframe::egui::{self, Context, UserData, ViewportCommand};
 use serde_json::Value;
 use std::path::PathBuf;
+use std::sync::Arc;
 use steelmc_app::headset::{self, HeadsetDevice};
 use steelmc_app::keyboard::device::{Call as KeyCall, KeyboardDevice, KeyboardError, Reading};
 use steelmc_app::keyboard::screen::Screen;
@@ -140,11 +141,22 @@ impl KeyboardDevice for SampleKeyboard {
             (k.clone(), serde_json::json!({"on": on, "deeper": 2.0}))
         });
         data["protection"] = serde_json::json!({"ms": 500, "keys": protection.collect::<serde_json::Map<_, _>>()});
+        data["app_rules"] = serde_json::json!({
+            "rules": [
+                {"app": "steam_app_284160", "name": "BeamNG.drive", "preset": "gaming", "lights": "ripple"},
+                {"app": "org.mozilla.firefox", "name": "Firefox", "preset": "typing", "lights": "glow-keep"},
+                {"window": "YouTube", "lights": "off"},
+            ],
+            "default": {"preset": "typing", "lights": "glow-keep"},
+        });
         Ok((data, at(&self.0, "bindings").clone().into()))
     }
 
-    fn call(&mut self, _call: &KeyCall) -> Result<String, KeyboardError> {
-        Ok(String::new())
+    fn call(&mut self, call: &KeyCall) -> Result<String, KeyboardError> {
+        Ok(match call {
+            KeyCall::OpenWindows => serde_json::json!([{"app": "org.kde.dolphin", "title": "Home"}]).to_string(),
+            _ => String::new(),
+        })
     }
 
     fn stream_command(&self) -> Option<Vec<String>> {
@@ -208,7 +220,9 @@ fn sample_headset() -> Value {
 
 type Shot = (&'static str, fn(&mut App));
 
-const SHOTS: [Shot; 15] = [
+const APPS_WINDOW: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(860.0, 560.0) };
+
+const SHOTS: [Shot; 16] = [
     ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -241,6 +255,16 @@ const SHOTS: [Shot; 15] = [
             pad.board.pick_only(&["W".to_owned(), "A".to_owned(), "S".to_owned(), "D".to_owned()]);
             pad.selection_changed();
             pad.shown = false;
+        }
+    }),
+    ("apps.png", |app| {
+        app.keyboard.open_apps();
+        while app.keyboard.apps.as_ref().is_some_and(|apps| apps.open.is_empty()) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.keyboard.pump();
+        }
+        if let Some(apps) = app.keyboard.apps.as_mut() {
+            apps.shown = false;
         }
     }),
     ("headset.png", |app| app.tab = Tab::Headset),
@@ -280,13 +304,21 @@ impl eframe::App for Shooter {
             ctx.send_viewport_cmd(ViewportCommand::Close);
             return;
         }
-        if SHOTS[self.shot].0 == "controller.png" {
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(steelmc_app::theme::CHASSIS)).show(ctx, |ui| {
+        let panel = egui::CentralPanel::default().frame(egui::Frame::new().fill(steelmc_app::theme::CHASSIS));
+        match SHOTS[self.shot].0 {
+            "controller.png" => {
                 let pad = self.app.keyboard.pad.as_mut().expect("the window was opened");
-                steelmc_app::keyboard::pad_view::window(ui, pad, &mut Vec::new());
-            });
-        } else {
-            self.app.update(ctx, frame);
+                panel.show(ctx, |ui| steelmc_app::keyboard::pad_view::window(ui, pad, &mut Vec::new()));
+            }
+            "apps.png" => {
+                let apps = self.app.keyboard.apps.as_mut().expect("the window was opened");
+                panel.show(ctx, |ui| {
+                    steelmc_app::layout::at(ui, APPS_WINDOW, |ui| {
+                        steelmc_app::keyboard::apps_view::window(ui, apps, &mut Vec::new());
+                    });
+                });
+            }
+            _ => self.app.update(ctx, frame),
         }
         self.frames += 1;
         if self.frames == 5 {
@@ -305,7 +337,9 @@ impl Shooter {
             })
         });
         let Some(image) = image else { return };
-        let path = self.out.join(SHOTS[self.shot].0);
+        let name = SHOTS[self.shot].0;
+        let image = if name == "apps.png" { Arc::new(image.region(&APPS_WINDOW, None)) } else { image };
+        let path = self.out.join(name);
         let file = std::io::BufWriter::new(std::fs::File::create(&path).expect("the output folder"));
         let mut png = png::Encoder::new(file, image.size[0] as u32, image.size[1] as u32);
         png.set_color(png::ColorType::Rgba);

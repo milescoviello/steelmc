@@ -1,12 +1,10 @@
-//! What some commands reach outside the keyboard: what's playing, system load, a game's car data, the focused window,
-//! key events, virtual devices, MIDI and commands. One trait, so tests can stand in for each of them.
-
 use crate::Error;
 use crate::holder::{KeyGrab, Process, Recorded};
 use crate::mapping::MacroEvent;
 use crate::midi::MidiOut;
 use crate::profile::KeySource;
 use crate::vdev::{SharedKeys, VirtualDevice};
+use crate::window::{Desktop, Window};
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::net::UdpSocket;
@@ -14,19 +12,16 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use steelmc_hid::uinput::Capabilities;
 
-/// How loud each of 14 frequency bands is, 0 to 1.
 pub trait Audio {
     fn levels(&self) -> [f64; 14];
 }
 
-/// Readings that each run 0 to 1. One this machine doesn't have reads 0.
 pub trait Stats {
     fn read(&mut self, name: &str) -> f64;
 }
 
-/// Car data from a game: (gear, rpm, shift light). Gear 0 is reverse, 1 neutral, 2 first.
+/// OutGauge counts gears from reverse: 0 is reverse, 1 neutral, 2 first.
 pub trait CarData {
-    /// Every packet since the last call, oldest first.
     fn packets(&mut self) -> Vec<(u8, f32, bool)>;
 }
 
@@ -34,30 +29,22 @@ pub trait Inputs {
     fn audio(&mut self) -> Box<dyn Audio>;
     fn stats(&mut self) -> Box<dyn Stats>;
     fn car_data(&mut self, port: u16) -> Result<Box<dyn CarData>, String>;
-    /// The focused window's title.
-    fn window_title(&mut self) -> Result<String, String>;
+    fn focused_window(&mut self) -> Result<Window, String>;
+    fn open_windows(&mut self) -> Result<Vec<Window>, String>;
     fn key_events(&mut self) -> Option<Box<dyn KeySource>>;
-    /// A virtual input device with this name, (bus, vendor, product, version) and capabilities.
     fn device(
         &mut self,
         name: &str,
         ids: (u16, u16, u16, u16),
         caps: &Capabilities,
     ) -> Result<Box<dyn VirtualDevice>, Error>;
-    /// A way to keep these keys from typing, with the pause key that lets them type again; why not, if there's none.
     fn key_grab(&mut self, blocked: &BTreeSet<u16>, pause_code: Option<u16>) -> Result<Box<dyn KeyGrab>, String>;
-    /// A virtual MIDI port with this name.
     fn midi(&mut self, name: &str) -> Result<Box<dyn MidiOut>, Error>;
-    /// Starts a shell command, if it can.
     fn run(&mut self, command: &str) -> Option<Box<dyn Process>>;
-    /// Plays a macro on this keyboard beside the key loop.
     fn play(&mut self, keys: SharedKeys, events: Vec<MacroEvent>) -> Box<dyn Process>;
-    /// Listens to the keyboard until Pause: each key down or up, and the milliseconds since the one before. `None` if
-    /// asked to stop first.
     fn record_macro(&mut self, stopped: &mut dyn FnMut() -> bool) -> Result<Option<Vec<Recorded>>, Error>;
 }
 
-/// The real computer.
 pub struct System;
 
 impl Inputs for System {
@@ -76,16 +63,14 @@ impl Inputs for System {
         Ok(Box::new(OutGauge { socket }))
     }
 
-    fn window_title(&mut self) -> Result<String, String> {
-        let desktop = crate::window::desktop(|name| std::env::var(name).ok())?;
-        let (program, args) = crate::window::command(desktop);
-        // kdotool usually comes from cargo install, which leaves it in ~/.cargo/bin
-        let tool = which(program).unwrap_or_else(|| {
-            std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin").join(program)
-        });
-        let out =
-            Command::new(tool).args(args).stderr(Stdio::null()).output().map_err(|e| format!("{program}: {e}"))?;
-        Ok(crate::window::title(desktop, &String::from_utf8_lossy(&out.stdout)))
+    fn focused_window(&mut self) -> Result<Window, String> {
+        let desktop = this_desktop()?;
+        Ok(crate::window::parse_focused(desktop, &output_of(crate::window::focused_command(desktop))?))
+    }
+
+    fn open_windows(&mut self) -> Result<Vec<Window>, String> {
+        let desktop = this_desktop()?;
+        Ok(crate::window::parse_open_apps(desktop, &output_of(crate::window::list_command(desktop))?))
     }
 
     fn key_events(&mut self) -> Option<Box<dyn KeySource>> {
@@ -122,11 +107,29 @@ impl Inputs for System {
     }
 }
 
+fn this_desktop() -> Result<Desktop, String> {
+    crate::window::desktop(|name| std::env::var(name).ok())
+}
+
+fn output_of((program, args): (&str, &[&str])) -> Result<String, String> {
+    // kdotool usually comes from cargo install, which leaves it in ~/.cargo/bin
+    let tool = which(program).unwrap_or_else(|| {
+        std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin").join(program)
+    });
+    let out = Command::new(tool).args(args).stderr(Stdio::null()).output().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            format!("Install {program} first: it tells which window is focused.")
+        } else {
+            format!("{program}: {e}")
+        }
+    })?;
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 fn which(name: &str) -> Option<std::path::PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
 }
 
-/// How loud each log-spaced frequency band is, 0 to about 0.5, from one Goertzel filter per band.
 pub fn audio_bands(samples: &[f64], rate: f64, bands: usize) -> Vec<f64> {
     let (low, high): (f64, f64) = (60.0, 4500.0);
     if samples.is_empty() {
@@ -146,7 +149,6 @@ pub fn audio_bands(samples: &[f64], rate: f64, bands: usize) -> Vec<f64> {
         .collect()
 }
 
-/// Listens to whatever this computer is playing, through the default output's monitor. Nothing is recorded or kept.
 pub struct AudioMeter {
     levels: Arc<Mutex<[f64; 14]>>,
     process: Option<Child>,
@@ -302,7 +304,6 @@ impl Stats for SystemStats {
     }
 }
 
-/// BeamNG's car data in the OutGauge format: (gear, rpm, shift light on), or `None` for anything shorter.
 pub fn parse_outgauge(data: &[u8]) -> Option<(u8, f32, bool)> {
     if data.len() < 92 {
         return None;

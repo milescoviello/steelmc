@@ -75,6 +75,9 @@ impl KeyboardPage {
         self.preset = crate::widgets::choice::Choice::new(presets.iter().map(|p| (p.clone(), p.clone())));
         self.preset.pick(&current);
         self.show_jobs(&jobs);
+        self.app_rules = data["app_rules"].clone();
+        self.apps_on = jobs.iter().any(|j| j.on && j.command.split_whitespace().next() == Some("auto"));
+        self.show_app_rules();
         let mut listed: Vec<(&String, &Value)> = self.shortcuts.iter().collect();
         listed.sort_by(|a, b| a.0.cmp(b.0));
         self.shortcut_list =
