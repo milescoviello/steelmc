@@ -1,14 +1,13 @@
 use super::number::slider;
 use crate::layout::at;
 use crate::theme::{MUTED, body_font};
-use arctis::protocol::EQ_BANDS;
 use eframe::egui::{Align2, Rect, Response, Sense, Ui, pos2, vec2};
 use std::ops::RangeInclusive;
 
-pub fn bands(ui: &mut Ui, area: Rect, tenths_of_db: &mut [i64; 10], range: &RangeInclusive<i64>) -> bool {
+pub fn bands(ui: &mut Ui, area: Rect, tenths_of_db: &mut [i64], names: &[&str], range: &RangeInclusive<i64>) -> bool {
     let width = area.width() / tenths_of_db.len() as f32;
     let mut released = false;
-    for (i, (gain, name)) in tenths_of_db.iter_mut().zip(EQ_BANDS).enumerate() {
+    for (i, (gain, name)) in tenths_of_db.iter_mut().zip(names).enumerate() {
         let left = area.left() + i as f32 * width;
         let column = Rect::from_min_size(pos2(left, area.top()), vec2(width, area.height()));
         released |= band(ui, column, gain, range, name);

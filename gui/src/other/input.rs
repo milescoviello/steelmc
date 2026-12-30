@@ -1,6 +1,6 @@
-//! A field for each setting a definition offers, filled with what was last set here, and the text it sends.
-
+use super::sections::Section;
 use super::typed_keys::{self, KeysIn};
+use super::values::Control;
 use crate::legend::Legend;
 use crate::widgets::choice::Choice;
 use steelmc_common::Json;
@@ -16,7 +16,6 @@ const HINTS: [(&str, &str); 7] = [
 ];
 static NULL: Json = Json::Null;
 
-/// `json[key]`, or null when there's no such key.
 pub fn at<'a>(json: &'a Json, key: &str) -> &'a Json {
     json.get(key).unwrap_or(&NULL)
 }
@@ -25,13 +24,14 @@ fn hint(kind: &str) -> String {
     HINTS.iter().find(|(k, _)| *k == kind).map_or("", |(_, h)| *h).to_owned()
 }
 
-/// One row of the settings grid.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Setting {
     pub name: String,
     pub label: String,
     pub input: Input,
     pub keys_in: Option<KeysIn>,
+    pub control: Control,
+    pub section: Section,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,6 +59,18 @@ pub enum Input {
 }
 
 impl Setting {
+    pub fn shown_label(&self) -> String {
+        let short = match self.section {
+            Section::Lighting => {
+                [" LED colors and effects", " LED color"].iter().find_map(|end| self.label.strip_suffix(end))
+            }
+            _ => None,
+        };
+        let label = short.unwrap_or(&self.label);
+        let mut letters = label.chars();
+        letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+    }
+
     pub fn relabel(&mut self, before: &Legend, now: &Legend) {
         let (Input::Text { text, .. } | Input::Editable { text, .. }) = &mut self.input else { return };
         if let Some(keys_in) = self.keys_in {
@@ -85,7 +97,6 @@ impl Input {
     }
 }
 
-/// The family's settings, in its order, without the ones marked unsupported.
 pub fn settings(family: &Json, last: &Json) -> Vec<Setting> {
     let all = at(family, "settings").as_obj().unwrap_or_default();
     all.iter()
@@ -98,7 +109,15 @@ pub fn settings(family: &Json, last: &Json) -> Vec<Setting> {
                 Some("buttons") => Some(KeysIn::ButtonIsKey),
                 _ => None,
             };
-            Setting { name: name.clone(), label, input: input_for(s, at(last, name)), keys_in }
+            let control = Control::of(s);
+            let mut input = input_for(s, at(last, name));
+            if let Input::Text { text, .. } | Input::Editable { text, .. } = &mut input {
+                if text.is_empty() {
+                    *text = control.starts_with(s);
+                }
+            }
+            let section = Section::of(name, &at(s, "type").py_str());
+            Setting { name: name.clone(), label, input, keys_in, control, section }
         })
         .collect()
 }

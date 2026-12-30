@@ -18,7 +18,7 @@ mod relabel;
 mod show_screen;
 pub mod view;
 mod view_panels;
-mod view_plate;
+pub mod view_plate;
 
 use crate::ask::{Confirm, Question};
 use crate::pick::Picker;

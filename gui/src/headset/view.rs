@@ -6,7 +6,7 @@ use crate::widgets::check::checkbox;
 use crate::widgets::choice::combo;
 use crate::widgets::number::slider;
 use crate::widgets::panel::{label, line, muted, note, split, well, wrapped};
-use arctis::protocol::MIC_DB;
+use arctis::protocol::{EQ_BANDS, MIC_DB};
 use eframe::egui::{Align, Layout, Rect, Ui, pos2, vec2};
 
 impl HeadsetPage {
@@ -88,7 +88,7 @@ impl HeadsetPage {
         });
         let area = ui.available_rect_before_wrap();
         let sliders = Rect::from_min_max(area.min, pos2(area.right(), area.bottom() - 38.0));
-        bands(ui, sliders, &mut self.bands, &(-100..=100));
+        bands(ui, sliders, &mut self.bands, &EQ_BANDS, &(-100..=100));
         let button = Button::new("Use these bands");
         let used = button.width(ui);
         let place = Rect::from_min_size(pos2(area.right() - used, area.bottom() - 30.0), vec2(used, 30.0));

@@ -17,6 +17,40 @@ const SIGNS: [(&str, &str); 13] = [
     ("iso\\", "nonusbackslash"),
 ];
 
+const OTHER_NAMES: [(&str, &str); 24] = [
+    ("BKSP", "backspace"),
+    ("CAPS", "capslock"),
+    ("ESC", "escape"),
+    ("LSHIFT", "leftshift"),
+    ("RSHIFT", "rightshift"),
+    ("LCTRL", "leftctrl"),
+    ("RCTRL", "rightctrl"),
+    ("LALT", "leftalt"),
+    ("RALT", "rightalt"),
+    ("LGUI", "super"),
+    ("RGUI", "rightsuper"),
+    ("PRTSC", "printscreen"),
+    ("SCRLK", "scrolllock"),
+    ("PGUP", "pageup"),
+    ("PGDN", "pagedown"),
+    ("KP_NUM", "numlock"),
+    ("KP_DIV", "kpslash"),
+    ("KP_MUL", "kpasterisk"),
+    ("KP_SUB", "kpminus"),
+    ("KP_ADD", "kpplus"),
+    ("KP_ENTER", "kpenter"),
+    ("KP_DOT", "kpdot"),
+    ("SPACE", "space"),
+    ("TAB", "tab"),
+];
+
+pub fn name_for_devices(on_plate: &str) -> String {
+    let lower = on_plate.to_lowercase();
+    let sign = SIGNS.iter().find(|(sign, _)| *sign == lower).map(|(_, word)| *word);
+    let other = OTHER_NAMES.iter().find(|(name, _)| *name == on_plate).map(|(_, name)| *name);
+    sign.or(other).map_or(lower, str::to_owned)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeysIn {
     KeyIsValue,

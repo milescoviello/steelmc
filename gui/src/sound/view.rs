@@ -6,6 +6,7 @@ use crate::widgets::check::checkbox;
 use crate::widgets::choice::combo;
 use crate::widgets::number::slider;
 use crate::widgets::panel::{line, muted, note, split, well};
+use arctis::protocol::EQ_BANDS;
 use eframe::egui::{Rect, Ui, vec2};
 
 const GAP: f32 = 10.0;
@@ -88,7 +89,7 @@ impl SoundPage {
             }
         });
         let area = ui.available_rect_before_wrap();
-        if bands(ui, area, &mut self.equalizer(side).gains, &(-GAIN_LIMIT..=GAIN_LIMIT)) {
+        if bands(ui, area, &mut self.equalizer(side).gains, &EQ_BANDS, &(-GAIN_LIMIT..=GAIN_LIMIT)) {
             self.gains_picked(side);
         }
     }

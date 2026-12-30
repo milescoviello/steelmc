@@ -515,7 +515,7 @@ struct Duration {
     value: u64,
 }
 
-type Stops = Vec<(i64, [u8; 3])>;
+pub type Stops = Vec<(i64, [u8; 3])>;
 
 fn parse_gradient(value: Value<'_>) -> Result<(Duration, Stops), Error> {
     let mut typed = strip(text(value));
@@ -551,6 +551,10 @@ fn parse_gradient(value: Value<'_>) -> Result<(Duration, Stops), Error> {
         }
     }
     Ok((duration, stops))
+}
+
+pub fn gradient_stops(text: &str) -> Result<(u64, Stops), Error> {
+    parse_gradient(Some(text)).map(|(duration, stops)| (duration.value, stops))
 }
 
 fn gradient(s: &Json, value: Value<'_>) -> Result<Vec<u8>, Error> {

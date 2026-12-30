@@ -1,9 +1,13 @@
+mod controls;
 pub mod device;
 pub mod guided;
 mod guided_view;
 pub mod input;
+pub mod keys_plate;
+mod sections;
 pub mod tab;
 pub mod typed_keys;
+pub mod values;
 pub mod view;
 
 use crate::ask::{Confirm, Question};
@@ -11,6 +15,7 @@ use crate::legend::Legend;
 use crate::runner::{Apply, Runner};
 use crate::widgets::panel::Status;
 use input::{Input, Setting, at};
+use keys_plate::KeysPlate;
 use steelmc_common::Json;
 use steelmc_devices::Error;
 use steelmc_devices::definitions::Covered as Covers;
@@ -86,6 +91,8 @@ pub struct DevicesPage {
     pub readout: String,
     pub status: Status,
     pub guided: Option<guided::Guided>,
+    pub plate: Option<KeysPlate>,
+    pub iso: bool,
     only: Option<&'static str>,
     looked: bool,
     legend: Legend,
@@ -112,6 +119,8 @@ impl DevicesPage {
             readout: String::new(),
             status: Status::default(),
             guided: None,
+            plate: None,
+            iso: false,
             only: None,
             looked: false,
             legend: Legend::default(),
@@ -128,6 +137,10 @@ impl DevicesPage {
             setting.relabel(&self.legend, legend);
         }
         self.legend = legend.clone();
+        if let Some(plate) = self.plate.as_mut() {
+            plate.board.relabel(legend);
+            plate.show_values(&self.inputs, legend);
+        }
     }
 
     fn belongs(&self, found: &Json) -> bool {
@@ -209,6 +222,7 @@ impl DevicesPage {
     pub fn show_device(&mut self, found: Option<Json>) {
         self.end_check();
         self.inputs.clear();
+        self.plate = None;
         self.readout.clear();
         self.current.clone_from(&found);
         let Some(found) = found else {
@@ -252,6 +266,7 @@ impl DevicesPage {
         for setting in &mut self.inputs {
             setting.relabel(&Legend::default(), &self.legend);
         }
+        self.plate = KeysPlate::of(&family, &self.inputs, self.iso, &self.legend);
         self.detail = Detail::Settings { title, pid, warning: tried + &checked, untested, can_read, can_save };
     }
 

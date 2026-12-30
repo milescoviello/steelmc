@@ -1,4 +1,4 @@
-use super::paint::{elide, fill, inset, outline};
+use super::paint::{elide, fill, inset, outline, text_width};
 use crate::theme::{
     ACCENT, ACCENT_DIM, CAP, CAP_HOVER, CAP_LIP, EDGE, INERT, INERT_TEXT, LIGHT, MUTED, OFF, OFF_TEXT, TEXT, WARN,
     small_size, tiny_size,
@@ -18,6 +18,7 @@ pub struct Cap {
     pub live_mm: f64,
     pub fires_at: Option<f64>,
     pub tip: String,
+    pub color: Option<String>,
 }
 
 impl Cap {
@@ -118,13 +119,21 @@ fn paint_cap(p: &Painter, r: Rect, cap: &Cap, sunk: bool, press: Press, enabled:
     if !sunk {
         fill(p, Rect::from_min_max(face.min, pos2(face.right(), face.top() + 1.0)), LIGHT);
     }
+    if let Some(color) = &cap.color {
+        let strip = Rect::from_min_max(pos2(face.left() + 5.0, face.bottom() - 13.0), face.max - vec2(5.0, 5.0));
+        fill(p, strip, EDGE);
+        fill(p, inset(strip, 1.0, 1.0, 1.0, 1.0), super::swatch::color(color));
+    }
 }
 
 fn paint_labels(ui: &Ui, face: Rect, cap: &Cap, enabled: bool) {
     let p = ui.painter();
     let inner = inset(face, 7.0, 4.0, 5.0, 3.0);
     let color = if enabled { TEXT } else { OFF_TEXT };
-    p.text(inner.left_top(), Align2::LEFT_TOP, &cap.title, crate::theme::bold_font(), color);
+    let bold = crate::theme::bold_font();
+    let fits = text_width(ui, &cap.title, &bold) <= face.right() - inner.left();
+    let font = if fits { bold } else { FontId::proportional(tiny_size()) };
+    p.text(inner.left_top(), Align2::LEFT_TOP, &cap.title, font, color);
     let detail = if cap.live_mm > 0.0 { format!("{:.1}", cap.live_mm) } else { cap.detail.clone() };
     if !detail.is_empty() {
         let font = FontId::proportional(small_size());
