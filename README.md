@@ -114,6 +114,8 @@ Experimental means the commands come from the device's own firmware or from how 
 
 ![The mouse page](docs/mouse.png)
 
+![Saved setups for a mouse, and the app each one goes with](docs/mouse-setups.png)
+
 **Headset.** Battery, ChatMix and mic at a glance. Set sidetone, mic gain, surround, when it turns itself off, and the EQ.
 
 ![The headset page](docs/headset.png)
@@ -125,6 +127,8 @@ Experimental means the commands come from the device's own firmware or from how 
 **Your device on its own tab.** The Mouse, Keyboard and Headset tabs show the one you have, with a menu for each button, DPI steps, colours to pick, an equalizer, or a picture of the keyboard to click on. With two of a kind, pick one at the top.
 
 ![A Rival 3 on the Mouse tab, with a list to pick another mouse](docs/own-device.png)
+
+![An Apex Pro TKL on the Keyboard tab, with W, A, S and D picked](docs/own-keyboard.png)
 
 **Other devices.** Everything SteelSeries that's plugged in, with a control for each setting. **Test this device** tries them one at a time with you watching, puts each back, and ends with a report to send.
 
