@@ -1,10 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
+
+The app gets a Sound tab, and steelmc is ready for package repositories.
 
 **New**
 
 - **Sound tab** in the app: separate Game and Chat outputs with their balance, an equalizer for the headset and one for its mic, and which output to use. Until now this was only on the command line, as `steelmc-audio`.
+- **Recipes to build from source** on Arch, Fedora, openSUSE, Debian 13 and Ubuntu 26.04, in `packaging/`.
+
+**Changed**
+
+- A copy installed from a package repository updates with the rest of the system. `steelmc-update` and the app leave it alone.
 
 ## 0.1.3
 

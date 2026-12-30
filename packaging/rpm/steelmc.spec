@@ -2,7 +2,7 @@
 %global debug_package %{nil}
 
 Name:           steelmc
-Version:        0.1.3
+Version:        0.1.4
 Release:        1%{?dist}
 Summary:        Configure SteelSeries mice, keyboards, headsets and more
 
@@ -74,7 +74,7 @@ modprobe uinput 2>/dev/null || :
 udevadm control --reload-rules 2>/dev/null || :
 
 %files
-%license %{_licensedir}/%{name}/LICENSE
+%license %{_licensedir}/%{name}/
 %doc %{_docdir}/%{name}/
 %{_bindir}/aerox
 %{_bindir}/apex-analog
