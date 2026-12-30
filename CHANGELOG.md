@@ -5,6 +5,7 @@
 **New**
 
 - **Proper controls for every device**, instead of text to type: a colour to pick, DPI steps, a menu for each mouse button, equalizer sliders, colours over time. They're sorted into Buttons, Sensitivity, Lighting and so on.
+- **Mouse setups, and switching them by app:** save how a mouse is set under a name, then pick which app or game gets which. **Setups** at the top of the Mouse tab, for the Aerox 9 and every other mouse steelmc can set. It needs no SteelSeries keyboard, starts at login once it's on, and writes nothing to the mouse's memory. For a mouse that can't be asked how it's set, a setup holds what was set in steelmc. In a terminal: `steelmc-tray mouse-apps on`.
 - **A picture of the keyboard** for the Apex Pro TKL, Apex Pro Mini, Apex 9, Apex 7 and Apex 5, wired and wireless: click keys or drag across them to set how deep they fire, rapid trigger or their colour. Before, that was a line like `1.8,w=0.5,a=0.5`. An ISO keyboard has a box to tick, since these don't say which they are.
 - **The extra keys of the first Apex keyboards** (Apex, Apex 350, Apex [RAW], Apex 300, Guild Wars 2 Keyboard, OMEN Keyboard) can be turned on, with `steelmc-devices set 1202 extra_keys on` or in the app. They send nothing until then, and the keyboard forgets it when it's unplugged. Not tried on a real one yet.
 - The Apex, 350, [RAW] and 300 are matched against their own firmware now, and the [RAW] and 300 no longer need sudo.

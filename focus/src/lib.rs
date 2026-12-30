@@ -1,4 +1,6 @@
 use serde_json::Value;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Desktop {
@@ -35,6 +37,34 @@ pub fn desktop(var: impl Fn(&str) -> Option<String>) -> Result<Desktop, String> 
 pub struct Window {
     pub app: String,
     pub title: String,
+}
+
+pub fn focused() -> Result<Window, String> {
+    let desktop = desktop(|name| std::env::var(name).ok())?;
+    Ok(parse_focused(desktop, &output_of(focused_command(desktop))?))
+}
+
+pub fn open_apps() -> Result<Vec<Window>, String> {
+    let desktop = desktop(|name| std::env::var(name).ok())?;
+    Ok(parse_open_apps(desktop, &output_of(list_command(desktop))?))
+}
+
+fn output_of((program, args): (&str, &[&str])) -> Result<String, String> {
+    // kdotool usually comes from cargo install, which leaves it in ~/.cargo/bin
+    let from_cargo = || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin").join(program);
+    let tool = on_path(program).unwrap_or_else(from_cargo);
+    let out = Command::new(tool).args(args).stderr(Stdio::null()).output().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            format!("Install {program} first: it tells which window is focused.")
+        } else {
+            format!("{program}: {e}")
+        }
+    })?;
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn on_path(name: &str) -> Option<PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
 }
 
 pub fn focused_command(desktop: Desktop) -> (&'static str, &'static [&'static str]) {

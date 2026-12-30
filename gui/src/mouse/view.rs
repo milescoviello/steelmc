@@ -10,6 +10,7 @@ use crate::widgets::swatch::swatch;
 use eframe::egui::{Rect, Ui, vec2};
 
 const EDITOR_HEIGHT: f32 = 122.0;
+pub const SETUPS_TIP: &str = "Save how the mouse is set under a name, and pick which app gets which";
 
 impl MousePage {
     pub fn show(&mut self, ui: &mut Ui, devices: &mut Devices) {
@@ -28,6 +29,9 @@ impl MousePage {
         let clicked = header(ui, Some(devices), (&self.connection, &self.firmware), retry, |ui| {
             battery_meter(ui, self.meter.0, self.meter.1, &self.meter.2);
             label(ui, &self.battery);
+            if Button::new("Setups\u{2026}").show(ui).on_hover_text(SETUPS_TIP).clicked() {
+                self.setups_asked = true;
+            }
         });
         if clicked {
             self.refresh();

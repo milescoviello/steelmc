@@ -18,6 +18,7 @@ sha1_smol = "1"
 signal-hook = "0.3"
 serde_json = { workspace = true, features = ["preserve_order"] }
 steelmc-common.workspace = true
+steelmc-focus.workspace = true
 steelmc-hid.workspace = true
 steelmc-keymap.workspace = true
 

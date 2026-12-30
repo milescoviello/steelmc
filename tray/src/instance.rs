@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 
 const STOP: &[u8; 4] = b"stop";
 
-pub fn socket_path() -> PathBuf {
+pub fn socket_path(name: &str) -> PathBuf {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty());
-    runtime.map_or_else(|| PathBuf::from("/tmp"), PathBuf::from).join("steelmc-tray.sock")
+    runtime.map_or_else(|| PathBuf::from("/tmp"), PathBuf::from).join(format!("{name}.sock"))
 }
 
 fn nobody_listens(e: &std::io::Error) -> bool {
@@ -36,6 +36,10 @@ pub fn wait_for_stop(listener: &UnixListener, socket: &Path) {
             return;
         }
     }
+}
+
+pub fn is_running(socket: &Path) -> bool {
+    UnixStream::connect(socket).is_ok()
 }
 
 pub fn stop_the_running_one(socket: &Path) -> Result<bool> {

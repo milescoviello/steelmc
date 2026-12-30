@@ -10,6 +10,7 @@ use steelmc_app::headset::{self, HeadsetDevice};
 use steelmc_app::keyboard::device::{Call as KeyCall, KeyboardDevice, KeyboardError, Reading};
 use steelmc_app::keyboard::screen::Screen;
 use steelmc_app::mouse::{Call, MouseDevice};
+use steelmc_app::mouse_setups::Setups;
 use steelmc_app::other::guided::Stage;
 use steelmc_app::other::input::at;
 use steelmc_app::other::tab::{Picks, Shows};
@@ -22,6 +23,8 @@ use steelmc_audio::control::{Endpoint, Running};
 use steelmc_audio::settings::Settings;
 use steelmc_common::Json;
 use steelmc_devices::definitions::Definitions;
+use steelmc_focus::Window;
+use steelmc_setups::Store;
 
 struct SampleMouse(Value);
 
@@ -282,6 +285,52 @@ fn key_center(app: &App, name: &str) -> (i32, i32) {
     app.keyboard.board.geometry[i].center()
 }
 
+struct SampleSetups;
+
+impl Setups for SampleSetups {
+    fn load(&mut self) -> Result<Store, String> {
+        let app = |app: &str, name: &str, setup: &str| steelmc_setups::App {
+            app: app.to_owned(),
+            name: name.to_owned(),
+            setup: Some(setup.to_owned()),
+            ..steelmc_setups::App::default()
+        };
+        let mouse = steelmc_setups::Mouse {
+            setups: ["Desk", "Gaming", "Photo editing"].map(|name| (name.to_owned(), Value::Null)).into(),
+            apps: vec![
+                app("steam_app_284160", "BeamNG.drive", "Gaming"),
+                app("org.kde.krita", "Krita", "Photo editing"),
+            ],
+            otherwise: Some("Desk".to_owned()),
+        };
+        Ok(Store { mice: [(steelmc_setups::mice::AEROX_9.to_owned(), mouse)].into() })
+    }
+
+    fn keep(&mut self, _store: &Store) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn current(&mut self, _id: &str) -> Result<Value, String> {
+        Ok(Value::Null)
+    }
+
+    fn apply(&mut self, _id: &str, _setup: &Value) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn open_apps(&mut self) -> Result<Vec<Window>, String> {
+        Ok(Vec::new())
+    }
+
+    fn follows(&mut self) -> bool {
+        true
+    }
+
+    fn follow(&mut self, _on: bool) -> Result<(), String> {
+        Ok(())
+    }
+}
+
 struct SampleTray;
 
 impl BatteryTray for SampleTray {
@@ -325,7 +374,7 @@ type Shot = (&'static str, fn(&mut App));
 
 const APPS_WINDOW: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(860.0, 560.0) };
 
-const SHOTS: [Shot; 26] = [
+const SHOTS: [Shot; 27] = [
     ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -418,6 +467,14 @@ const SHOTS: [Shot; 26] = [
         app.headset_tab.pick.pick(&"1038:2202".to_owned());
         wait_for(app, |app| app.headset_tab.shows() == Shows::TheSettings);
     }),
+    ("mouse-setups.png", |app| {
+        app.mouse_setups.open("1858", "Aerox 9 Wireless");
+        while !app.mouse_setups.follows {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.mouse_setups.pump();
+        }
+        app.mouse_setups.shown = false;
+    }),
     ("headset.png", |app| {
         ALSO_THERE.lock().expect("the list").clear();
         app.headset_tab.look();
@@ -477,6 +534,14 @@ impl eframe::App for Shooter {
                     });
                 });
             }
+            "mouse-setups.png" => {
+                let setups = &mut self.app.mouse_setups;
+                panel.show(ctx, |ui| {
+                    steelmc_app::layout::at(ui, APPS_WINDOW, |ui| {
+                        steelmc_app::mouse_setups::view::window(ui, setups, &mut Vec::new());
+                    });
+                });
+            }
             _ => self.app.update(ctx, frame),
         }
         self.frames += 1;
@@ -497,7 +562,11 @@ impl Shooter {
         });
         let Some(image) = image else { return };
         let name = SHOTS[self.shot].0;
-        let image = if name == "apps.png" { Arc::new(image.region(&APPS_WINDOW, None)) } else { image };
+        let image = if ["apps.png", "mouse-setups.png"].contains(&name) {
+            Arc::new(image.region(&APPS_WINDOW, None))
+        } else {
+            image
+        };
         let path = self.out.join(name);
         let file = std::io::BufWriter::new(std::fs::File::create(&path).expect("the output folder"));
         let mut png = png::Encoder::new(file, image.size[0] as u32, image.size[1] as u32);
@@ -537,6 +606,7 @@ fn main() -> eframe::Result {
                 }),
                 updates: Box::new(NoUpdate),
                 tray: Box::new(SampleTray),
+                mouse_setups: Box::new(SampleSetups),
                 desktop: Box::new(|| Ok(layouts::keymap(*LAYOUT.lock().expect("the layout")))),
                 picks: Picks(None),
                 remembered: std::rc::Rc::new(|pid| {

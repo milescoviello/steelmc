@@ -4,12 +4,12 @@ use crate::mapping::MacroEvent;
 use crate::midi::MidiOut;
 use crate::profile::KeySource;
 use crate::vdev::{SharedKeys, VirtualDevice};
-use crate::window::{Desktop, Window};
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::net::UdpSocket;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use steelmc_focus::Window;
 use steelmc_hid::uinput::Capabilities;
 
 pub trait Audio {
@@ -64,13 +64,11 @@ impl Inputs for System {
     }
 
     fn focused_window(&mut self) -> Result<Window, String> {
-        let desktop = this_desktop()?;
-        Ok(crate::window::parse_focused(desktop, &output_of(crate::window::focused_command(desktop))?))
+        steelmc_focus::focused()
     }
 
     fn open_windows(&mut self) -> Result<Vec<Window>, String> {
-        let desktop = this_desktop()?;
-        Ok(crate::window::parse_open_apps(desktop, &output_of(crate::window::list_command(desktop))?))
+        steelmc_focus::open_apps()
     }
 
     fn key_events(&mut self) -> Option<Box<dyn KeySource>> {
@@ -105,29 +103,6 @@ impl Inputs for System {
     fn record_macro(&mut self, stopped: &mut dyn FnMut() -> bool) -> Result<Option<Vec<Recorded>>, Error> {
         crate::holder::record_macro(crate::holder::open_key_devices().map_err(Error::AccessDenied)?, stopped)
     }
-}
-
-fn this_desktop() -> Result<Desktop, String> {
-    crate::window::desktop(|name| std::env::var(name).ok())
-}
-
-fn output_of((program, args): (&str, &[&str])) -> Result<String, String> {
-    // kdotool usually comes from cargo install, which leaves it in ~/.cargo/bin
-    let tool = which(program).unwrap_or_else(|| {
-        std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin").join(program)
-    });
-    let out = Command::new(tool).args(args).stderr(Stdio::null()).output().map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            format!("Install {program} first: it tells which window is focused.")
-        } else {
-            format!("{program}: {e}")
-        }
-    })?;
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-fn which(name: &str) -> Option<std::path::PathBuf> {
-    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
 }
 
 pub fn audio_bands(samples: &[f64], rate: f64, bands: usize) -> Vec<f64> {

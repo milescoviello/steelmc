@@ -5,9 +5,9 @@ use crate::Error;
 use crate::effects::{EffectOptions, SharedInputs, make_effect};
 use crate::keys::Keys;
 use crate::lights::{Board, Lighting};
-use crate::window::Window;
 use serde_json::Value;
 use steelmc_common::{Json, py_repr};
+use steelmc_focus::Window;
 
 const EXAMPLE: &str = r#"{"rules": [{"window": "BeamNG", "preset": "gaming", "lights": "ripple"}, {"window": "Firefox", "lights": "glow-keep"}], "default": {"preset": "typing", "lights": "glow-keep"}}"#;
 

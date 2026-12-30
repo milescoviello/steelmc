@@ -8,6 +8,7 @@ pub mod layout;
 pub mod legend;
 pub mod lettering;
 pub mod mouse;
+pub mod mouse_setups;
 pub mod other;
 pub mod pick;
 pub mod runner;
@@ -25,6 +26,7 @@ use keyboard::device::KeyboardDevice;
 use keyboard::screen::Screen;
 use lettering::{Desktop, Lettering};
 use mouse::{MouseDevice, MousePage};
+use mouse_setups::{MouseSetups, Setups};
 use other::tab::{GearTab, Picks, Shows};
 use other::{DevicesPage, GearDevices, Remembered};
 use runner::Runner;
@@ -50,6 +52,7 @@ pub struct Devices {
     pub updates: Box<dyn update::Updates>,
     pub tray: Box<dyn tray::BatteryTray>,
     pub desktop: Desktop,
+    pub mouse_setups: Box<dyn Setups>,
 }
 
 impl Devices {
@@ -66,6 +69,7 @@ impl Devices {
             updates: Box::new(update::Releases),
             tray: Box::new(tray::SteelmcTray),
             desktop: Box::new(steelmc_keymap::Keymap::of_desktop),
+            mouse_setups: Box::new(mouse_setups::device::Here::new()),
         }
     }
 }
@@ -116,6 +120,7 @@ pub struct App {
     pub update_bar: UpdateBar,
     pub tray: TraySwitch,
     pub lettering: Lettering,
+    pub mouse_setups: MouseSetups,
     pub tab: Tab,
 }
 
@@ -168,7 +173,22 @@ impl App {
             update_bar,
             tray,
             lettering,
+            mouse_setups: MouseSetups::new(Runner::thread(devices.mouse_setups, wake())),
             tab: Tab::Mouse,
+        }
+    }
+
+    fn show_mouse_setups(&mut self, ctx: &Context) {
+        if std::mem::take(&mut self.mouse.setups_asked) || std::mem::take(&mut self.mouse_tab.setups_asked) {
+            let (id, name) = self.mouse_tab.device();
+            self.mouse_setups.open(&id, &name);
+        }
+        self.mouse_setups.show(ctx);
+        if self.mouse_setups.mouse_changed() {
+            match self.mouse_tab.shows() {
+                Shows::ItsOwnPage => self.mouse.refresh(),
+                Shows::TheSettings => self.mouse_tab.show_again(),
+            }
         }
     }
 
@@ -247,6 +267,7 @@ impl eframe::App for App {
                 Tab::Other => self.other.show(ui),
             });
         });
+        self.show_mouse_setups(ctx);
         self.keyboard.show_controller(ctx);
         self.keyboard.show_apps(ctx);
         self.other.pump();
