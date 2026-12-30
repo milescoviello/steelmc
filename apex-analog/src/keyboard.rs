@@ -45,7 +45,8 @@ impl Changes {
 }
 
 /// From the report in #130.
-const SEEN_WORKING: [u8; 14] = [0x3A, 0x3B, 0x31, 0x32, 0x33, 0x34, 0x1A, 0x1B, 0x63, 0x64, 0x4D, 0x35, 0x36, SAVE];
+const SEEN_WORKING: [u8; 16] =
+    [0x3A, 0x3B, 0x31, 0x32, 0x33, 0x34, 0x1A, 0x1B, 0x63, 0x64, 0x4D, 0x35, 0x36, 0x60, 0x4E, SAVE];
 
 pub const MODELS: [(&str, &str, Changes); 3] = [
     ("1640", "Apex Pro Gen 3", Changes::Tested),
@@ -55,19 +56,15 @@ pub const MODELS: [(&str, &str, Changes); 3] = [
 pub const BOOTLOADERS: [&str; 3] = ["1641", "1611", "1615"];
 
 pub fn experimental_note(model: &str, changes: Changes) -> String {
-    let (what, them) = if changes == Changes::PartlyTested {
-        (
-            format!(
-                "Nearly every setting works on the {model}, an owner reports. Moving the SteelSeries layer to another key, \
-                 its glow colour, and how long protection lasts are experimental."
-            ),
-            "them",
+    let what = if changes == Changes::PartlyTested {
+        format!(
+            "Every setting but one works on the {model}, an owner reports. How long protection lasts is experimental."
         )
     } else {
-        (format!("Changing settings on the {model} is experimental."), "it")
+        format!("Changing settings on the {model} is experimental.")
     };
     format!(
-        "{what} Its firmware runs the same code as the Apex Pro Gen 3's for this, but nobody has tried {them} on a real \
+        "{what} Its firmware runs the same code as the Apex Pro Gen 3's for this, but nobody has tried it on a real \
          one yet. A change that isn't saved goes away when you unplug the keyboard. Please report whether it worked."
     )
 }
@@ -792,7 +789,7 @@ mod tests {
 
     #[test]
     fn a_change_warns_only_where_nobody_has_seen_it_work() {
-        let seen: [&[u8]; 14] = [
+        let seen: [&[u8]; 16] = [
             &[0x3A, 1, 4, 255, 0, 0],
             &[0x3B],
             &[0x31, 1, 4, 34, 31],
@@ -806,17 +803,19 @@ mod tests {
             &[0x36, 1, 4, 20],
             &[0x33, 2, 1, 4, 50, 46],
             &[0x64, 0, 0x61, 0xE9, 0, 0, 0, 0x61, 0xEA, 0, 0, 0],
+            &[0x60, 0x39],
+            &[0x4E, 255, 32, 0],
             &[SAVE, 1],
         ];
-        let unseen: [&[u8]; 3] = [&[0x60, 0x39], &[0x4E, 255, 32, 0], &[0x37, 0xF4, 1, 0, 0]];
+        let unseen: [&[u8]; 1] = [&[0x37, 0xF4, 1, 0, 0]];
         assert_eq!(notes_after("1640", &seen).len(), 0);
         assert_eq!(notes_after("1640", &unseen).len(), 0);
         assert_eq!(notes_after("1610", &seen).len(), 0);
         let notes = notes_after("1610", &unseen);
-        assert_eq!(notes.len(), 3);
-        assert!(notes[0].starts_with("Nearly every setting works on the Apex Pro, an owner reports."), "{notes:?}");
+        assert_eq!(notes.len(), 1);
+        assert!(notes[0].starts_with("Every setting but one works on the Apex Pro, an owner reports."), "{notes:?}");
         let notes = notes_after("1614", &seen);
-        assert_eq!(notes.len(), 14);
+        assert_eq!(notes.len(), 16);
         assert!(notes[0].starts_with("Changing settings on the Apex Pro TKL is experimental."), "{notes:?}");
     }
 }

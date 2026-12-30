@@ -6427,8 +6427,8 @@
      "view": {
       "connection": "Apex Pro",
       "status": [
-       "The SteelSeries layer's glow colour is experimental on the Apex Pro: nobody has tried it on a real one yet. Unplugging undoes anything not saved.",
-       "warn"
+       "Changes apply right away. Save to keep them after a replug.",
+       ""
       ]
      }
     }
