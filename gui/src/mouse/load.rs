@@ -1,6 +1,5 @@
 use super::MousePage;
 use crate::legend::Legend;
-use crate::other::ON_OTHER_DEVICES;
 use crate::text::{pretty_action, timer_label};
 use aerox::Error;
 use serde_json::Value;
@@ -17,10 +16,9 @@ impl MousePage {
     pub fn refresh(&mut self) {
         self.submit(|mouse| {
             let read = mouse.read();
-            let elsewhere = if read.is_err() { mouse.elsewhere() } else { None };
             Box::new(move |page: &mut MousePage| match read {
                 Ok(data) => page.loaded(&data),
-                Err(e) => page.lost(&e, elsewhere.as_deref()),
+                Err(e) => page.lost(&e),
             })
         });
     }
@@ -32,10 +30,9 @@ impl MousePage {
         }
         self.submit(|mouse| {
             let read = mouse.battery();
-            let elsewhere = if read.is_err() { mouse.elsewhere() } else { None };
             Box::new(move |page: &mut MousePage| match read {
                 Ok(battery) => page.set_battery(&battery),
-                Err(e) => page.lost(&e, elsewhere.as_deref()),
+                Err(e) => page.lost(&e),
             })
         });
     }
@@ -120,21 +117,18 @@ impl MousePage {
     }
 
     pub fn show_lost(&mut self, message: &str) {
-        self.lost(&Error::Unreachable(message.to_owned()), None);
+        self.lost(&Error::Unreachable(message.to_owned()));
     }
 
-    pub(super) fn lost(&mut self, error: &Error, elsewhere: Option<&str>) {
+    pub(super) fn lost(&mut self, error: &Error) {
         self.connected = false;
         self.content = false;
-        elsewhere.unwrap_or("Mouse not reachable").clone_into(&mut self.connection);
+        "Mouse not reachable".clone_into(&mut self.connection);
         self.firmware.clear();
         self.battery.clear();
         self.meter = (0, false, String::new());
         self.retry = true;
-        match elsewhere {
-            Some(_) => self.status.say(format!("{ON_OTHER_DEVICES} This page is for the Aerox 9 Wireless."), ""),
-            None => self.status.say(error.to_string(), "bad"),
-        }
+        self.status.say(error.to_string(), "bad");
         self.update_save_state();
     }
 

@@ -1,5 +1,5 @@
 use super::HeadsetPage;
-use crate::layout::{at, bottom_row, header, page_rect, rows};
+use crate::layout::{Devices, at, bottom_row, header, page_rect, rows};
 use crate::widgets::bands::bands;
 use crate::widgets::button::Button;
 use crate::widgets::check::checkbox;
@@ -10,13 +10,13 @@ use arctis::protocol::MIC_DB;
 use eframe::egui::{Align, Layout, Rect, Ui, pos2, vec2};
 
 impl HeadsetPage {
-    pub fn show(&mut self, ui: &mut Ui) {
+    pub fn show(&mut self, ui: &mut Ui, devices: &mut Devices) {
         if let Some(()) = crate::ask::dialog(ui.ctx(), &mut self.asking) {
             self.save_now();
         }
         let (top, body, bottom) = rows(page_rect(ui));
         at(ui, top, |ui| {
-            if header(ui, &self.connection, &self.firmware, self.retry, |_| {}) {
+            if header(ui, Some(devices), (&self.connection, &self.firmware), self.retry, |_| {}) {
                 self.refresh();
             }
         });

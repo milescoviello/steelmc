@@ -26,7 +26,7 @@ impl MousePage {
 
     fn failed(&mut self, error: &Error) {
         if matches!(error, Error::Unreachable(_)) {
-            self.lost(error, None);
+            self.lost(error);
         } else {
             self.status.say(error.to_string(), "bad");
         }

@@ -15,7 +15,7 @@ impl SoundPage {
         self.held = ui.input(|i| i.pointer.any_down());
         let (top, body, bottom) = rows(page_rect(ui));
         at(ui, top, |ui| {
-            if header(ui, &self.title, &self.detail, self.retry, |_| {}) {
+            if header(ui, None, (&self.title, &self.detail), self.retry, |_| {}) {
                 self.refresh();
             }
         });

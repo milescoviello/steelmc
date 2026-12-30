@@ -12,6 +12,7 @@ use steelmc_app::keyboard::screen::Screen;
 use steelmc_app::mouse::{Call, MouseDevice};
 use steelmc_app::other::guided::Stage;
 use steelmc_app::other::input::at;
+use steelmc_app::other::tab::{Picks, Shows};
 use steelmc_app::other::{GearDevices, Scan};
 use steelmc_app::sound::{Heard, SoundDevice};
 use steelmc_app::tray::BatteryTray;
@@ -89,6 +90,60 @@ impl SoundDevice for SampleSound {
 
     fn start_at_login(&mut self, _on: bool) -> Result<(), String> {
         Ok(())
+    }
+}
+
+static TWO_MICE: AtomicBool = AtomicBool::new(false);
+
+struct TabGear(SampleGear);
+
+impl GearDevices for TabGear {
+    fn scan(&mut self) -> Result<Scan, steelmc_devices::Error> {
+        let (found, covered) = self.0.scan()?;
+        let own = |f: &Json| ["1038:1858", "1038:1640"].contains(&at(f, "id").as_str().unwrap_or_default());
+        let rival = |f: &Json| TWO_MICE.load(Ordering::Relaxed) && at(f, "id").as_str() == Some("1038:1824");
+        let mut found: Vec<Json> = found.into_iter().filter(|f| own(f) || rival(f)).collect();
+        let headset = [("id", "1038:12c2"), ("product", "Arctis 9 Wireless"), ("kind", "headset"), ("support", "full")];
+        found.push(Json::obj(headset.map(|(key, value)| (key, Json::from(value)))));
+        Ok((found, covered))
+    }
+
+    fn status(&mut self, pid: &str) -> Result<Json, steelmc_devices::Error> {
+        self.0.status(pid)
+    }
+
+    fn set(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), steelmc_devices::Error> {
+        self.0.set(pid, name, value)
+    }
+
+    fn save(&mut self, pid: &str) -> Result<(), steelmc_devices::Error> {
+        self.0.save(pid)
+    }
+
+    fn apply(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), steelmc_devices::Error> {
+        self.0.apply(pid, name, value)
+    }
+
+    fn check_report_url(&mut self, found: &Json, tried: &str) -> Result<String, steelmc_devices::Error> {
+        self.0.check_report_url(found, tried)
+    }
+
+    fn report_url(&mut self, found: &Json) -> Result<String, steelmc_devices::Error> {
+        self.0.report_url(found)
+    }
+
+    fn measure_polling(&mut self, pid: &str) -> Result<u32, steelmc_devices::Error> {
+        self.0.measure_polling(pid)
+    }
+}
+
+fn wait_for(app: &mut App, ready: fn(&App) -> bool) {
+    while !ready(app) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        app.pump_tabs();
+        app.mouse.pump();
+        app.keyboard.pump();
+        app.headset.pump();
     }
 }
 
@@ -256,7 +311,7 @@ type Shot = (&'static str, fn(&mut App));
 
 const APPS_WINDOW: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(860.0, 560.0) };
 
-const SHOTS: [Shot; 22] = [
+const SHOTS: [Shot; 24] = [
     ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -315,6 +370,19 @@ const SHOTS: [Shot; 22] = [
     ("sample-keyboard-russian.png", |app| use_layout(app, "ru")),
     ("sample-keyboard-hebrew.png", |app| use_layout(app, "il")),
     ("sample-keyboard-thai.png", |app| use_layout(app, "th")),
+    ("sample-mouse-two.png", |app| {
+        use_layout(app, "us");
+        app.tab = Tab::Mouse;
+        app.mouse.refresh();
+        TWO_MICE.store(true, Ordering::Relaxed);
+        app.mouse_tab.look();
+        wait_for(app, |app| app.mouse_tab.pick.items.len() == 2 && app.mouse.connected);
+    }),
+    ("sample-mouse-rival.png", |app| {
+        let rival = app.mouse_tab.pick.items.iter().position(|(_, id)| id == "1038:1824");
+        app.mouse_tab.pick.index = rival;
+        wait_for(app, |app| app.mouse_tab.shows() == Shows::TheSettings);
+    }),
     ("headset.png", |app| app.tab = Tab::Headset),
     ("sample-headset-off.png", |app| app.headset.show_status(&serde_json::json!({"ready": false}))),
     ("sound.png", |app| app.tab = Tab::Sound),
@@ -414,17 +482,22 @@ fn main() -> eframe::Result {
         "SteelMC",
         options,
         Box::new(move |cc| {
+            let for_the_list = std::cell::Cell::new(true);
             let devices = Devices {
                 mouse: Box::new(SampleMouse(recorded_device("mouse.json"))),
                 keyboard: Box::new(SampleKeyboard(at(&ordered_device("keyboard.json"), "keyboard").clone())),
                 screen: Box::new(SampleScreen),
                 headset: Box::new(SampleHeadset(sample_headset())),
                 sound: Box::new(SampleSound),
-                gear: Box::new(SampleGear(ordered_device("devices.json"))),
+                gear: Box::new(move || {
+                    let all = SampleGear(ordered_device("devices.json"));
+                    if for_the_list.replace(false) { Box::new(all) } else { Box::new(TabGear(all)) }
+                }),
                 updates: Box::new(NoUpdate),
                 tray: Box::new(SampleTray),
                 desktop: Box::new(|| Ok(layouts::keymap(*LAYOUT.lock().expect("the layout")))),
-                remembered: Box::new(|pid| {
+                picks: Picks(None),
+                remembered: std::rc::Rc::new(|pid| {
                     if pid == "1824" {
                         Json::obj([("polling_rate", Json::from("500"))])
                     } else {
@@ -432,7 +505,10 @@ fn main() -> eframe::Result {
                     }
                 }),
             };
-            let app = App::new(&cc.egui_ctx, devices);
+            let mut app = App::new(&cc.egui_ctx, devices);
+            wait_for(&mut app, |app| {
+                app.mouse.connected && !app.keyboard.settings.is_empty() && app.headset.save_enabled
+            });
             Ok(Box::new(Shooter { app, out, shot: 0, frames: 0 }))
         }),
     )

@@ -2,6 +2,7 @@ pub mod device;
 pub mod guided;
 mod guided_view;
 pub mod input;
+pub mod tab;
 pub mod view;
 
 use crate::ask::{Confirm, Question};
@@ -11,6 +12,7 @@ use input::{Input, Setting, at};
 use steelmc_common::Json;
 use steelmc_devices::Error;
 
+pub type Remembered = std::rc::Rc<dyn Fn(&str) -> Json>;
 pub type Scan = (Vec<Json>, Vec<Covered>);
 pub type Covered = (Pid, Family, Product);
 type Pid = String;
@@ -36,7 +38,6 @@ pub enum Detail {
     Settings { title: String, pid: String, warning: String, untested: bool, can_read: bool, can_save: bool },
 }
 
-pub const ON_OTHER_DEVICES: &str = "Its settings are on the Other devices tab.";
 const OWN_TABS: [(&str, &str); 3] = [("mouse", "Mouse"), ("keyboard", "Keyboard"), ("headset", "Headset")];
 
 pub fn pid_of(found: &Json) -> String {
@@ -59,7 +60,7 @@ pub struct DevicesPage {
     pub confirm: Confirm,
     pub asking: Option<Question<String>>,
     pub open_url: Box<dyn FnMut(&str) -> bool>,
-    remembered: Box<dyn Fn(&str) -> Json>,
+    remembered: Remembered,
     pub found: Vec<Json>,
     pub covered: Vec<Covered>,
     pub current: Option<Json>,
@@ -68,6 +69,8 @@ pub struct DevicesPage {
     pub readout: String,
     pub status: Status,
     pub guided: Option<guided::Guided>,
+    only: Option<&'static str>,
+    looked: bool,
 }
 
 impl DevicesPage {
@@ -75,7 +78,7 @@ impl DevicesPage {
         runner: Job,
         confirm: Confirm,
         open_url: Box<dyn FnMut(&str) -> bool>,
-        remembered: Box<dyn Fn(&str) -> Json>,
+        remembered: Remembered,
     ) -> DevicesPage {
         DevicesPage {
             runner,
@@ -91,7 +94,19 @@ impl DevicesPage {
             readout: String::new(),
             status: Status::default(),
             guided: None,
+            only: None,
+            looked: false,
         }
+    }
+
+    #[must_use]
+    pub fn only(self, kind: &'static str) -> DevicesPage {
+        DevicesPage { only: Some(kind), ..self }
+    }
+
+    fn belongs(&self, found: &Json) -> bool {
+        let set_elsewhere = matches!(at(found, "support").as_str(), Some("part of a supported device" | "paired"));
+        self.only.is_none_or(|kind| at(found, "kind").as_str() == Some(kind) && !set_elsewhere)
     }
 
     pub fn pump(&mut self) {
@@ -117,19 +132,24 @@ impl DevicesPage {
     pub fn refresh(&mut self) {
         self.submit(|gear| {
             let scan = gear.scan();
-            Box::new(move |page: &mut DevicesPage| match scan {
-                Ok((found, covered)) => page.loaded(found, covered),
-                Err(e) => page.say_failed(&e),
+            Box::new(move |page: &mut DevicesPage| {
+                page.looked = true;
+                match scan {
+                    Ok((found, covered)) => page.loaded(found, covered),
+                    Err(e) => page.say_failed(&e),
+                }
             })
         });
     }
 
     fn loaded(&mut self, found: Vec<Json>, covered: Vec<Covered>) {
-        self.found = found;
+        self.found = found.into_iter().filter(|f| self.belongs(f)).collect();
         self.covered = covered;
         let id = self.current.as_ref().map(|c| at(c, "id").clone());
-        if let Some(again) = id.and_then(|id| self.found.iter().find(|d| *at(d, "id") == id).cloned()) {
-            self.show_device(Some(again));
+        let again = id.and_then(|id| self.found.iter().find(|d| *at(d, "id") == id).cloned());
+        // a tab looks again each time the window comes back, and that mustn't end a test or clear what's typed
+        if again.is_some() && (self.only.is_none() || again != self.current) {
+            self.show_device(again);
         }
     }
 

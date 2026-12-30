@@ -1,7 +1,5 @@
-//! The mouse page on screen: its buttons as keycaps on the left, the settings on the right.
-
 use super::{KEY_PRESETS, MousePage, SIDE_GRID, TOP_BUTTONS};
-use crate::layout::{at, bottom_row, header, page_rect, rows};
+use crate::layout::{Devices, at, bottom_row, header, page_rect, rows};
 use crate::widgets::button::Button;
 use crate::widgets::cap::{battery_meter, keycap};
 use crate::widgets::check::{checkbox, radio};
@@ -14,20 +12,20 @@ use eframe::egui::{Rect, Ui, vec2};
 const EDITOR_HEIGHT: f32 = 122.0;
 
 impl MousePage {
-    pub fn show(&mut self, ui: &mut Ui) {
+    pub fn show(&mut self, ui: &mut Ui, devices: &mut Devices) {
         if let Some(()) = crate::ask::dialog(ui.ctx(), &mut self.asking) {
             self.save_now();
         }
         let area = page_rect(ui);
         let (top, body, bottom) = rows(area);
-        at(ui, top, |ui| self.header(ui));
+        at(ui, top, |ui| self.header(ui, devices));
         at(ui, body, |ui| ui.add_enabled_ui(self.content, |ui| self.body(ui)));
         at(ui, bottom, |ui| self.bottom(ui));
     }
 
-    fn header(&mut self, ui: &mut Ui) {
+    fn header(&mut self, ui: &mut Ui, devices: &mut Devices) {
         let retry = self.retry;
-        let clicked = header(ui, &self.connection, &self.firmware, retry, |ui| {
+        let clicked = header(ui, Some(devices), (&self.connection, &self.firmware), retry, |ui| {
             battery_meter(ui, self.meter.0, self.meter.1, &self.meter.2);
             label(ui, &self.battery);
         });
@@ -55,7 +53,6 @@ impl MousePage {
         }
     }
 
-    /// The side grid and the top buttons share what the editor leaves, three to two.
     fn buttons(&mut self, ui: &mut Ui) {
         let r = ui.max_rect();
         let grids = r.height() - EDITOR_HEIGHT - 16.0;

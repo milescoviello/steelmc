@@ -19,10 +19,6 @@ fn value(json: &steelmc_common::Json) -> Value {
 }
 
 impl MouseDevice for Aerox9 {
-    fn elsewhere(&mut self) -> Option<String> {
-        crate::other::device::elsewhere("mouse")
-    }
-
     fn read(&mut self) -> Result<Value, Error> {
         let mut m = open()?;
         let (index, hz) = m.polling()?;

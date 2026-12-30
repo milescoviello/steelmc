@@ -2,7 +2,6 @@ use super::device::KeyboardError;
 use super::plate::{DEPTHS, RAPID_TRIGGER_MODE, Shape};
 use super::words::{BIND_LAYERS, EFFECTS, Job, binding_label, jobs_of, shortcut_label};
 use super::{KeyboardPage, RAPID_TIP, controller};
-use crate::other::ON_OTHER_DEVICES;
 use crate::other::input::at;
 use crate::widgets::cap::TRAVEL_MM;
 use serde_json::Value;
@@ -35,16 +34,13 @@ fn truthy(v: &Value) -> bool {
     }
 }
 
-const MODELS_HERE: &str = "the Apex Pro Gen 3, and the first Apex Pro and Apex Pro TKL";
-
 impl KeyboardPage {
     pub fn refresh(&mut self) {
         self.submit(|keyboard| {
             let read = keyboard.read();
-            let elsewhere = if read.is_err() { keyboard.elsewhere() } else { None };
             Box::new(move |page: &mut KeyboardPage| match read {
                 Ok((data, bindings)) => page.loaded(&data, bindings),
-                Err(e) => page.lost(&e, elsewhere.as_deref()),
+                Err(e) => page.lost(&e),
             })
         });
     }
@@ -161,16 +157,13 @@ impl KeyboardPage {
         }
     }
 
-    pub(super) fn lost(&mut self, error: &KeyboardError, elsewhere: Option<&str>) {
+    pub(super) fn lost(&mut self, error: &KeyboardError) {
         self.content = false;
         self.save_enabled = false;
-        elsewhere.unwrap_or("Keyboard not reachable").clone_into(&mut self.connection);
+        "Keyboard not reachable".clone_into(&mut self.connection);
         self.firmware.clear();
         self.retry = true;
-        match elsewhere {
-            Some(_) => self.status.say(format!("{ON_OTHER_DEVICES} This page is for {MODELS_HERE}."), ""),
-            None => self.status.say(error.to_string(), "bad"),
-        }
+        self.status.say(error.to_string(), "bad");
     }
 
     pub(super) fn show_caps(&mut self) {

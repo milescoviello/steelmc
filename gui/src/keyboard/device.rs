@@ -25,9 +25,6 @@ pub trait KeyboardDevice: Send {
     fn read(&mut self) -> Result<Reading, KeyboardError>;
     fn call(&mut self, call: &Call) -> Result<String, KeyboardError>;
     fn stream_command(&self) -> Option<Vec<String>>;
-    fn elsewhere(&mut self) -> Option<String> {
-        None
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -201,7 +198,7 @@ fn kept_app_rules(path: &Path) -> Value {
     }
 }
 
-fn keep_json(path: &Path, value: &Value) -> std::io::Result<()> {
+pub(crate) fn keep_json(path: &Path, value: &Value) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -210,7 +207,7 @@ fn keep_json(path: &Path, value: &Value) -> std::io::Result<()> {
     std::fs::rename(unfinished, path)
 }
 
-fn config_file(name: &str) -> PathBuf {
+pub(crate) fn config_file(name: &str) -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|d| !d.is_empty())
         .map_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"), PathBuf::from);
@@ -255,10 +252,6 @@ impl Analog {
 }
 
 impl KeyboardDevice for Analog {
-    fn elsewhere(&mut self) -> Option<String> {
-        crate::other::device::elsewhere("keyboard")
-    }
-
     fn read(&mut self) -> Result<Reading, KeyboardError> {
         let info: Value = serde_json::from_str(&self.run_args(&["info", "--json"])?)
             .map_err(|e| KeyboardError(format!("apex-analog info printed something this app can't read ({e}).")))?;

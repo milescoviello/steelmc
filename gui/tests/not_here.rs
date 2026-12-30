@@ -8,13 +8,7 @@ use steelmc_app::keyboard::screen::Screen;
 use steelmc_app::mouse::{self, MouseDevice, MousePage};
 use steelmc_app::runner::Runner;
 
-struct NotHere(Option<&'static str>);
-
-impl NotHere {
-    fn other(&self) -> Option<String> {
-        self.0.map(str::to_owned)
-    }
-}
+struct NotHere;
 
 impl MouseDevice for NotHere {
     fn read(&mut self) -> Result<Value, aerox::Error> {
@@ -29,9 +23,6 @@ impl MouseDevice for NotHere {
     fn undo(&mut self, _: &Value) -> Result<(), aerox::Error> {
         MouseDevice::read(self).map(|_| ())
     }
-    fn elsewhere(&mut self) -> Option<String> {
-        self.other()
-    }
 }
 
 impl HeadsetDevice for NotHere {
@@ -44,9 +35,6 @@ impl HeadsetDevice for NotHere {
     fn call(&mut self, _: &headset::Call) -> Result<(), arctis::Error> {
         HeadsetDevice::read(self).map(|_| ())
     }
-    fn elsewhere(&mut self) -> Option<String> {
-        self.other()
-    }
 }
 
 impl KeyboardDevice for NotHere {
@@ -58,9 +46,6 @@ impl KeyboardDevice for NotHere {
     }
     fn stream_command(&self) -> Option<Vec<String>> {
         None
-    }
-    fn elsewhere(&mut self) -> Option<String> {
-        self.other()
     }
 }
 
@@ -81,14 +66,14 @@ impl Screen for NotHere {
 
 type Shown = (String, String, String);
 
-fn tabs(other: Option<&'static str>) -> [Shown; 3] {
-    let mut mouse = MousePage::new(Runner::inline(Box::new(NotHere(other))), Confirm::Ask);
+fn tabs() -> [Shown; 3] {
+    let mut mouse = MousePage::new(Runner::inline(Box::new(NotHere)), Confirm::Ask);
     mouse.refresh();
     mouse.pump();
-    let mut headset = HeadsetPage::new(Runner::inline(Box::new(NotHere(other))), Confirm::Ask);
+    let mut headset = HeadsetPage::new(Runner::inline(Box::new(NotHere)), Confirm::Ask);
     headset.refresh();
     headset.pump();
-    let (keys, screen) = (Runner::inline(Box::new(NotHere(other)) as _), Runner::inline(Box::new(NotHere(None)) as _));
+    let (keys, screen) = (Runner::inline(Box::new(NotHere) as _), Runner::inline(Box::new(NotHere) as _));
     let mut keyboard = KeyboardPage::new(keys, screen, Confirm::Ask, None, Arc::new(|| {}));
     keyboard.refresh();
     keyboard.pump();
@@ -101,16 +86,8 @@ fn tabs(other: Option<&'static str>) -> [Shown; 3] {
 }
 
 #[test]
-fn a_device_set_on_the_other_devices_tab_is_named_not_called_unreachable() {
-    for (connection, status, kind) in tabs(Some("SteelSeries Aerox 5 Wireless")) {
-        assert_eq!((connection.as_str(), kind.as_str()), ("SteelSeries Aerox 5 Wireless", ""));
-        assert!(status.starts_with("Its settings are on the Other devices tab. This page is for the "), "{status}");
-    }
-}
-
-#[test]
-fn with_nothing_else_plugged_in_the_tabs_say_what_is_missing() {
-    let said = tabs(None).map(|(connection, status, kind)| format!("{connection}: {status} ({kind})"));
+fn with_nothing_plugged_in_the_tabs_say_what_is_missing() {
+    let said = tabs().map(|(connection, status, kind)| format!("{connection}: {status} ({kind})"));
     assert_eq!(
         said,
         [
