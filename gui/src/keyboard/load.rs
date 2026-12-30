@@ -86,15 +86,6 @@ impl KeyboardPage {
                 ),
                 "warn",
             );
-        } else if info["changes"] == "partly tested" {
-            let model = info["model"].as_str().unwrap_or("keyboard");
-            self.status.say(
-                format!(
-                    "The SteelSeries layer's glow colour is experimental on the {model}: nobody has tried it on a real one \
-                     yet. Unplugging undoes anything not saved."
-                ),
-                "warn",
-            );
         } else if self.status.text.is_empty() {
             self.status.say("Changes apply right away. Save to keep them after a replug.", "");
         }
