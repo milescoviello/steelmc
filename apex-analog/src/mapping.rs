@@ -1,6 +1,3 @@
-//! Rules that send a key's depth somewhere: `KEY=OUTPUT`, `KEY=OUTPUT@mm` for on/off outputs, `SS+KEY=OUTPUT` to need
-//! the SteelSeries key held, and `SS=OUTPUT` for a quick tap of it alone. And macros: keystrokes saved as steps.
-
 use crate::Error;
 use crate::codes::keycode;
 use crate::config::value_repr;
@@ -11,6 +8,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::time::Duration;
 use steelmc_common::py_repr;
+use steelmc_keymap::{Keymap, Press};
 
 pub const PRESETS: [(&str, &str); 6] = [
     ("drive", "W=rt S=lt A=lx- D=lx+"),
@@ -39,7 +37,6 @@ pub fn preset(name: &str) -> Option<&'static str> {
     PRESETS.iter().find(|(n, _)| *n == name).map(|(_, rules)| *rules)
 }
 
-/// Rules with presets spelled out.
 pub fn expand_maps(items: &[String]) -> Vec<String> {
     items
         .iter()
@@ -79,7 +76,6 @@ impl Digital {
     }
 }
 
-/// Where a rule's depth goes.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Target {
     Macro(String),
@@ -96,12 +92,10 @@ pub enum Target {
     MouseAxis(String, i8),
 }
 
-/// One rule.
 #[derive(Clone, Debug)]
 pub struct Mapping {
     pub text: String,
     pub key: &'static str,
-    /// The key that has to be held first: the SteelSeries key, for `SS+KEY` rules.
     pub chord: Option<&'static str>,
     pub ready: bool,
     pub player: u8,
@@ -109,7 +103,6 @@ pub struct Mapping {
     pub digital: Option<Digital>,
     pub owed: f64,
     pub active: bool,
-    /// A rule on the SteelSeries key alone, fired by a quick tap.
     pub ss_tap: bool,
 }
 
@@ -130,7 +123,6 @@ fn unknown_output(target: &str, text: &str) -> Error {
     ))
 }
 
-/// `axis:N`, `axis:N+` or `axis:N-`.
 fn parse_axis(rest: &str) -> Option<(u32, i8)> {
     let digits = rest.trim_end_matches(['+', '-']);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) || rest.len() - digits.len() > 1 {
@@ -271,38 +263,47 @@ const TEXT_SHIFTED: [(char, char); 21] = [
     ('?', '/'),
 ];
 
-/// One key event of a macro: key code, down (1) or up (0), and milliseconds to wait first.
-pub type MacroEvent = (u16, i32, f64);
+pub type MacroEvent = (u16, i32, WaitMsBefore);
+type WaitMsBefore = f64;
 
-/// What to press to type this, on a US layout.
-fn text_events(text: &str) -> Result<Vec<MacroEvent>, Error> {
-    let shift = keycode("LSHIFT")?;
+fn us_press(character: char) -> Result<Press, Error> {
+    let mapped = TEXT_SHIFTED.iter().find(|(c, _)| *c == character).map(|(_, base)| *base);
+    let code = keycode(&mapped.unwrap_or(character).to_string())?;
+    Ok(Press { code, shift: character.is_uppercase() || mapped.is_some(), altgr: false })
+}
+
+fn presses(character: char, layout: Option<&Keymap>) -> Result<Vec<Press>, Error> {
+    let plain = |name| keycode(name).map(|code| vec![Press { code, shift: false, altgr: false }]);
+    match (character, layout) {
+        (' ', _) => plain("SPACE"),
+        ('\n', _) => plain("ENTER"),
+        ('\t', _) => plain("TAB"),
+        (_, None) => us_press(character).map(|press| vec![press]),
+        (_, Some(map)) => map.presses(character).ok_or_else(|| {
+            Error::Invalid(format!(
+                "{} isn't on this keyboard layout, so it can't be typed",
+                py_repr(&character.to_string())
+            ))
+        }),
+    }
+}
+
+fn text_events(text: &str, layout: Option<&Keymap>) -> Result<Vec<MacroEvent>, Error> {
+    let (shift, altgr) = (keycode("LSHIFT")?, keycode("RALT")?);
     let mut events = Vec::new();
     for character in text.chars() {
-        let mapped = TEXT_SHIFTED.iter().find(|(c, _)| *c == character).map(|(_, base)| *base);
-        let shifted = character.is_uppercase() || mapped.is_some();
-        let base = mapped.unwrap_or(character);
-        let name = match base {
-            ' ' => "SPACE".to_owned(),
-            '\n' => "ENTER".to_owned(),
-            '\t' => "TAB".to_owned(),
-            other => other.to_string(),
-        };
-        let code = keycode(&name)?;
-        if shifted {
-            events.push((shift, 1, MACRO_GAP_MS));
-        }
-        events.extend([(code, 1, MACRO_GAP_MS), (code, 0, MACRO_GAP_MS)]);
-        if shifted {
-            events.push((shift, 0, MACRO_GAP_MS));
+        for press in presses(character, layout)? {
+            let held =
+                [(press.shift, shift), (press.altgr, altgr)].into_iter().filter_map(|(on, code)| on.then_some(code));
+            let keys: Vec<u16> = held.chain([press.code]).collect();
+            events.extend(keys.iter().map(|&code| (code, 1, MACRO_GAP_MS)));
+            events.extend(keys.iter().rev().map(|&code| (code, 0, MACRO_GAP_MS)));
         }
     }
     Ok(events)
 }
 
-/// Saved steps -> key events. A step is milliseconds to wait, a combo like `"LCTRL+C"`, `{"text": "hello"}`, or
-/// `{"events": [[code, value, ms], ...]}` from a recording.
-pub fn compile_macro(steps: &[Value]) -> Result<Vec<MacroEvent>, Error> {
+pub fn compile_macro(steps: &[Value], layout: Option<&Keymap>) -> Result<Vec<MacroEvent>, Error> {
     let mut events: Vec<MacroEvent> = Vec::new();
     let mut wait = 0.0;
     for step in steps {
@@ -319,7 +320,7 @@ pub fn compile_macro(steps: &[Value]) -> Result<Vec<MacroEvent>, Error> {
                     .chain(codes.iter().rev().map(|&c| (c, 0, MACRO_GAP_MS)))
                     .collect()
             }
-            Value::Object(map) if map.contains_key("text") => text_events(map["text"].as_str().unwrap_or(""))?,
+            Value::Object(map) if map.contains_key("text") => text_events(map["text"].as_str().unwrap_or(""), layout)?,
             Value::Object(map) if map.contains_key("events") => map["events"]
                 .as_array()
                 .into_iter()
@@ -371,6 +372,7 @@ mod tests {
     use crate::vdev::{VirtualDevice, VirtualKeys};
     use serde_json::json;
     use std::sync::{Arc, Mutex};
+    use steelmc_keymap::Keymap;
 
     #[test]
     fn rules() {
@@ -396,7 +398,6 @@ mod tests {
         assert!(d.update(1.95));
     }
 
-    /// Keeps each key event a virtual keyboard sends.
     struct Keys(Arc<Mutex<Vec<(u16, i32)>>>);
 
     impl VirtualDevice for Keys {
@@ -414,7 +415,7 @@ mod tests {
     fn a_stopped_macro_lets_go() {
         let sent = Arc::new(Mutex::new(Vec::new()));
         let keys = Arc::new(Mutex::new(VirtualKeys::on(Box::new(Keys(Arc::clone(&sent))))));
-        let events = compile_macro(&[json!("LCTRL+C"), json!(5000), json!("A")]).unwrap();
+        let events = compile_macro(&[json!("LCTRL+C"), json!(5000), json!("A")], None).unwrap();
         let mut asked = 0;
         play_macro(&keys, &events, |_| {}, &mut || {
             asked += 1;
@@ -425,9 +426,31 @@ mod tests {
 
     #[test]
     fn macros() {
-        let events = compile_macro(&[json!(100), json!("LCTRL+C"), json!({"text": "Hi!"})]).unwrap();
+        let events = compile_macro(&[json!(100), json!("LCTRL+C"), json!({"text": "Hi!"})], None).unwrap();
         assert_eq!(events[0], (29, 1, 108.0));
         assert_eq!(events.len(), 4 + (4 + 2 + 4), "a combo, then H i ! with Shift around H and !");
-        assert!(compile_macro(&[json!(true)]).is_err());
+        assert!(compile_macro(&[json!(true)], None).is_err());
+    }
+
+    #[test]
+    fn text_is_typed_as_the_layout_has_it() {
+        let mut symbols = vec![0; 4 * 128];
+        let mut key = |code: usize, levels: [u32; 4]| symbols[4 * (code + 8)..][..4].copy_from_slice(&levels);
+        key(16, [0x71, 0x51, 0x40, 0]);
+        key(21, [0x7A, 0x5A, 0, 0]);
+        key(39, [0xF6, 0xD6, 0, 0]);
+        key(100, [0xFE03; 4]);
+        let german = Keymap::new(0, 4, symbols);
+        let typed = |text: &str, layout| {
+            let events = compile_macro(&[json!({ "text": text })], layout)?;
+            Ok::<_, crate::Error>(events.iter().map(|e| (e.0, e.1)).collect::<Vec<_>>())
+        };
+        let expected = [(21, 1), (21, 0), (42, 1), (39, 1), (39, 0), (42, 0), (100, 1), (16, 1), (16, 0), (100, 0)];
+        assert_eq!(typed("z\u{d6}@", Some(&german)).unwrap(), expected);
+        assert_eq!(typed(" \n", Some(&german)).unwrap(), [(57, 1), (57, 0), (28, 1), (28, 0)]);
+        assert_eq!(typed("z", None).unwrap(), [(44, 1), (44, 0)]);
+        let refused = typed("\u{416}", Some(&german)).unwrap_err().to_string();
+        assert!(refused.contains("isn't on this keyboard layout"), "{refused}");
+        assert!(typed("\u{f6}", None).is_err());
     }
 }

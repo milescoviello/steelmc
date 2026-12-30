@@ -1,6 +1,3 @@
-//! Turns key depths into controller, pedal, axis, mouse, keystroke, macro and command output. Each device is made
-//! only if a rule needs it.
-
 use crate::Error;
 use crate::effects::SharedInputs;
 use crate::holder::{Depths, Holder, KeyHolder, Process, in_channel_order, lock};
@@ -17,8 +14,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+use steelmc_keymap::Keymap;
 
-/// How `map` shapes depth into output.
 pub struct MapOptions<'a> {
     pub deadzone: f64,
     pub full: f64,
@@ -85,11 +82,9 @@ pub struct Mapper {
     pub mouse: Option<Mouse>,
     macros: Vec<(String, Vec<MacroEvent>)>,
     playing: Option<Box<dyn Process>>,
-    /// The command each rule last started.
     processes: Vec<Option<Box<dyn Process>>>,
     remainder: Vec<(String, f64)>,
     buttons: Vec<(String, bool)>,
-    /// What each output was last set to, for the screen.
     pub values: Vec<(String, Value)>,
 }
 
@@ -109,6 +104,7 @@ impl Mapper {
         macros_path: &Path,
         inputs: &SharedInputs,
         sleep: fn(Duration),
+        layout: fn() -> Option<Keymap>,
     ) -> Result<Mapper, Error> {
         let mut holder = KeyHolder::new(o.grab, o.pause_key, inputs.clone(), sleep)?;
         if o.full <= o.deadzone {
@@ -133,7 +129,7 @@ impl Mapper {
                 "axis:{both} is used whole and as halves. Use axis:N on its own, or axis:N+ and axis:N-."
             )));
         }
-        let macros = load_macros(&maps, macros_path)?;
+        let macros = load_macros(&maps, macros_path, layout)?;
         let mut pads = Vec::new();
         let players: BTreeSet<u8> = maps
             .iter()
@@ -194,7 +190,6 @@ impl Mapper {
         })
     }
 
-    /// Whether mapping is paused, shared with whatever shows it.
     pub fn paused_flag(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.holder.paused)
     }
@@ -271,7 +266,6 @@ impl Mapper {
         }
     }
 
-    /// A one-off: a keystroke pressed and let go, a macro, or a command.
     fn fire(&mut self, i: usize) {
         match self.maps[i].target.clone() {
             Target::Key(code) => {
@@ -316,7 +310,6 @@ impl Mapper {
         self.send_outputs(frame);
     }
 
-    /// Adds one rule's share of this frame, or fires its one-offs.
     fn add(&mut self, i: usize, mm: f64, dt: f64, frame: &mut Frame) {
         let amount = self.shape(mm);
         let player = self.maps[i].player;
@@ -450,13 +443,11 @@ impl Mapper {
     }
 }
 
-/// What every rule adds up to in one frame, by output, in the order the rules first name each.
 #[derive(Default)]
 struct Frame {
     pads: Vec<(u8, Vec<(String, Value)>)>,
     pedals: Vec<(String, f64)>,
     axes: Vec<(u32, f64)>,
-    /// Axes two keys share, from -1 to 1.
     shared: Vec<(u32, f64)>,
     keys: Vec<(u16, bool)>,
     moves: Vec<(String, f64)>,
@@ -483,8 +474,11 @@ pub fn ss_held(depths: &Depths) -> bool {
     depth(depths, SHORTCUT_HOLD) >= SHORTCUT_DOWN
 }
 
-/// The saved macros the rules fire, as key events.
-fn load_macros(maps: &[Mapping], path: &Path) -> Result<Vec<(String, Vec<MacroEvent>)>, Error> {
+fn load_macros(
+    maps: &[Mapping],
+    path: &Path,
+    layout: fn() -> Option<Keymap>,
+) -> Result<Vec<(String, Vec<MacroEvent>)>, Error> {
     let wanted: BTreeSet<&str> = maps
         .iter()
         .filter_map(|m| match &m.target {
@@ -503,11 +497,12 @@ fn load_macros(maps: &[Mapping], path: &Path) -> Result<Vec<(String, Vec<MacroEv
             missing.join(" ")
         )));
     }
+    let layout = layout();
     wanted
         .into_iter()
         .map(|name| {
             let steps = saved[name].as_array().cloned().unwrap_or_default();
-            Ok((name.to_owned(), compile_macro(&steps)?))
+            Ok((name.to_owned(), compile_macro(&steps, layout.as_ref())?))
         })
         .collect()
 }

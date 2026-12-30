@@ -19,6 +19,7 @@ signal-hook = "0.3"
 serde_json = { workspace = true, features = ["preserve_order"] }
 steelmc-common.workspace = true
 steelmc-hid.workspace = true
+steelmc-keymap.workspace = true
 
 [dev-dependencies]
 serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
