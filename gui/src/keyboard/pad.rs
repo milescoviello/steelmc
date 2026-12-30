@@ -1,14 +1,10 @@
-//! Keys as a game controller, in a window of its own: pick keys on the keyboard, click what they should be, and it
-//! runs. The setup is kept on this computer; the rules box holds the same setup as apex-analog map rules, for typing it
-//! all at once.
-
 use super::KeyboardPage;
 use super::board::Board;
 use super::controller::{
     axis_of, controller_label, controller_rules, controller_short, next_axes, parse_controller_rules,
 };
 use super::device::Call;
-use super::plate::key_label;
+use super::plate::{Shape, key_label};
 use crate::text::plural;
 use crate::widgets::choice::Choice;
 use crate::widgets::number::Spin;
@@ -16,14 +12,13 @@ use crate::widgets::panel::Status;
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 
-/// The quick setups, and what each sets.
 pub const LAYOUTS: [(&str, &[(&str, &str)]); 2] = [
     ("W A S D as the left stick", &[("W", "ly-"), ("S", "ly+"), ("A", "lx-"), ("D", "lx+")]),
     ("W A S D for driving", &[("W", "rt"), ("S", "lt"), ("A", "lx-"), ("D", "lx+")]),
 ];
 pub const EVERY_KEY: &str = "Every key its own axis";
 pub const CLEAR_ALL: &str = "Clear all";
-/// Keys the toggle can be on: not SteelSeries + Q, I, O or T, which the keyboard keeps.
+/// Without Q, I, O and T, which the keyboard keeps for itself.
 const TOGGLE_KEYS: &str = "ABCDEFGHJKLMNPRSUVWXYZ1234567890";
 pub const DEADZONE: Spin = Spin { min: 0.0, max: 3.9, step: 0.1, decimals: 1, suffix: " mm" };
 pub const FULL: Spin = Spin { min: 0.2, max: 4.0, step: 0.1, decimals: 1, suffix: " mm" };
@@ -52,7 +47,6 @@ pub struct Pad {
     pub type_too: bool,
     pub rules: String,
     pub status: Status,
-    /// Whether its window is on screen.
     pub shown: bool,
 }
 
@@ -98,11 +92,11 @@ impl Pad {
         self.config["keys"].as_object().cloned().unwrap_or_default()
     }
 
-    /// The setup kept, whether it runs, and which keys have sensors (not the SteelSeries key, which stays itself).
     fn loaded(&mut self, config: &Value, running: bool, sensor_keys: &[String]) {
         self.config = config.clone();
         self.running = running;
         self.sensor_keys = sensor_keys.iter().filter(|k| *k != "SS").cloned().collect();
+        self.board.fit(Shape::with_sensors(sensor_keys.iter()));
         for name in self.board.names() {
             let live = self.sensor_keys.contains(&name);
             self.board.set_live(&name, live);
@@ -173,7 +167,6 @@ impl Pad {
         self.selection_changed();
     }
 
-    /// The response settings as the boxes hold them.
     fn settings(&self) -> Map<String, Value> {
         let round = |v: f64| steelmc_common::py_round(v, 1);
         let mut out = Map::new();
@@ -188,7 +181,6 @@ impl Pad {
     }
 }
 
-/// What a press on the controller window asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PadAction {
     Role(String),
@@ -203,7 +195,6 @@ pub enum PadAction {
 }
 
 impl KeyboardPage {
-    /// The Controller window opens, showing the setup as it is now.
     pub fn open_controller(&mut self) {
         let pad = self.pad.get_or_insert_with(Pad::new);
         let sensors: Vec<String> = self.settings.keys().cloned().collect();
@@ -211,7 +202,6 @@ impl KeyboardPage {
         pad.shown = true;
     }
 
-    /// Tell an open window what was just read, as the page knew it before this read.
     pub(super) fn show_pad(&mut self) {
         let sensors: Vec<String> = self.settings.keys().cloned().collect();
         if let Some(pad) = self.pad.as_mut() {
@@ -219,7 +209,6 @@ impl KeyboardPage {
         }
     }
 
-    /// Keep this setup and run it (or stop it, with no keys): false, with a message, when the settings don't fit it.
     fn pad_submit(&mut self, mapping: Map<String, Value>, message: String, run: bool) -> bool {
         let Some(pad) = self.pad.as_mut() else { return false };
         let settings = pad.settings();
@@ -261,7 +250,6 @@ impl KeyboardPage {
         });
     }
 
-    /// A press in the controller window.
     pub fn pad_action(&mut self, action: PadAction) {
         let Some(pad) = self.pad.as_ref() else { return };
         let (names, keys) = (pad.board.selected(), pad.keys());
@@ -310,7 +298,6 @@ impl KeyboardPage {
         }
     }
 
-    /// An axis each for the picked keys, or one axis two picked keys share.
     fn pad_axes(
         &mut self,
         action: &PadAction,

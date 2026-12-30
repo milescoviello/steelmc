@@ -1,14 +1,10 @@
-//! The keys on screen and which are picked: a click flips one, a drag paints across keys, a drag from an empty spot
-//! boxes them. The keyboard page and the controller window each have one.
-
-use super::plate::{IRect, area, key_label, layout, qround};
+use super::plate::{IRect, Place, Shape, key_label, layout, qround};
 use crate::widgets::cap::Cap;
 use std::collections::HashSet;
 
-/// Pixels between checks along a drag, so a fast one can't jump over a key.
+/// Small enough that a fast drag can't jump over a key.
 const STEP: i32 = 6;
 
-/// A drag across the plate: painting keys on (or off) as it goes, or a box from an empty spot.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Drag {
     Paint { to: bool, last: (i32, i32) },
@@ -17,26 +13,39 @@ pub enum Drag {
 
 pub struct Board {
     pub caps: Vec<(String, Cap)>,
-    pub geometry: Vec<IRect>,
+    pub geometry: Vec<Place>,
+    shape: Shape,
     pub picked: HashSet<String>,
     pub drag: Option<Drag>,
-    /// The box being dragged, while there is one.
     pub band: Option<IRect>,
 }
 
 impl Board {
-    /// Every key, none of them pickable until something says which have sensors.
     pub fn new() -> Board {
-        let keys = layout();
-        Board {
-            caps: keys
-                .iter()
-                .map(|(name, ..)| ((*name).to_owned(), Cap { inert: true, ..Cap::new(&key_label(name)) }))
-                .collect(),
-            geometry: keys.iter().map(|&(_, x, y, w, h)| area(x, y, w, h)).collect(),
+        let mut board = Board {
+            caps: Vec::new(),
+            geometry: Vec::new(),
+            shape: Shape::default(),
             picked: HashSet::new(),
             drag: None,
             band: None,
+        };
+        board.lay_out(Shape::default());
+        board
+    }
+
+    fn lay_out(&mut self, shape: Shape) {
+        let cap = |name: &str| Cap { inert: true, ..Cap::new(&key_label(name)) };
+        (self.caps, self.geometry) =
+            layout(shape).into_iter().map(|(name, place)| ((name.to_owned(), cap(name)), place)).unzip();
+        self.shape = shape;
+    }
+
+    pub fn fit(&mut self, shape: Shape) {
+        if shape != self.shape {
+            self.lay_out(shape);
+            self.picked.clear();
+            self.end_drag();
         }
     }
 
@@ -52,18 +61,15 @@ impl Board {
         self.caps.iter().map(|(n, _)| n.clone()).collect()
     }
 
-    /// The keys picked, in the plate's order.
     pub fn selected(&self) -> Vec<String> {
         self.caps.iter().filter(|(n, _)| self.picked.contains(n)).map(|(n, _)| n.clone()).collect()
     }
 
-    /// Pick exactly these, of the keys that can be picked.
     pub fn pick_only(&mut self, wanted: &[String]) {
         self.picked =
             self.caps.iter().filter(|(n, c)| !c.inert && wanted.contains(n)).map(|(n, _)| n.clone()).collect();
     }
 
-    /// A key that can (or can't) be picked; one that can't is unpicked.
     pub fn set_live(&mut self, name: &str, live: bool) {
         self.cap_mut(name).inert = !live;
         if !live {
@@ -71,7 +77,6 @@ impl Board {
         }
     }
 
-    /// A click on a key flips it; false for a key that can't be picked.
     pub fn toggle(&mut self, name: &str) -> bool {
         if self.cap(name).inert {
             return false;
@@ -99,7 +104,6 @@ impl Board {
         true
     }
 
-    /// A press: on a key, painting starts (unpicking, if the key was picked), and true; elsewhere a box starts.
     pub fn begin_drag(&mut self, point: (i32, i32)) -> bool {
         if let Some(name) = self.cap_at(point) {
             let to = !self.picked.contains(&name);
@@ -111,7 +115,6 @@ impl Board {
         false
     }
 
-    /// The pointer moved on: true when the picks changed.
     pub fn continue_drag(&mut self, point: (i32, i32)) -> bool {
         match self.drag.clone() {
             Some(Drag::Paint { to, last }) => {

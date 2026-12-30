@@ -94,13 +94,14 @@ pub fn show_board(ui: &mut Ui, board: &mut Board, origin: Pos2, around: Rect) ->
     }
     let mut tip = None;
     for (i, (name, cap)) in board.caps.iter().enumerate() {
-        let rect = on_page(origin, board.geometry[i]);
-        let hovered = pointer.is_some_and(|p| rect.contains(p));
+        let place = board.geometry[i];
+        let hovered = pointer.is_some_and(|p| place.contains(on_plate(origin, p)));
         if hovered && !cap.tip.is_empty() {
             tip = Some(cap.tip.clone());
         }
         let press = Press { hovered, down: false, focus: false };
-        paint(ui, rect, cap, board.picked.contains(name), press, enabled && !cap.inert);
+        let ledge = place.ledge.map(|r| on_page(origin, r));
+        paint(ui, on_page(origin, place.body), ledge, cap, board.picked.contains(name), press, enabled && !cap.inert);
     }
     paint_wheel(ui, origin);
     if let Some(band) = board.band {

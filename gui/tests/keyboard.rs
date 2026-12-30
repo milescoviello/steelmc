@@ -7,7 +7,8 @@ use support::keys::{Shared, device_step};
 use eframe::egui::{self, Event, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
 use serde_json::{Map, Value, json};
 use steelmc_app::ask::Confirm;
-use steelmc_app::keyboard::plate::{IRect, NUMPAD_X, UNIT};
+use steelmc_app::keyboard::controller::{controller_rules, parse_controller_rules};
+use steelmc_app::keyboard::plate::{NUMPAD_X, Shape, UNIT, key_arg, layout};
 use steelmc_app::keyboard::{KeyboardPage, NameAsk};
 use steelmc_app::other::input::at;
 use steelmc_app::widgets::number::Spin;
@@ -72,8 +73,7 @@ fn point(p: &KeyboardPage, at: &Value) -> (i32, i32) {
     match at.as_str() {
         Some(name) => {
             let i = p.board.caps.iter().position(|(n, _)| n == name).expect("a key");
-            let rect: IRect = p.board.geometry[i];
-            rect.center()
+            p.board.geometry[i].center()
         }
         None => (at[0].as_i64().unwrap() as i32, at[1].as_i64().unwrap() as i32),
     }
@@ -326,8 +326,8 @@ fn protection_shows_on_its_keys_and_is_set_on_the_picked_ones() {
 
 const PLATE_AT: Pos2 = pos2(20.0, 20.0);
 
-fn click(page: &mut KeyboardPage, ctx: &egui::Context, right_of_numpad: f64, down: f64) {
-    let pos = PLATE_AT + vec2(((NUMPAD_X + right_of_numpad) * UNIT) as f32, (down * UNIT) as f32);
+fn click(page: &mut KeyboardPage, ctx: &egui::Context, right: f64, down: f64) {
+    let pos = PLATE_AT + vec2((right * UNIT) as f32, (down * UNIT) as f32);
     let button =
         |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
     for event in [Event::PointerMoved(pos), button(true), button(false)] {
@@ -351,18 +351,18 @@ fn clicking_the_wheel_or_its_button_picks_it_for_a_binding() {
     for (down, title) in
         [(0.1, "Wheel up, normally"), (0.5, "Wheel down, normally"), (0.8, "Button under the wheel, normally")]
     {
-        click(&mut page, &ctx, 3.5, down);
+        click(&mut page, &ctx, NUMPAD_X + 3.5, down);
         assert_eq!((page.mode, page.bind_title.as_str(), page.bind_apply_enabled), ("bindings", title, true));
         assert_eq!(page.selected_keys().len(), 0);
     }
-    click(&mut page, &ctx, 3.5, 0.1);
+    click(&mut page, &ctx, NUMPAD_X + 3.5, 0.1);
     page.bind_picker.set_action("media:next");
     state.lock().unwrap().calls.clear();
     page.apply_binding();
     page.pump();
     assert_eq!(state.lock().unwrap().calls, [json!(["bind", ["WHEEL_UP"], "media:next", "base"])]);
 
-    click(&mut page, &ctx, 0.5, 1.8);
+    click(&mut page, &ctx, NUMPAD_X + 0.5, 1.8);
     assert_eq!((page.bind_title.as_str(), page.selected_keys().len()), ("Num, normally", 1));
 }
 
@@ -377,4 +377,70 @@ fn the_wheel_leaves_the_picked_keys_alone_without_bindings() {
     page.pick(Some(&["W"]));
     page.pick_control("WHEEL_UP");
     assert_eq!((page.mode, page.selected_keys()), ("actuation", vec!["W".to_owned()]));
+}
+
+#[test]
+fn a_keyboard_with_the_iso_keys_is_drawn_as_one() {
+    let ordered = Json::parse(include_str!("keyboard.json")).unwrap();
+    let (mut page, state) = support::keys::page(at(&ordered, "device"));
+    let ansi = state.lock().unwrap().data["info"]["keys"].clone();
+    page.open_controller();
+    page.pick(Some(&["W"]));
+    let mut iso = ansi.clone();
+    let key = iso.as_object_mut().unwrap().remove("\\").unwrap();
+    iso["#"] = key.clone();
+    iso["ISO\\"] = key;
+    let replug = |page: &mut KeyboardPage, keys: &Value| {
+        state.lock().unwrap().data["info"]["keys"] = keys.clone();
+        page.refresh();
+        page.pump();
+    };
+    let drawn = |page: &KeyboardPage| {
+        let pad = page.pad.as_ref().unwrap().board.names();
+        assert_eq!(pad, page.board.names());
+        ["\\", "#", "ISO\\"].map(|name| pad.iter().any(|n| n == name))
+    };
+    assert_eq!(drawn(&page), [true, false, false]);
+    replug(&mut page, &iso);
+    assert_eq!(drawn(&page), [false, true, true]);
+    assert_eq!(page.selected_keys().len(), 0, "another keyboard's picks");
+
+    let ctx = egui::Context::default();
+    steelmc_app::theme::apply(&ctx);
+    for (right, down, picked) in [
+        (1.7, 4.7, vec!["ISO\\"]),
+        (13.2, 3.7, vec!["#", "ISO\\"]),
+        (13.6, 3.7, vec!["ISO\\"]),
+        (13.6, 2.7, vec!["ISO\\", "ENTER"]),
+        (14.5, 3.7, vec!["ISO\\"]),
+    ] {
+        click(&mut page, &ctx, right, down);
+        assert_eq!(page.selected_keys(), picked, "after a click at {right}, {down}");
+    }
+    state.lock().unwrap().calls.clear();
+    page.pick(None);
+    assert_eq!(page.selected_keys().len(), iso.as_object().unwrap().len());
+
+    replug(&mut page, &ansi);
+    assert_eq!(drawn(&page), [true, false, false]);
+}
+
+#[test]
+fn every_key_drawn_is_spelled_as_apex_analog_reads_it() {
+    let keys: Value = serde_json::from_str(include_str!("../../apex-analog/tests/app_keys.json")).unwrap();
+    let sends = keys["sends"].as_array().unwrap();
+    let skips = keys["skips"].as_array().unwrap();
+    for (shape, with_sensors) in [(Shape::Ansi, 61), (Shape::Iso, 62)] {
+        let mut sent = Vec::new();
+        for (name, _) in layout(shape) {
+            if sends.contains(&json!([name, key_arg(name)])) {
+                sent.push(name.to_owned());
+            } else {
+                assert!(name.starts_with("KP") || skips.contains(&json!(name)), "{name} as {}", key_arg(name));
+            }
+        }
+        assert_eq!(sent.len(), with_sensors, "{shape:?}");
+        let setup: Map<String, Value> = sent.iter().map(|name| (name.clone(), json!("a"))).collect();
+        assert_eq!(parse_controller_rules(&controller_rules(&setup), &sent), Ok(setup), "{shape:?}");
+    }
 }

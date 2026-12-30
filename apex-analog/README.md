@@ -411,7 +411,7 @@ Rust programs using the `apex_analog` crate go through the daemon automatically 
 
 ## Limits
 
-- **61 keys have sensors**, the main block. ESC, the F row, nav keys and arrows don't, so they can't report depth.
+- **61 keys have sensors** on a US keyboard, the main block. ESC, the F row, nav keys and arrows don't, so they can't report depth.
 - **Millimetres come from the firmware's own actuation table**, not a physical measurement.
 - **Online games:** virtual controllers and rapid-trigger keys can break the rules of games with anti-cheat. Check before using them there.
 - **Network and pipe rates:** 60 updates a second by default, `--hz` to change it. Reading every key tops out near 190 a second, and reading keys from two rows near 490. Mapping defaults to 120.

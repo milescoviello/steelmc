@@ -1,9 +1,6 @@
-//! The keyboard's keys: sensor channels, HID usages, LEDs and what can be rebound, from its own tables.
-
 use crate::Error;
 use steelmc_common::py_repr;
 
-/// A key with a sensor: its channel, HID usage, name, and Linux key code (none for the SteelSeries key).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sensor {
     pub channel: u8,
@@ -16,8 +13,7 @@ const fn s(channel: u8, hid: u8, name: &'static str, code: u16) -> Sensor {
     Sensor { channel, hid, name, code: Some(code) }
 }
 
-/// Every sensor channel, in channel order. ESC, the F row, nav keys and arrows have no sensor. INT1-5, # and ISO\
-/// exist only on JIS or ISO boards.
+/// The firmware lists every channel for every board: INT1-5, # and ISO\ exist only on JIS or ISO ones.
 pub const SENSORS: [Sensor; 68] = [
     s(0, 0x35, "`", 41),
     s(1, 0x1E, "1", 2),
@@ -89,7 +85,7 @@ pub const SENSORS: [Sensor; 68] = [
     s(67, 0x2A, "BKSP", 14),
 ];
 
-pub const ALIASES: [(&str, &str); 21] = [
+pub const ALIASES: [(&str, &str); 22] = [
     ("SHIFT", "LSHIFT"),
     ("CTRL", "LCTRL"),
     ("ALT", "LALT"),
@@ -111,9 +107,9 @@ pub const ALIASES: [(&str, &str); 21] = [
     ("EQUALS", "="),
     ("LBRACKET", "["),
     ("RBRACKET", "]"),
+    ("HASH", "#"),
 ];
 
-/// Keys with an LED but no sensor, by HID usage.
 pub const NO_SENSOR: [(&str, u8); 26] = [
     ("ESC", 0x29),
     ("F1", 0x3A),
@@ -144,7 +140,6 @@ pub const NO_SENSOR: [(&str, u8); 26] = [
 ];
 pub const MENU: (&str, u8) = ("MENU", 0x65);
 
-/// The numpad and the controls around the wheel have no sensor.
 pub const NUMPAD: [(&str, u8); 18] = [
     ("KP_NUM", 0x53),
     ("KP_DIV", 0x54),
@@ -169,7 +164,7 @@ pub const NUMPAD: [(&str, u8); 18] = [
 pub const WHEEL_KEYS: [(&str, u8); 2] = [("WHEEL_PRESS", 0xF1), ("MEDIA_BUTTON", 0xF5)];
 pub const WHEEL_DIRECTIONS: [&str; 2] = ["WHEEL_UP", "WHEEL_DOWN"];
 
-/// Every key the lighting chip has an LED for, sensor or not, from its own table.
+/// From the lighting chip's own table.
 pub const LED_HIDS: [u8; 113] = [
     0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16,
     0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29,
@@ -191,7 +186,6 @@ fn alias(name: &str) -> &str {
     ALIASES.iter().find(|(from, _)| *from == name).map_or(name, |(_, to)| to)
 }
 
-/// How a key name is read: upper-cased if it's a word or a letter, so `w`, `space` and `,` all work.
 fn normalise(key: &str) -> String {
     let mut chars = key.chars();
     let single_symbol = matches!((chars.next(), chars.next()), (Some(c), None) if !c.is_alphabetic());
@@ -206,7 +200,6 @@ fn sorted_names<'a>(names: impl Iterator<Item = &'a str>) -> String {
     names.join(" ")
 }
 
-/// A key with a sensor: `w`, `W`, `space`, `SPACE`, `comma`, `,`.
 pub fn key_name(key: &str) -> Result<&'static str, Error> {
     let name = normalise(key);
     sensor(&name).map(|s| s.name).ok_or_else(|| {
@@ -218,12 +211,9 @@ pub fn key_name(key: &str) -> Result<&'static str, Error> {
     })
 }
 
-/// Which keys a command is about.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Keys {
-    /// Every key with a sensor on this keyboard.
     All,
-    /// As typed: `WASD`, `W,A,SPACE`, `SPACE`, or `,`.
     Text(String),
     List(Vec<String>),
 }
@@ -234,8 +224,6 @@ impl From<&str> for Keys {
     }
 }
 
-/// The key names in `keys`, or `None` for all of them. A text with commas is a list; a key's own name is that key;
-/// anything else is one key per character.
 pub fn key_names(keys: &Keys) -> Result<Option<Vec<&'static str>>, Error> {
     let items: Vec<String> = match keys {
         Keys::All => return Ok(None),
@@ -253,7 +241,6 @@ pub fn key_names(keys: &Keys) -> Result<Option<Vec<&'static str>>, Error> {
     items.iter().map(|k| key_name(k)).collect::<Result<_, _>>().map(Some)
 }
 
-/// The HID usage of any key with an LED, sensor or not.
 pub fn led_hid(key: &str) -> Result<u8, Error> {
     let name = normalise(key);
     sensor(&name)
@@ -266,8 +253,6 @@ pub fn led_hid(key: &str) -> Result<u8, Error> {
         })
 }
 
-/// Every key the keyboard lets you rebind, in the firmware table's order: sensor keys, the keys without a sensor, the
-/// numpad, then the controls around the wheel.
 pub fn bind_hids() -> impl Iterator<Item = (&'static str, u8)> {
     SENSORS
         .iter()
@@ -285,12 +270,10 @@ pub fn bind_name(hid: u8) -> Option<&'static str> {
     bind_hids().find(|(_, h)| *h == hid).map(|(n, _)| n)
 }
 
-/// Whether a key has a sensor, and so a deeper press.
 pub fn is_deep(hid: u8) -> bool {
     sensor_by_hid(hid).is_some()
 }
 
-/// A key the keyboard can rebind, or `WHEEL_UP` / `WHEEL_DOWN`: `caps`, `CAPS`, `f13`...
 pub fn bind_key(key: &str) -> Result<&'static str, Error> {
     let name = normalise(key);
     if let Some(found) = bind_hids().map(|(n, _)| n).chain(WHEEL_DIRECTIONS).find(|n| *n == name) {

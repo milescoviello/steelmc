@@ -666,6 +666,11 @@ impl<L: Link> Keyboard<L> {
         self.write_command(payload)
     }
 
+    /// Only keys with a sensor tell whether they're there.
+    pub fn has_key(&self, name: &str) -> bool {
+        sensor(name).is_none() || self.calibration.contains_key(name)
+    }
+
     pub fn set_colors(&mut self, colors: &[(String, [u8; 3])]) -> Result<(), Error> {
         let items =
             colors.iter().map(|(key, [r, g, b])| Ok([led_hid(key)?, *r, *g, *b])).collect::<Result<Vec<_>, Error>>()?;
@@ -718,6 +723,7 @@ impl<T: steelmc_hid::Transport + Send> crate::daemon::Device for Keyboard<crate:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lights::{Lighting, Ripple};
 
     #[derive(Default)]
     struct Watched {
@@ -738,20 +744,45 @@ mod tests {
         }
     }
 
-    fn notes_after(product: &str, writes: &[&[u8]]) -> Vec<String> {
+    fn board<L: Link>(product: &str, link: L, keys: Vec<&'static str>) -> Keyboard<L> {
         let (_, model, changes) = MODELS.into_iter().find(|(p, ..)| *p == product).expect("a model");
-        let mut keyboard = Keyboard {
-            link: Watched::default(),
+        Keyboard {
+            link,
             node: String::new(),
             firmware: FIRMWARE.to_owned(),
             product: product.to_owned(),
             model: model.to_owned(),
             changes,
-            calibration: BTreeMap::new(),
-            keys: Vec::new(),
+            calibration: keys.iter().map(|key| (*key, (900, 3300))).collect(),
+            keys,
             rate: None,
             shown: BTreeMap::new(),
-        };
+        }
+    }
+
+    fn lit_by_a_press_of_z(without: &[&str]) -> BTreeSet<&'static str> {
+        let keys = SENSORS.iter().map(|s| s.name).filter(|name| !without.contains(name)).collect();
+        let mut kb = board::<Box<dyn Link>>("1640", Box::new(Watched::default()), keys);
+        let mut ripple = Ripple::new([255, 0, 0], true, [0, 0, 0]);
+        ripple.start(&mut kb).expect("started");
+        let mut lit = BTreeSet::new();
+        for frame in 0..24 {
+            let mm = if frame == 0 { 0.0 } else { 3.0 };
+            ripple.update(&mut kb, &[("Z", mm)], 1.0 + f64::from(frame) * 0.04).expect("drawn");
+            lit.extend(kb.shown_colors().keys().filter_map(|hid| sensor_by_hid(*hid)).map(|s| s.name));
+        }
+        lit
+    }
+
+    #[test]
+    fn a_ripple_lights_the_keys_the_board_has() {
+        let extra = |lit: BTreeSet<&str>| ["#", "ISO\\", "\\"].map(|key| lit.contains(key));
+        assert_eq!(extra(lit_by_a_press_of_z(&["#", "ISO\\"])), [false, false, true], "ANSI");
+        assert_eq!(extra(lit_by_a_press_of_z(&["\\"])), [true, true, false], "ISO");
+    }
+
+    fn notes_after(product: &str, writes: &[&[u8]]) -> Vec<String> {
+        let mut keyboard = board(product, Watched::default(), Vec::new());
         for write in writes {
             keyboard.write_command(write).expect("a write that passes its check");
         }
