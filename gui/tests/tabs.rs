@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use steelmc_app::ask::Confirm;
-use steelmc_app::other::input::at;
+use steelmc_app::other::input::{Input, at};
 use steelmc_app::other::tab::{GearTab, Picks, Shows};
 use steelmc_app::other::{Detail, DevicesPage, GearDevices, Scan, name_of};
 use steelmc_app::runner::Runner;
@@ -104,6 +104,22 @@ fn a_mouse_without_a_page_of_its_own_is_set_on_the_mouse_tab() {
     let index = tab.gear.inputs.iter().position(|s| s.name == "polling_rate").unwrap();
     tab.gear.apply(index);
     assert_eq!(state.lock().unwrap().calls, [json!(["1824", "polling_rate", "1000"])]);
+}
+
+#[test]
+fn a_button_is_bound_to_the_key_that_is_typed() {
+    let state = plugged_in(&[RIVAL]);
+    let mut tab = tab("mouse", &state, Picks(None));
+    tab.changed();
+    let german = steelmc_app::legend::Legend::new(&support::layouts::keymap("de"));
+    tab.gear.relabel(&german);
+    let index = tab.gear.inputs.iter().position(|s| s.name == "buttons_mapping").unwrap();
+    let Input::Text { text, .. } = &mut tab.gear.inputs[index].input else { panic!("a box to type in") };
+    "button4=z".clone_into(text);
+    tab.gear.apply(index);
+    tab.gear.pump();
+    assert_eq!(state.lock().unwrap().calls, [json!(["1824", "buttons_mapping", "button4=y"])]);
+    assert!(tab.gear.status.text.contains("button4=z"), "{}", tab.gear.status.text);
 }
 
 #[test]

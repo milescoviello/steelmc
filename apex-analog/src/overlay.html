@@ -20,6 +20,7 @@ const ROWS = [
   [["LCTRL",1.25],["LGUI",1.25],["LALT",1.25],["SPACE",6.25],["RALT",1.25],["RGUI",1.25],["SS",1.25],["RCTRL",1.25]],
 ];
 const LABELS = {LSHIFT: "SHIFT", RSHIFT: "SHIFT", LCTRL: "CTRL", RCTRL: "CTRL", LALT: "ALT", RALT: "ALT", LGUI: "WIN", RGUI: "WIN", BKSP: "BACK"};
+const PRINTED = {};
 const UNIT = 54, GAP = 5, keys = {}, board = document.getElementById("board");
 for (const row of ROWS) {
   const line = document.createElement("div");
@@ -29,7 +30,7 @@ for (const row of ROWS) {
     key.className = "key absent";
     key.style.width = (width * UNIT + (width - 1) * GAP) + "px";
     key.innerHTML = '<div class="fill"></div><div class="name"></div><div class="mm"></div>';
-    key.querySelector(".name").textContent = LABELS[name] || name;
+    key.querySelector(".name").textContent = PRINTED[name] || LABELS[name] || name;
     line.appendChild(key);
     keys[name] = key;
   }

@@ -106,6 +106,16 @@ impl Keymap {
         character(self.symbol(linux_code, usize::from(shift))?)
     }
 
+    pub fn printed(&self, linux_code: u16) -> Option<char> {
+        let alone = self.types(linux_code, false)?;
+        Some(match self.types(linux_code, true) {
+            // French and Czech keyboards need Shift for these, and the keys are still called 1 to 0
+            Some(shifted) if shifted.is_ascii_digit() => shifted,
+            Some(shifted) if alone.is_lowercase() && shifted.is_uppercase() => shifted,
+            _ => alone,
+        })
+    }
+
     fn press(&self, wanted: impl Fn(u32) -> bool) -> Option<Press> {
         let altgr_works = self.symbol(RIGHT_ALT, 0) == Some(ALTGR_SYMBOL);
         LEVELS.iter().filter(|(_, _, altgr)| altgr_works || !altgr).find_map(|&(level, shift, altgr)| {

@@ -1,16 +1,23 @@
 //! Key depth for other programs: UDP datagrams, OSC, and a WebSocket and HTTP server on this machine only.
 
 use crate::Error;
+use crate::keys::{SENSORS, printed};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use steelmc_common::{Json, base64, py_repr};
+use steelmc_keymap::Keymap;
 
 const OVERLAY_PAGE: &str = include_str!("overlay.html");
 const WS_GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-/// `HOST:PORT`.
+pub fn overlay_page(layout: Option<&Keymap>) -> String {
+    let names =
+        SENSORS.iter().filter_map(|s| Some((s.name, Json::from(printed(s.name, layout)?.to_string().as_str()))));
+    OVERLAY_PAGE.replace("PRINTED = {}", &format!("PRINTED = {}", Json::obj(names).dumps()))
+}
+
 pub fn host_port(text: &str) -> Result<(String, u16), Error> {
     let bad = || Error::Invalid(format!("{} should look like 127.0.0.1:9000", py_repr(text)));
     let (host, port) = text.rsplit_once(':').ok_or_else(bad)?;
@@ -24,12 +31,10 @@ pub fn is_loopback(host: &str) -> bool {
     host == "localhost" || host.starts_with("127.") || host == "::1"
 }
 
-/// Somewhere a stream of updates goes.
 pub trait Sink {
     fn send(&mut self, message: &Json);
 }
 
-/// One JSON datagram per update.
 pub struct UdpSink {
     socket: UdpSocket,
     target: (String, u16),
@@ -135,14 +140,17 @@ struct Shared {
     latest: String,
 }
 
-/// WebSocket and plain HTTP on 127.0.0.1 only: connect a socket for live updates, GET `/` for the latest one, or
-/// `/overlay` for a page that draws the keys.
 pub struct ServeSink {
     shared: Arc<Mutex<Shared>>,
 }
 
 impl ServeSink {
     pub fn new(port: u16) -> Result<ServeSink, Error> {
+        ServeSink::with_page(port, OVERLAY_PAGE.to_owned())
+    }
+
+    pub fn with_page(port: u16, page: String) -> Result<ServeSink, Error> {
+        let page: Arc<str> = page.into();
         let listener = TcpListener::bind(("127.0.0.1", port))
             .map_err(|e| Error::Apex(format!("Can't serve on 127.0.0.1:{port}: {e}")))?;
         let shared = Arc::new(Mutex::new(Shared { latest: "{}".to_owned(), ..Shared::default() }));
@@ -150,14 +158,15 @@ impl ServeSink {
         std::thread::spawn(move || {
             for client in listener.incoming().filter_map(Result::ok) {
                 let shared = Arc::clone(&accepting);
-                std::thread::spawn(move || greet(client, &shared));
+                let page = Arc::clone(&page);
+                std::thread::spawn(move || greet(client, &shared, &page));
             }
         });
         Ok(ServeSink { shared })
     }
 }
 
-fn greet(mut client: TcpStream, shared: &Mutex<Shared>) {
+fn greet(mut client: TcpStream, shared: &Mutex<Shared>, page: &str) {
     let _ = client.set_read_timeout(Some(Duration::from_secs(2)));
     let mut request = Vec::new();
     let mut chunk = [0; 1024];
@@ -185,7 +194,7 @@ fn greet(mut client: TcpStream, shared: &Mutex<Shared>) {
         let path = text.split(' ').nth(1).unwrap_or("/");
         let latest = shared.lock().map(|s| s.latest.clone()).unwrap_or_default();
         let (body, kind) = if path.split('?').next() == Some("/overlay") {
-            (OVERLAY_PAGE.to_owned(), "text/html")
+            (page.to_owned(), "text/html; charset=utf-8")
         } else {
             (latest, "application/json")
         };
@@ -241,6 +250,15 @@ mod tests {
         );
         assert_eq!(hex(&osc_message("/apex/ab", 0.0)), "2f617065782f6162000000002c66000000000000");
         assert_eq!(ws_accept_value("dGhlIHNhbXBsZSBub25jZQ=="), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
+    }
+
+    #[test]
+    fn the_overlay_names_keys_as_the_layout_does() {
+        assert_eq!(super::overlay_page(None), super::OVERLAY_PAGE);
+        let mut symbols = vec![0; 2 * 128];
+        symbols[2 * (21 + 8)..][..2].copy_from_slice(&[0x7A, 0x5A]);
+        let page = super::overlay_page(Some(&steelmc_keymap::Keymap::new(0, 2, symbols)));
+        assert!(page.contains(r#"const PRINTED = {"Y": "Z"};"#));
     }
 
     #[test]

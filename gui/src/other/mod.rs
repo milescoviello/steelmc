@@ -3,9 +3,11 @@ pub mod guided;
 mod guided_view;
 pub mod input;
 pub mod tab;
+pub mod typed_keys;
 pub mod view;
 
 use crate::ask::{Confirm, Question};
+use crate::legend::Legend;
 use crate::runner::{Apply, Runner};
 use crate::widgets::panel::Status;
 use input::{Input, Setting, at};
@@ -71,6 +73,7 @@ pub struct DevicesPage {
     pub guided: Option<guided::Guided>,
     only: Option<&'static str>,
     looked: bool,
+    legend: Legend,
 }
 
 impl DevicesPage {
@@ -96,12 +99,20 @@ impl DevicesPage {
             guided: None,
             only: None,
             looked: false,
+            legend: Legend::default(),
         }
     }
 
     #[must_use]
     pub fn only(self, kind: &'static str) -> DevicesPage {
         DevicesPage { only: Some(kind), ..self }
+    }
+
+    pub fn relabel(&mut self, legend: &Legend) {
+        for setting in &mut self.inputs {
+            setting.relabel(&self.legend, legend);
+        }
+        self.legend = legend.clone();
     }
 
     fn belongs(&self, found: &Json) -> bool {
@@ -223,6 +234,9 @@ impl DevicesPage {
         let can_save = at(&family, "save").truthy();
         let last = (self.remembered)(&pid);
         self.inputs = input::settings(&family, &last);
+        for setting in &mut self.inputs {
+            setting.relabel(&Legend::default(), &self.legend);
+        }
         self.detail = Detail::Settings { title, pid, warning: tried + &checked, untested, can_read, can_save };
     }
 
@@ -230,7 +244,7 @@ impl DevicesPage {
         let Detail::Settings { pid, .. } = &self.detail else { return };
         let pid = pid.clone();
         let setting = &self.inputs[index];
-        let (name, value) = (setting.name.clone(), setting.input.value());
+        let (name, typed, value) = (setting.name.clone(), setting.input.value(), setting.value(&self.legend));
         if !matches!(setting.input, Input::Action) && value.as_deref().is_none_or(str::is_empty) {
             self.status.say("Say what to set it to first.", "bad");
             return;
@@ -239,7 +253,7 @@ impl DevicesPage {
             let sent = gear.set(&pid, &name, value.as_deref());
             Box::new(move |page: &mut DevicesPage| match sent {
                 Ok(()) => {
-                    let shown = value.filter(|v| !v.is_empty()).map(|v| format!(" = {v}")).unwrap_or_default();
+                    let shown = typed.filter(|v| !v.is_empty()).map(|v| format!(" = {v}")).unwrap_or_default();
                     page.status.say(format!("Sent {name}{shown}. If it didn't take, please report it."), "");
                 }
                 Err(e) => page.say_failed(&e),

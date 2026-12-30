@@ -2,19 +2,21 @@
 //! never fight over it.
 
 use crate::curve::TRAVEL_MM;
+use crate::keys::printed;
 use crate::lights::positions;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 use steelmc_common::{Json, base64};
+use steelmc_keymap::Keymap;
 
 pub const WIDTH: usize = 128;
 pub const HEIGHT: usize = 40;
 const BYTES: usize = 640;
 
 /// A 5x7 font, five columns per character, bit N of a column being row N.
-const FONT: [(char, [u8; 5]); 50] = [
+const FONT: [(char, [u8; 5]); 64] = [
     ('0', [0x3E, 0x51, 0x49, 0x45, 0x3E]),
     ('1', [0x00, 0x42, 0x7F, 0x40, 0x00]),
     ('2', [0x42, 0x61, 0x51, 0x49, 0x46]),
@@ -65,6 +67,20 @@ const FONT: [(char, [u8; 5]); 50] = [
     ('#', [0x14, 0x7F, 0x14, 0x7F, 0x14]),
     (' ', [0x00, 0x00, 0x00, 0x00, 0x00]),
     ('m', [0x7C, 0x04, 0x18, 0x04, 0x78]),
+    ('\u{c4}', [0x7D, 0x12, 0x12, 0x12, 0x7D]),
+    ('\u{d6}', [0x3D, 0x42, 0x42, 0x42, 0x3D]),
+    ('\u{dc}', [0x3D, 0x40, 0x40, 0x40, 0x3D]),
+    ('\u{df}', [0x7E, 0x01, 0x49, 0x4E, 0x30]),
+    ('\u{b4}', [0x00, 0x00, 0x02, 0x01, 0x00]),
+    ('^', [0x04, 0x02, 0x01, 0x02, 0x04]),
+    ('+', [0x08, 0x08, 0x3E, 0x08, 0x08]),
+    ('<', [0x08, 0x14, 0x22, 0x41, 0x00]),
+    (':', [0x00, 0x36, 0x36, 0x00, 0x00]),
+    ('!', [0x00, 0x00, 0x5F, 0x00, 0x00]),
+    ('*', [0x14, 0x08, 0x3E, 0x08, 0x14]),
+    ('$', [0x24, 0x2A, 0x7F, 0x2A, 0x12]),
+    (')', [0x00, 0x41, 0x22, 0x1C, 0x00]),
+    ('@', [0x32, 0x49, 0x79, 0x41, 0x3E]),
 ];
 
 /// A 128x40 picture in the panel's format: 5 pages of 128 columns, bit N of a byte being pixel N of that page.
@@ -111,7 +127,12 @@ impl Frame {
     }
 }
 
-/// The deepest key's name and depth, with a bar and where the key actuates.
+/// The keyboard's screen gets a small font of its own, so a letter it lacks keeps the key's US name.
+pub fn on_screen(name: &str, layout: Option<&Keymap>) -> String {
+    let drawn = printed(name, layout).filter(|c| FONT.iter().any(|(known, _)| known == c));
+    drawn.map_or_else(|| name.to_owned(), String::from)
+}
+
 pub fn depth_frame(name: &str, mm: f64, actuates_at: Option<f64>) -> Frame {
     let mut frame = Frame::default();
     frame.text(name, 0, 0, 2);
@@ -129,7 +150,6 @@ pub fn depth_frame(name: &str, mm: f64, actuates_at: Option<f64>) -> Frame {
     frame
 }
 
-/// A live pressure map of every key read.
 pub fn map_frame(depths: &[(&str, f64)]) -> Frame {
     let mut frame = Frame::default();
     for (key, (x, y)) in positions() {
@@ -144,7 +164,6 @@ pub fn map_frame(depths: &[(&str, f64)]) -> Frame {
     frame
 }
 
-/// Where apex-oledd listens.
 pub fn socket_path(runtime: &Path) -> std::path::PathBuf {
     runtime.join("apex-oledd.sock")
 }
@@ -189,7 +208,7 @@ fn call(message: &Json, path: &Path) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{depth_frame, map_frame};
+    use super::{depth_frame, map_frame, on_screen};
     use steelmc_common::base64;
 
     /// Frames drawn by the Python version, base64.
@@ -215,6 +234,17 @@ mod tests {
             "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
         ),
     ];
+
+    #[test]
+    fn the_screen_names_a_key_as_the_layout_does_if_it_can_draw_that() {
+        let mut symbols = vec![0; 2 * 128];
+        for (code, alone, shifted) in [(21, 0x7A, 0x5A), (26, 0xFC, 0xDC), (16, 0x6CA, 0x6EA)] {
+            symbols[2 * (code + 8)..][..2].copy_from_slice(&[alone, shifted]);
+        }
+        let map = steelmc_keymap::Keymap::new(0, 2, symbols);
+        assert_eq!(["Y", "[", "Q", "SPACE"].map(|k| on_screen(k, Some(&map))), ["Z", "\u{dc}", "Q", "SPACE"]);
+        assert_eq!(on_screen("Y", None), "Y");
+    }
 
     #[test]
     fn frames_match_python() {
