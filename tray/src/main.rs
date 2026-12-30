@@ -1,11 +1,7 @@
-//! `steelmc-tray`: the battery of each SteelSeries wireless device in the tray, a look every minute, and a desktop
-//! notification when one runs low. Without a tray on the desktop, the notifications still come.
-
 use clap::{Parser, Subcommand};
 use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
 use ksni::{MenuItem, ToolTip};
-use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::time::Duration;
 use steelmc_devices::System;
@@ -13,6 +9,7 @@ use steelmc_devices::definitions::Definitions;
 use steelmc_tray::alerts::Alerts;
 use steelmc_tray::batteries::{Aerox9, Arctis9, Covered, Reading, Source};
 use steelmc_tray::view::{icon, lines};
+use steelmc_tray::{instance, login};
 
 #[derive(Parser)]
 #[command(
@@ -33,11 +30,13 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Action {
-    /// start it at login, or stop doing so
+    /// start it at login, stop doing so, or say whether it does
     Autostart {
-        #[arg(value_parser = ["on", "off"])]
+        #[arg(value_parser = ["on", "off", "status"])]
         state: String,
     },
+    /// stop the one that's running
+    Stop,
 }
 
 struct Tray {
@@ -94,7 +93,6 @@ fn open_app() {
     }
 }
 
-/// A desktop notification, or the message on stderr where none can be shown.
 fn notify(message: &str) {
     let shown = Command::new("notify-send")
         .args(["--app-name=SteelMC", "--icon=battery-low", "SteelMC", message])
@@ -105,37 +103,46 @@ fn notify(message: &str) {
     }
 }
 
-fn autostart(state: &str) -> ExitCode {
-    let config = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|d| !d.is_empty())
-        .map_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"), PathBuf::from);
-    let path = config.join("autostart/steelmc-tray.desktop");
-    let done = if state == "on" {
-        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("steelmc-tray"));
-        let entry = format!(
-            "[Desktop Entry]\nType=Application\nName=SteelMC tray\nComment=Battery of SteelSeries wireless devices\n\
-             Exec={}\nIcon=input-mouse\nTerminal=false\n",
-            exe.display()
-        );
-        path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&path, entry))
-    } else {
-        std::fs::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
-    };
+fn finish(done: std::io::Result<String>) -> ExitCode {
     match done {
-        Ok(()) if state == "on" => println!("It will start at your next login."),
-        Ok(()) => println!("It won't start at login any more."),
+        Ok(said) => {
+            println!("{said}");
+            ExitCode::SUCCESS
+        }
         Err(e) => {
-            eprintln!("steelmc-tray: {}: {e}", path.display());
-            return ExitCode::FAILURE;
+            eprintln!("steelmc-tray: {e}");
+            ExitCode::FAILURE
         }
     }
-    ExitCode::SUCCESS
+}
+
+fn autostart(state: &str) -> std::io::Result<String> {
+    let entry = login::entry_path();
+    let named = |e: std::io::Error| std::io::Error::new(e.kind(), format!("{}: {e}", entry.display()));
+    match state {
+        "on" => {
+            login::turn_on(&entry, &std::env::current_exe()?).map_err(named)?;
+            Ok("It will start at your next login.".to_owned())
+        }
+        "off" => {
+            login::turn_off(&entry).map_err(named)?;
+            Ok("It won't start at login any more.".to_owned())
+        }
+        _ => Ok(if entry.exists() { "on" } else { "off" }.to_owned()),
+    }
+}
+
+fn stop() -> std::io::Result<String> {
+    let stopped = instance::stop_the_running_one(&instance::socket_path())?;
+    Ok(if stopped { "Stopped." } else { "It isn't running." }.to_owned())
 }
 
 fn main() -> ExitCode {
     let args = Args::parse();
-    if let Some(Action::Autostart { state }) = &args.command {
-        return autostart(state);
+    match &args.command {
+        Some(Action::Autostart { state }) => return finish(autostart(state)),
+        Some(Action::Stop) => return finish(stop()),
+        None => {}
     }
     let mut sources: Vec<Box<dyn Source>> = vec![
         Box::new(Aerox9),
@@ -148,6 +155,17 @@ fn main() -> ExitCode {
             println!("{line}");
         }
         return ExitCode::SUCCESS;
+    }
+    let socket = instance::socket_path();
+    match instance::become_the_only_one(&socket) {
+        Ok(Some(listener)) => {
+            std::thread::spawn(move || {
+                instance::wait_for_stop(&listener, &socket);
+                std::process::exit(0);
+            });
+        }
+        Ok(None) => return finish(Ok("It's already running.".to_owned())),
+        Err(e) => return finish(Err(e)),
     }
     let handle = match (Tray { lines: Vec::new(), icon: "input-mouse" }).spawn() {
         Ok(handle) => Some(handle),

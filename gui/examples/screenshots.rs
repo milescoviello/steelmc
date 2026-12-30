@@ -10,6 +10,7 @@ use steelmc_app::other::guided::Stage;
 use steelmc_app::other::input::at;
 use steelmc_app::other::{GearDevices, Scan};
 use steelmc_app::sound::{Heard, SoundDevice};
+use steelmc_app::tray::BatteryTray;
 use steelmc_app::{App, Devices, Tab};
 use steelmc_audio::cli::Change;
 use steelmc_audio::control::{Endpoint, Running};
@@ -189,6 +190,18 @@ impl Screen for SampleScreen {
 fn key_center(app: &App, name: &str) -> (i32, i32) {
     let i = app.keyboard.board.caps.iter().position(|(n, _)| n == name).expect("a key");
     app.keyboard.board.geometry[i].center()
+}
+
+struct SampleTray;
+
+impl BatteryTray for SampleTray {
+    fn is_on(&mut self) -> Result<bool, String> {
+        Ok(true)
+    }
+
+    fn turn(&mut self, _on: bool) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 struct NoUpdate;
@@ -373,6 +386,7 @@ fn main() -> eframe::Result {
                 sound: Box::new(SampleSound),
                 gear: Box::new(SampleGear(ordered_device("devices.json"))),
                 updates: Box::new(NoUpdate),
+                tray: Box::new(SampleTray),
                 remembered: Box::new(|pid| {
                     if pid == "1824" {
                         Json::obj([("polling_rate", Json::from("500"))])

@@ -1,11 +1,9 @@
-//! Every case recorded from gui.py's update bar (record_fixtures.py) must ask for the same and show the same here.
-
 mod support;
 
 use serde_json::{Map, Value, json};
 use std::sync::{Arc, Mutex};
 use steelmc_app::runner::Runner;
-use steelmc_app::update::{Running, UpdateBar, Updates};
+use steelmc_app::update::{CodeUnlessKilled, Running, UpdateBar, Updates};
 use support::{arg_i64, arg_str};
 
 #[derive(Default)]
@@ -14,7 +12,6 @@ struct State {
     calls: Vec<Value>,
 }
 
-/// What the check finds, as the recording's steps set it.
 struct Found(Arc<Mutex<State>>);
 
 impl Updates for Found {
@@ -23,11 +20,10 @@ impl Updates for Found {
     }
 }
 
-/// steelmc-update started, and never finished on its own: the steps say when.
-struct Started;
+struct NeverDone;
 
-impl Running for Started {
-    fn exit_status(&mut self) -> Option<Option<i32>> {
+impl Running for NeverDone {
+    fn once_done(&mut self) -> Option<CodeUnlessKilled> {
         None
     }
 }
@@ -39,7 +35,7 @@ fn bar(state: &Arc<Mutex<State>>) -> UpdateBar {
         Box::new(move |version| dismissed.lock().unwrap().calls.push(json!(["dismiss", version]))),
         Box::new(move |args| {
             started.lock().unwrap().calls.push(json!(["start", args]));
-            Ok(Box::new(Started))
+            Ok(Box::new(NeverDone))
         }),
     )
 }
@@ -67,7 +63,7 @@ fn run(start: &Map<String, Value>, case: &Value) -> Vec<String> {
     for (i, recorded) in case["steps"].as_array().unwrap().iter().enumerate() {
         if i > 0 {
             step(&mut b, &state, &recorded["step"]);
-            b.tick();
+            b.tick_still_updating();
         }
         support::update(&mut shown, &recorded["view"]);
         let calls = std::mem::take(&mut state.lock().unwrap().calls);
