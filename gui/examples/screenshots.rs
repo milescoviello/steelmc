@@ -21,6 +21,7 @@ use steelmc_audio::cli::Change;
 use steelmc_audio::control::{Endpoint, Running};
 use steelmc_audio::settings::Settings;
 use steelmc_common::Json;
+use steelmc_devices::definitions::Definitions;
 
 struct SampleMouse(Value);
 
@@ -94,17 +95,30 @@ impl SoundDevice for SampleSound {
 }
 
 static TWO_MICE: AtomicBool = AtomicBool::new(false);
+static ALSO_THERE: Mutex<Vec<&str>> = Mutex::new(Vec::new());
 
 struct TabGear(SampleGear);
 
 impl GearDevices for TabGear {
     fn scan(&mut self) -> Result<Scan, steelmc_devices::Error> {
-        let (found, covered) = self.0.scan()?;
+        let (found, mut covered) = self.0.scan()?;
         let own = |f: &Json| ["1038:1858", "1038:1640"].contains(&at(f, "id").as_str().unwrap_or_default());
         let rival = |f: &Json| TWO_MICE.load(Ordering::Relaxed) && at(f, "id").as_str() == Some("1038:1824");
         let mut found: Vec<Json> = found.into_iter().filter(|f| own(f) || rival(f)).collect();
         let headset = [("id", "1038:12c2"), ("product", "Arctis 9 Wireless"), ("kind", "headset"), ("support", "full")];
         found.push(Json::obj(headset.map(|(key, value)| (key, Json::from(value)))));
+        let definitions = Definitions::load();
+        for pid in ALSO_THERE.lock().expect("the list").iter() {
+            let device = definitions.find(pid).expect("a definition");
+            let (id, name) = (format!("1038:{pid}"), at(device.product, "name").clone());
+            found.push(Json::obj([
+                ("id", Json::from(id.as_str())),
+                ("name", name),
+                ("kind", at(device.family, "kind").clone()),
+            ]));
+            covered.retain(|(known, ..)| known != pid);
+            covered.push(((*pid).to_owned(), device.family.clone(), device.product.clone()));
+        }
         Ok((found, covered))
     }
 
@@ -311,7 +325,7 @@ type Shot = (&'static str, fn(&mut App));
 
 const APPS_WINDOW: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(860.0, 560.0) };
 
-const SHOTS: [Shot; 24] = [
+const SHOTS: [Shot; 26] = [
     ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -383,7 +397,35 @@ const SHOTS: [Shot; 24] = [
         app.mouse_tab.pick.index = rival;
         wait_for(app, |app| app.mouse_tab.shows() == Shows::TheSettings);
     }),
-    ("headset.png", |app| app.tab = Tab::Headset),
+    ("sample-keyboard-tkl.png", |app| {
+        ALSO_THERE.lock().expect("the list").push("1642");
+        app.tab = Tab::Keyboard;
+        app.keyboard_tab.look();
+        wait_for(app, |app| app.keyboard_tab.pick.items.len() == 2);
+        app.keyboard_tab.pick.pick(&"1038:1642".to_owned());
+        wait_for(app, |app| app.keyboard_tab.shows() == Shows::TheSettings);
+        let tab = &mut app.keyboard_tab.gear;
+        let plate = tab.plate.as_mut().expect("its picture");
+        plate.board.pick_only(&["W", "A", "S", "D"].map(str::to_owned));
+        "0.8".clone_into(&mut plate.settings[0].value);
+        plate.write(0, &mut tab.inputs, &steelmc_app::legend::Legend::default());
+    }),
+    ("sample-headset-nova.png", |app| {
+        ALSO_THERE.lock().expect("the list").push("2202");
+        app.tab = Tab::Headset;
+        app.headset_tab.look();
+        wait_for(app, |app| app.headset_tab.pick.items.len() == 2);
+        app.headset_tab.pick.pick(&"1038:2202".to_owned());
+        wait_for(app, |app| app.headset_tab.shows() == Shows::TheSettings);
+    }),
+    ("headset.png", |app| {
+        ALSO_THERE.lock().expect("the list").clear();
+        app.headset_tab.look();
+        wait_for(app, |app| app.headset_tab.pick.items.len() == 1 && app.headset_tab.shows() == Shows::ItsOwnPage);
+        app.headset.refresh();
+        wait_for(app, |app| app.headset.save_enabled);
+        app.tab = Tab::Headset;
+    }),
     ("sample-headset-off.png", |app| app.headset.show_status(&serde_json::json!({"ready": false}))),
     ("sound.png", |app| app.tab = Tab::Sound),
     ("sample-devices.png", |app| app.tab = Tab::Other),

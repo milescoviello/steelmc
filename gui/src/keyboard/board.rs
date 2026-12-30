@@ -20,6 +20,8 @@ pub struct Board {
     pub drag: Option<Drag>,
     pub band: Option<IRect>,
     pub legend: Legend,
+    pub absent: HashSet<String>,
+    pub has_wheel: bool,
 }
 
 impl Board {
@@ -32,6 +34,8 @@ impl Board {
             drag: None,
             band: None,
             legend: Legend::default(),
+            absent: HashSet::new(),
+            has_wheel: true,
         };
         board.lay_out(Shape::default());
         board
@@ -50,6 +54,15 @@ impl Board {
             self.picked.clear();
             self.end_drag();
         }
+    }
+
+    pub fn extent(&self) -> IRect {
+        let there = self.caps.iter().zip(&self.geometry).filter(|((name, _), _)| !self.absent.contains(name));
+        let bodies: Vec<IRect> = there.map(|(_, place)| place.body).collect();
+        let least = |side: fn(&IRect) -> i32| bodies.iter().map(side).min().unwrap_or(0);
+        let most = |side: fn(&IRect) -> i32| bodies.iter().map(side).max().unwrap_or(0);
+        let (x, y) = (least(|r| r.x), least(|r| r.y));
+        IRect { x, y, w: most(|r| r.x + r.w) - x, h: most(|r| r.y + r.h) - y }
     }
 
     pub fn relabel(&mut self, legend: &Legend) {

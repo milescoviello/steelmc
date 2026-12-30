@@ -122,7 +122,7 @@ Experimental means the commands come from the device's own firmware or from how 
 
 ![The sound page](docs/sound.png)
 
-**Your device on its own tab.** The Mouse, Keyboard and Headset tabs show the one you have. With two of a kind, pick one at the top.
+**Your device on its own tab.** The Mouse, Keyboard and Headset tabs show the one you have, with a menu for each button, DPI steps, colours to pick, an equalizer, or a picture of the keyboard to click on. With two of a kind, pick one at the top.
 
 ![A Rival 3 on the Mouse tab, with a list to pick another mouse](docs/own-device.png)
 

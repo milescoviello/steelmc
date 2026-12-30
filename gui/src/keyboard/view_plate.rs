@@ -93,7 +93,7 @@ pub fn show_board(ui: &mut Ui, board: &mut Board, origin: Pos2, around: Rect) ->
         board.end_drag();
     }
     let mut tip = None;
-    for (i, (name, cap)) in board.caps.iter().enumerate() {
+    for (i, (name, cap)) in board.caps.iter().enumerate().filter(|(_, (name, _))| !board.absent.contains(name)) {
         let place = board.geometry[i];
         let hovered = pointer.is_some_and(|p| place.contains(on_plate(origin, p)));
         if hovered && !cap.tip.is_empty() {
@@ -103,7 +103,9 @@ pub fn show_board(ui: &mut Ui, board: &mut Board, origin: Pos2, around: Rect) ->
         let ledge = place.ledge.map(|r| on_page(origin, r));
         paint(ui, on_page(origin, place.body), ledge, cap, board.picked.contains(name), press, enabled && !cap.inert);
     }
-    paint_wheel(ui, origin);
+    if board.has_wheel {
+        paint_wheel(ui, origin);
+    }
     if let Some(band) = board.band {
         let rect = on_page(origin, band);
         ui.painter().rect_filled(rect, 0.0, ACCENT.gamma_multiply(0.25));

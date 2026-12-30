@@ -4,6 +4,8 @@
 
 **New**
 
+- **Proper controls for every device**, instead of text to type: a colour to pick, DPI steps, a menu for each mouse button, equalizer sliders, colours over time. They're sorted into Buttons, Sensitivity, Lighting and so on.
+- **A picture of the keyboard** for the Apex Pro TKL, Apex Pro Mini, Apex 9, Apex 7 and Apex 5, wired and wireless: click keys or drag across them to set how deep they fire, rapid trigger or their colour. Before, that was a line like `1.8,w=0.5,a=0.5`. An ISO keyboard has a box to tick, since these don't say which they are.
 - **The extra keys of the first Apex keyboards** (Apex, Apex 350, Apex [RAW], Apex 300, Guild Wars 2 Keyboard, OMEN Keyboard) can be turned on, with `steelmc-devices set 1202 extra_keys on` or in the app. They send nothing until then, and the keyboard forgets it when it's unplugged. Not tried on a real one yet.
 - The Apex, 350, [RAW] and 300 are matched against their own firmware now, and the [RAW] and 300 no longer need sudo.
 
