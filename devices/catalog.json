@@ -1252,7 +1252,7 @@
    "protocol": "apex-4.16.8",
    "support": {
     "level": "experimental",
-    "note": "firmware 4.16.8: everything apex-analog does, and the screen through apex-oled. The volume wheel, where a deeper press starts, the SteelSeries layer's key and glow colour, and how long protection lasts haven't been tried on a real one yet; the rest has",
+    "note": "firmware 4.16.8: everything apex-analog does, and the screen through apex-oled. Moving the SteelSeries layer to another key, its glow colour, and how long protection lasts haven't been tried on a real one yet; the rest has",
     "tools": [
      "apex-analog",
      "apex-oled"
