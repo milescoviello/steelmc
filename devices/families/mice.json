@@ -1188,7 +1188,11 @@
      "report": "output",
      "type": "color"
     }
-   }
+   },
+   "unreachable": [
+    64,
+    255
+   ]
   },
   {
    "changes": "experimental",
@@ -2530,7 +2534,11 @@
      "report": "output",
      "type": "color"
     }
-   }
+   },
+   "unreachable": [
+    64,
+    255
+   ]
   },
   {
    "battery": {
@@ -3300,7 +3308,11 @@
      "report": "output",
      "type": "color"
     }
-   }
+   },
+   "unreachable": [
+    64,
+    255
+   ]
   },
   {
    "changes": "experimental",
@@ -4729,7 +4741,11 @@
      "report": "output",
      "type": "number"
     }
-   }
+   },
+   "unreachable": [
+    64,
+    255
+   ]
   },
   {
    "changes": "experimental",

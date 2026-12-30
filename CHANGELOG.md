@@ -14,6 +14,7 @@
 
 - `apex-analog auto` says why it can't work and stops, on a desktop that doesn't tell which window is focused or without `kdotool` or `xdotool`. It used to stay on the default rule for ever.
 - Starting `steelmc-tray` twice no longer shows two icons and every notification twice.
+- A wireless Aerox 3, Aerox 5 or Prime, or a wireless Apex Pro on its receiver, that's off or asleep is said to be out of reach. Its battery used to show as 100% and charging, and a setting sent to it counted as made.
 
 **Tried on a real one**
 

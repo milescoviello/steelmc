@@ -5165,7 +5165,11 @@
      "readback_length": 64
     }
    },
-   "tunnel_mask": 64
+   "tunnel_mask": 64,
+   "unreachable": [
+    64,
+    255
+   ]
   },
   {
    "battery": {
@@ -6640,7 +6644,11 @@
      "untried": "key colour"
     }
    },
-   "tunnel_mask": 64
+   "tunnel_mask": 64,
+   "unreachable": [
+    64,
+    255
+   ]
   },
   {
    "battery": {
@@ -8111,7 +8119,11 @@
      "readback_length": 64
     }
    },
-   "tunnel_mask": 64
+   "tunnel_mask": 64,
+   "unreachable": [
+    64,
+    255
+   ]
   },
   {
    "battery": {

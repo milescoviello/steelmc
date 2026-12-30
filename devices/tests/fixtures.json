@@ -7753,6 +7753,86 @@
    "after": {}
   },
   {
+   "name": "show-with-the-mouse-off",
+   "argv": [
+    "show",
+    "1838"
+   ],
+   "input": null,
+   "trace": [
+    [
+     "w",
+     "00d2"
+    ],
+    [
+     "r",
+     "40ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   ],
+   "stdout": "",
+   "stderr": "steelmc-devices: The Aerox 3 Wireless (2.4 GHz wireless mode) can't be reached: it's off, asleep or out of range. Wake it and retry.\n",
+   "status": 1,
+   "system": "bench",
+   "opened": "/dev/hidraw5",
+   "denied": false,
+   "files": {},
+   "after": {}
+  },
+  {
+   "name": "set-with-the-mouse-off",
+   "argv": [
+    "set",
+    "1838",
+    "polling_rate",
+    "1000"
+   ],
+   "input": null,
+   "trace": [
+    [
+     "w",
+     "006b00"
+    ],
+    [
+     "r",
+     "40ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   ],
+   "stdout": "",
+   "stderr": "steelmc-devices: The Aerox 3 Wireless (2.4 GHz wireless mode) can't be reached: it's off, asleep or out of range. Wake it and retry.\n",
+   "status": 1,
+   "system": "bench",
+   "opened": "/dev/hidraw5",
+   "denied": false,
+   "files": {},
+   "after": {}
+  },
+  {
+   "name": "save-with-the-mouse-off",
+   "argv": [
+    "save",
+    "1838"
+   ],
+   "input": null,
+   "trace": [
+    [
+     "w",
+     "005100"
+    ],
+    [
+     "r",
+     "40ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   ],
+   "stdout": "",
+   "stderr": "steelmc-devices: The Aerox 3 Wireless (2.4 GHz wireless mode) can't be reached: it's off, asleep or out of range. Wake it and retry.\n",
+   "status": 1,
+   "system": "bench",
+   "opened": "/dev/hidraw5",
+   "denied": false,
+   "files": {},
+   "after": {}
+  },
+  {
    "name": "set-not-plugged-in",
    "argv": [
     "set",
