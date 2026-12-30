@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**New**
+
+- **The extra keys of the first Apex keyboards** (Apex, Apex 350, Apex [RAW], Apex 300, Guild Wars 2 Keyboard, OMEN Keyboard) can be turned on, with `steelmc-devices set 1202 extra_keys on` or in the app. They send nothing until then, and the keyboard forgets it when it's unplugged. Not tried on a real one yet.
+- The Apex, 350, [RAW] and 300 are matched against their own firmware now, and the [RAW] and 300 no longer need sudo.
+
 **Fixed**
 
 - **The polling rate of the first Apex keyboards** (Apex, Apex 350, Apex [RAW], Apex 300, Guild Wars 2 Keyboard, OMEN Keyboard): the keyboard saves a new rate at once, with the colours and brightness it has at that moment. `steelmc-devices` and the app now ask first, and the guided check leaves it out. Before, the check said it saved nothing, and then saved its test colour.

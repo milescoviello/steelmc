@@ -85,6 +85,15 @@ fn yes_beforehand_and_other_settings_are_not_asked_about() {
 }
 
 #[test]
+fn a_setting_that_saving_leaves_out_says_so() {
+    let keys = ran("extra", &["extra_keys", "on"], "");
+    assert_eq!((keys.status, keys.err.as_str(), keys.sent.len()), (0, "", 1));
+    assert_eq!((keys.sent[0].len(), &keys.sent[0][..4]), (33, &[0, 2, 0, 2][..]));
+    assert!(keys.out.ends_with("It lasts until the device loses power, and save doesn't keep it.\n"), "{}", keys.out);
+    assert_eq!(ran("extra-off", &["extra_keys", "off"], "").sent[0][..4], [0, 2, 0, 1]);
+}
+
+#[test]
 fn a_value_it_does_not_take_is_refused_without_a_question() {
     let ran = ran("value", &["polling_rate", "300"], "y\n");
     assert_eq!((ran.status, ran.sent.len()), (1, 0));

@@ -9900,13 +9900,15 @@
      "name": "Apex",
      "interface": 0,
      "usage_page": 65472,
-     "usage": 1
+     "usage": 1,
+     "firmware_checked": "0.56"
     },
     "1206": {
      "name": "Apex 350",
      "interface": 0,
      "usage_page": 65472,
-     "usage": 1
+     "usage": 1,
+     "firmware_checked": "0.64"
     },
     "120a": {
      "name": "OMEN Keyboard",
@@ -9975,6 +9977,21 @@
      ],
      "packet_length": 32
     },
+    "extra_keys": {
+     "type": "choice",
+     "label": "Extra keys (until unplugged)",
+     "unsaved": true,
+     "command": [
+      2,
+      0
+     ],
+     "choices": {
+      "on": 2,
+      "off": 1
+     },
+     "default": "off",
+     "packet_length": 32
+    },
     "polling_rate": {
      "type": "choice",
      "label": "Polling rate (Hz)",
@@ -10005,14 +10022,14 @@
      "interface": 0,
      "usage_page": 65472,
      "usage": 1,
-     "interface_unconfirmed": true
+     "firmware_checked": "1.16"
     },
     "1208": {
      "name": "Apex 300",
      "interface": 0,
      "usage_page": 65472,
      "usage": 1,
-     "interface_unconfirmed": true
+     "firmware_checked": "1.18"
     },
     "1204": {
      "name": "Guild Wars 2 Keyboard",
@@ -10048,6 +10065,21 @@
       1
      ],
      "default": 8,
+     "packet_length": 32
+    },
+    "extra_keys": {
+     "type": "choice",
+     "label": "Extra keys (until unplugged)",
+     "unsaved": true,
+     "command": [
+      2,
+      0
+     ],
+     "choices": {
+      "on": 2,
+      "off": 1
+     },
+     "default": "off",
      "packet_length": 32
     },
     "polling_rate": {

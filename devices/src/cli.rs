@@ -1,5 +1,5 @@
 use crate::check::{self, Owner};
-use crate::definitions::{Covered, DEDICATED, Definitions, catalog, saves_itself};
+use crate::definitions::{Covered, DEDICATED, Definitions, catalog, never_saved, saves_itself};
 use crate::encode::{button_actions, frames};
 use crate::gear::{Gear, remembered};
 use crate::polling;
@@ -165,7 +165,13 @@ pub fn describe_setting(name: &str, s: &Json) -> String {
         "zones" => format!("one colour, or {} colours comma separated, one per zone", field("zones")),
         _ => "not supported yet".to_owned(),
     };
-    let saved = if saves_itself(s) { "; the device saves it at once" } else { "" };
+    let saved = if saves_itself(s) {
+        "; the device saves it at once"
+    } else if never_saved(s) {
+        "; save doesn't keep it"
+    } else {
+        ""
+    };
     format!("  {name:22} {}: {values}{saved}", field("label"))
 }
 
@@ -354,6 +360,8 @@ fn gear_command<T: Transport>(
             let sent = gear.set(setting, value.as_deref())?;
             let keep = if covered.saves(setting) {
                 " The device saved it, with everything else set on it now."
+            } else if covered.never_saves(setting) {
+                " It lasts until the device loses power, and save doesn't keep it."
             } else if gear.has_save() {
                 " It lasts until the device loses power. steelmc-devices save keeps it."
             } else {

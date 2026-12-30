@@ -134,11 +134,11 @@ A device moves up a level only on a report that shows each setting applied and s
 | Apex M750 TKL | 1038:0617 | experimental | not read | not yet |
 | Apex M750 TKL (PUBG) | 1038:0619 | experimental | not read | not yet |
 | Apex M650 | 1038:0615 | experimental | not read | not yet |
-| Apex | 1038:1202 | experimental | not read | not yet |
-| Apex 350 | 1038:1206 | experimental | not read | not yet |
+| Apex | 1038:1202 | experimental | 0.56 | not yet |
+| Apex 350 | 1038:1206 | experimental | 0.64 | not yet |
 | OMEN Keyboard | 1038:120a | experimental | not read | not yet |
-| Apex [RAW] | 1038:1200 | experimental | not read | not yet |
-| Apex 300 | 1038:1208 | experimental | not read | not yet |
+| Apex [RAW] | 1038:1200 | experimental | 1.16 | not yet |
+| Apex 300 | 1038:1208 | experimental | 1.18 | not yet |
 | Guild Wars 2 Keyboard | 1038:1204 | experimental | not read | not yet |
 
 ### Mice (80)
