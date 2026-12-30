@@ -1,5 +1,3 @@
-//! Starting at login: a desktop autostart entry, or with --systemd a systemd user unit, never both.
-
 use apex_analog::Error;
 use apex_analog::cli::{Context, main_with};
 use apex_analog::config::Paths;
@@ -8,7 +6,6 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-/// Runs a command line on a made-up home; its status and what it printed.
 fn run(home: &Path, argv: &[&str]) -> (i32, String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut input: &[u8] = b"";
@@ -25,6 +22,7 @@ fn run(home: &Path, argv: &[&str]) -> (i32, String, String) {
         cwd: "/tmp".to_owned(),
         terminal: false,
         sleep: |_| {},
+        layout: || None,
         clock: Box::new(|| 0.0),
         stopped: Box::new(|| true),
         interrupted: Box::new(|| false),
@@ -99,6 +97,5 @@ fn systemd_runs_only_the_daemon() {
     assert_ne!(status, 0);
     assert!(err.contains("With --systemd it runs the daemon"), "{err}");
     assert!(!unit(&home).exists());
-    // the daemon named outright is fine
     assert_eq!(run(&home, &["autostart", "on", "--systemd", "daemon"]).0, 0);
 }

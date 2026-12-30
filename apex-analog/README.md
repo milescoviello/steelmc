@@ -290,7 +290,7 @@ apex-analog map J=macro:hello                               # fire it from a key
 apex-analog map J=macro:hello@3.0                           # only on a deep press
 ```
 
-Macros are saved on this computer and only run while `apex-analog` does. A recording stores key presses, in order, in a private file, so don't type passwords during one. Text assumes a US layout.
+Macros are saved on this computer and only run while `apex-analog` does. A recording stores key presses, in order, in a private file, so don't type passwords during one. Text is typed in the desktop's keyboard layout, the first one if there are several, and as on a US keyboard without a desktop.
 
 ## Start at login
 

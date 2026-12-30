@@ -190,6 +190,7 @@ dependencies = [
  "signal-hook",
  "steelmc-common",
  "steelmc-hid",
+ "steelmc-keymap",
 ]
 
 [[package]]
@@ -2919,7 +2920,6 @@ dependencies = [
 name = "steelmc-keymap"
 version = "0.1.5"
 dependencies = [
- "serde_json",
  "x11rb",
  "xkeysym",
 ]

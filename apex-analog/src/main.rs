@@ -8,8 +8,8 @@ use std::process::{Command, ExitCode, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use steelmc_keymap::Keymap;
 
-/// Connects to the daemon, starting it first when asked to and it isn't running.
 fn daemon(paths: &Paths, start: bool) -> Option<Remote> {
     if let Ok(remote) = Remote::connect(&paths.socket()) {
         return Some(remote);
@@ -38,7 +38,6 @@ fn daemon(paths: &Paths, start: bool) -> Option<Remote> {
 
 use std::os::unix::process::CommandExt;
 
-/// The keyboard's own input devices that type letters.
 fn key_nodes_readable() -> bool {
     let Ok(entries) = std::fs::read_dir("/sys/class/input") else { return true };
     let read = |p: std::path::PathBuf| std::fs::read_to_string(p).map(|s| s.trim().to_owned()).unwrap_or_default();
@@ -52,7 +51,6 @@ fn key_nodes_readable() -> bool {
         .all(|e| std::fs::File::open(std::path::Path::new("/dev/input").join(e.file_name())).is_ok())
 }
 
-/// Where a command is found on PATH, as a shell would find it.
 fn on_path(name: &str) -> Option<std::path::PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     std::env::split_paths(&std::env::var_os("PATH")?)
@@ -131,6 +129,7 @@ fn main() -> ExitCode {
         cwd,
         terminal,
         sleep: std::thread::sleep,
+        layout: || Keymap::of_desktop().ok(),
         clock: Box::new(monotonic),
         stopped: Box::new(move || stop.load(Ordering::Relaxed)),
         interrupted: Box::new(move || interrupt.load(Ordering::Relaxed)),

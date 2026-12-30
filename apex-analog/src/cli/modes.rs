@@ -1,6 +1,3 @@
-//! The commands that turn keys into something else: controllers and the rest (map, gamepad), a MIDI instrument,
-//! pressure typing, macros and SteelSeries-key shortcuts.
-
 use super::live::{Driven, Outputs, make_effect, rgb, run_loop, selected};
 use super::screen::Screen;
 use super::{Context, LightArgs};
@@ -161,7 +158,8 @@ pub fn map(ctx: &mut Context, command: &str, a: &MapArgs) -> Result<i32, Error> 
         pause_key: Some(&a.pause_key),
         toggle: a.toggle.as_deref(),
     };
-    let mut mapper = Mapper::new(&rules, &options, &ctx.paths.config("macros.json"), &ctx.inputs, ctx.sleep)?;
+    let mut mapper =
+        Mapper::new(&rules, &options, &ctx.paths.config("macros.json"), &ctx.inputs, ctx.sleep, ctx.layout)?;
     let read = if a.keys.as_deref() == Some("all") {
         Keys::All
     } else {
@@ -387,13 +385,14 @@ pub fn macro_command(
 ) -> Result<i32, Error> {
     let path = ctx.paths.config("macros.json");
     let mut macros = load_object(&path)?;
+    let layout = (ctx.layout)();
     if action == MacroAction::List {
         let mut names: Vec<&String> = macros.keys().collect();
         names.sort();
         let mut lines = Vec::new();
         for name in names {
             let steps = macros[name].as_array().cloned().unwrap_or_default();
-            lines.push(format!("{name}: {} key events", compile_macro(&steps)?.len()));
+            lines.push(format!("{name}: {} key events", compile_macro(&steps, layout.as_ref())?.len()));
         }
         ctx.say(&if lines.is_empty() {
             "No macros yet. Try: apex-analog macro add hello text:hi".to_owned()
@@ -414,7 +413,7 @@ pub fn macro_command(
                         .to_owned(),
                 ));
             }
-            compile_macro(&steps)?;
+            compile_macro(&steps, layout.as_ref())?;
             macros.insert(name.to_owned(), Value::Array(steps));
             save_object(&path, macros)?;
             ctx.say(&format!(
@@ -450,7 +449,8 @@ pub fn macro_command(
                 ctx.say(&format!("Deleted {name}."));
                 return Ok(0);
             }
-            let events = compile_macro(macros[name].as_array().map_or(&[][..], Vec::as_slice))?;
+            let steps = macros[name].as_array().map_or(&[][..], Vec::as_slice);
+            let events = compile_macro(steps, layout.as_ref())?;
             let codes: BTreeSet<u16> = events.iter().map(|e| e.0).collect();
             let keys = VirtualKeys::new(&mut *ctx.inputs.borrow_mut(), Some(&codes))?;
             let keys = Arc::new(Mutex::new(keys));
@@ -469,7 +469,6 @@ pub enum ShortcutAction {
     List,
 }
 
-/// "SS tap" for the SteelSeries key itself, otherwise "SS+J".
 fn shortcut_name(key: &str) -> String {
     if key == SHORTCUT_HOLD { "SS tap".to_owned() } else { format!("SS+{key}") }
 }
@@ -479,7 +478,6 @@ fn shortcut_rule(key: &str, output: &str) -> String {
     if key == SHORTCUT_HOLD { format!("{SHORTCUT_HOLD}={output}") } else { format!("{SHORTCUT_HOLD}+{key}={output}") }
 }
 
-/// Runs the shortcuts as they now stand, or stops them if none are left.
 fn apply_shortcuts(ctx: &mut Context, saved: &serde_json::Map<String, Value>) -> Result<(), Error> {
     let Some(mut client) = (ctx.daemon)(true) else { return Ok(()) };
     if saved.is_empty() {
@@ -574,7 +572,8 @@ pub fn shortcuts(ctx: &mut Context, hz: Option<f64>) -> Result<i32, Error> {
     let rules: Vec<String> =
         saved.iter().map(|(key, output)| shortcut_rule(key, output.as_str().unwrap_or_default())).collect();
     let options = MapOptions { grab: false, pause_key: None, ..MapOptions::default() };
-    let mut mapper = Mapper::new(&rules, &options, &ctx.paths.config("macros.json"), &ctx.inputs, ctx.sleep)?;
+    let mut mapper =
+        Mapper::new(&rules, &options, &ctx.paths.config("macros.json"), &ctx.inputs, ctx.sleep, ctx.layout)?;
     let read = Keys::List(mapper.keys().iter().map(|&k| k.to_owned()).collect());
     drive(ctx, &mut mapper, hz_or(hz, 120.0), &read, Vec::new(), None, None)
 }

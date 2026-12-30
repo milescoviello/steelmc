@@ -16,6 +16,7 @@ use crate::{Error, Keyboard, Link};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::io::{BufRead, Write};
 use std::time::Duration;
+use steelmc_keymap::Keymap;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -34,6 +35,7 @@ pub struct Context<'a> {
     pub cwd: String,
     pub terminal: bool,
     pub sleep: fn(Duration),
+    pub layout: fn() -> Option<Keymap>,
     pub clock: Box<dyn FnMut() -> f64 + 'a>,
     pub stopped: Box<dyn FnMut() -> bool + 'a>,
     pub interrupted: Box<dyn FnMut() -> bool + 'a>,

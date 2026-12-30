@@ -393,6 +393,7 @@ fn run(case: &Value, home: &Path, out: &mut dyn std::io::Write) -> Ran {
             cwd: "/tmp".to_owned(),
             terminal: false,
             sleep: |_| {},
+            layout: || None,
             clock: Box::new(move || {
                 let t = clock_now.get();
                 clock_now.set(t + step);
