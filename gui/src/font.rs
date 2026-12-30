@@ -3,7 +3,6 @@
 
 use std::process::Command;
 
-/// The family and size in points: KDE's `font` (Noto Sans 10 unless changed), GNOME's `font-name`, or sans-serif 10.
 pub fn desktop_font() -> (String, f32) {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     if desktop.split(':').any(|d| d == "KDE") {
@@ -12,7 +11,6 @@ pub fn desktop_font() -> (String, f32) {
     gnome_font().unwrap_or_else(|| ("sans-serif".to_owned(), 10.0))
 }
 
-/// `font=Noto Sans,10,-1,5,...` under `[General]` in kdeglobals.
 fn kde_font() -> Option<(String, f32)> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
@@ -27,7 +25,6 @@ fn kde_font() -> Option<(String, f32)> {
     Some((family, size))
 }
 
-/// `'Adwaita Sans 11'` from gsettings.
 fn gnome_font() -> Option<(String, f32)> {
     let out = Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "font-name"]).output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout).trim().trim_matches('\'').to_owned();
@@ -35,15 +32,35 @@ fn gnome_font() -> Option<(String, f32)> {
     Some((family.trim().to_owned(), size.parse().ok()?))
 }
 
-/// The file fontconfig picks for a pattern like `Noto Sans:weight=demibold`.
+pub struct Font {
+    pub path: String,
+    pub index: u32,
+    pub bytes: Vec<u8>,
+}
+
+pub fn with_letters(desktop: &str, letters: &[char]) -> Result<Font, String> {
+    let codes: Vec<String> = letters.iter().map(|c| format!("{:x}", u32::from(*c))).collect();
+    let found = matched("%{index} %{file}", &format!("{desktop}:charset={}", codes.join(" ")))?;
+    let (index, path) = found.split_once(' ').ok_or_else(|| format!("fc-match answered {found}"))?;
+    Ok(Font { path: path.to_owned(), index: index.parse().unwrap_or(0), bytes: read(path)? })
+}
+
 pub fn file(pattern: &str) -> Result<Vec<u8>, String> {
+    read(&matched("%{file}", pattern)?)
+}
+
+fn matched(format: &str, pattern: &str) -> Result<String, String> {
     let out = Command::new("fc-match")
-        .args(["--format=%{file}", pattern])
+        .args([&format!("--format={format}"), pattern])
         .output()
         .map_err(|e| format!("couldn't run fc-match to find the desktop's font ({e})"))?;
-    let path = String::from_utf8_lossy(&out.stdout).into_owned();
-    if !out.status.success() || path.is_empty() {
+    let found = String::from_utf8_lossy(&out.stdout).into_owned();
+    if !out.status.success() || found.is_empty() {
         return Err(format!("fc-match found no font for {pattern}"));
     }
-    std::fs::read(&path).map_err(|e| format!("couldn't read the font {path} ({e})"))
+    Ok(found)
+}
+
+fn read(path: &str) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("couldn't read the font {path} ({e})"))
 }

@@ -1,4 +1,5 @@
-use super::plate::{IRect, Place, Shape, key_label, layout, qround};
+use super::plate::{IRect, Place, Shape, layout, qround};
+use crate::legend::Legend;
 use crate::widgets::cap::Cap;
 use std::collections::HashSet;
 
@@ -18,6 +19,7 @@ pub struct Board {
     pub picked: HashSet<String>,
     pub drag: Option<Drag>,
     pub band: Option<IRect>,
+    pub legend: Legend,
 }
 
 impl Board {
@@ -29,13 +31,14 @@ impl Board {
             picked: HashSet::new(),
             drag: None,
             band: None,
+            legend: Legend::default(),
         };
         board.lay_out(Shape::default());
         board
     }
 
     fn lay_out(&mut self, shape: Shape) {
-        let cap = |name: &str| Cap { inert: true, ..Cap::new(&key_label(name)) };
+        let cap = |name: &str| Cap { inert: true, ..Cap::new(&self.legend.label(name)) };
         (self.caps, self.geometry) =
             layout(shape).into_iter().map(|(name, place)| ((name.to_owned(), cap(name)), place)).unzip();
         self.shape = shape;
@@ -46,6 +49,13 @@ impl Board {
             self.lay_out(shape);
             self.picked.clear();
             self.end_drag();
+        }
+    }
+
+    pub fn relabel(&mut self, legend: &Legend) {
+        self.legend = legend.clone();
+        for (name, cap) in &mut self.caps {
+            cap.title = legend.label(name);
         }
     }
 

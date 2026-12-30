@@ -14,6 +14,7 @@ mod load;
 pub mod pad;
 pub mod pad_view;
 mod pick;
+mod relabel;
 mod show_screen;
 pub mod view;
 mod view_panels;
@@ -154,7 +155,6 @@ fn choice_of(items: &[(&str, &str)]) -> Choice<String> {
 }
 
 impl KeyboardPage {
-    /// `wake` is called from the thread that reads the live depths.
     pub fn new(
         runner: Job,
         screen_runner: ScreenJob,

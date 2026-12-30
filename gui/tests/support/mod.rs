@@ -1,14 +1,13 @@
-//! Replaying what record_fixtures.py recorded from gui.py: each step's device calls, and what the page shows after it.
 // Each test file uses its own part of this.
 #![allow(dead_code)]
 
 pub mod keys;
+pub mod layouts;
 
 use serde_json::{Map, Value};
 
 pub struct Recording {
     pub device: Value,
-    /// What the page shows once it has loaded; each case's first view is only what differs from it.
     pub start: Map<String, Value>,
     pub cases: Vec<Value>,
 }
@@ -21,8 +20,6 @@ pub fn load(name: &str) -> Recording {
     Recording { device: all["device"].take(), start, cases: all["cases"].as_array().expect("cases").clone() }
 }
 
-/// Merge `changes` into `shown`, as each step records only what changed: whole values, except the keycap tables,
-/// which record only the entries that changed.
 pub fn update(shown: &mut Map<String, Value>, changes: &Value) {
     for (key, value) in changes.as_object().expect("a view") {
         match (shown.get_mut(key), value) {
@@ -36,8 +33,6 @@ pub fn update(shown: &mut Map<String, Value>, changes: &Value) {
 
 const NESTED: [&str; 3] = ["caps", "features", "window"];
 
-/// Every key where the page shows something other than the recording, with both; inside the keycap tables and the
-/// controller window, every entry.
 pub fn differences(want: &Map<String, Value>, got: &Value) -> Vec<String> {
     let got = got.as_object().expect("a view");
     let mut out = Vec::new();
@@ -59,7 +54,6 @@ pub fn differences(want: &Map<String, Value>, got: &Value) -> Vec<String> {
     out
 }
 
-/// Runs every case, collecting each mismatch; panics with all of them at the end.
 pub fn check_all(cases: &[Value], mut run: impl FnMut(&Value) -> Vec<String>) {
     let mut failed = Vec::new();
     for case in cases {
@@ -71,7 +65,6 @@ pub fn check_all(cases: &[Value], mut run: impl FnMut(&Value) -> Vec<String>) {
     assert!(failed.is_empty(), "{} of {} cases differ:\n{}", failed.len(), cases.len(), failed.join("\n\n"));
 }
 
-/// A step's arguments, as the dispatcher wants them.
 pub fn arg_str(step: &Value, i: usize) -> String {
     step[i].as_str().unwrap_or_default().to_owned()
 }

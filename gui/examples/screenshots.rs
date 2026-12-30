@@ -1,8 +1,11 @@
+#[path = "../tests/support/layouts.rs"]
+mod layouts;
+
 use eframe::egui::{self, Context, UserData, ViewportCommand};
 use serde_json::Value;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use steelmc_app::headset::{self, HeadsetDevice};
 use steelmc_app::keyboard::device::{Call as KeyCall, KeyboardDevice, KeyboardError, Reading};
 use steelmc_app::keyboard::screen::Screen;
@@ -132,6 +135,16 @@ impl GearDevices for SampleGear {
 }
 
 static ISO: AtomicBool = AtomicBool::new(false);
+static LAYOUT: Mutex<&str> = Mutex::new("us");
+
+fn use_layout(app: &mut App, layout: &'static str) {
+    *LAYOUT.lock().expect("the layout") = layout;
+    app.lettering.look();
+    while app.lettering.heard.is_none() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        app.lettering.pump();
+    }
+}
 
 struct SampleKeyboard(Json);
 
@@ -243,7 +256,7 @@ type Shot = (&'static str, fn(&mut App));
 
 const APPS_WINDOW: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(860.0, 560.0) };
 
-const SHOTS: [Shot; 18] = [
+const SHOTS: [Shot; 22] = [
     ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -298,6 +311,10 @@ const SHOTS: [Shot; 18] = [
         app.keyboard.pick(Some(&["ENTER", "ISO\\"]));
         app.keyboard.show_depths(serde_json::json!({"#": 3.2}).as_object().expect("an object"));
     }),
+    ("sample-keyboard-german.png", |app| use_layout(app, "de")),
+    ("sample-keyboard-russian.png", |app| use_layout(app, "ru")),
+    ("sample-keyboard-hebrew.png", |app| use_layout(app, "il")),
+    ("sample-keyboard-thai.png", |app| use_layout(app, "th")),
     ("headset.png", |app| app.tab = Tab::Headset),
     ("sample-headset-off.png", |app| app.headset.show_status(&serde_json::json!({"ready": false}))),
     ("sound.png", |app| app.tab = Tab::Sound),
@@ -406,6 +423,7 @@ fn main() -> eframe::Result {
                 gear: Box::new(SampleGear(ordered_device("devices.json"))),
                 updates: Box::new(NoUpdate),
                 tray: Box::new(SampleTray),
+                desktop: Box::new(|| Ok(layouts::keymap(*LAYOUT.lock().expect("the layout")))),
                 remembered: Box::new(|pid| {
                     if pid == "1824" {
                         Json::obj([("polling_rate", Json::from("500"))])

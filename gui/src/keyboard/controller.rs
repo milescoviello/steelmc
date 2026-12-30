@@ -1,12 +1,8 @@
-//! Keys as a game controller: what each key can be (a stick direction, a trigger, a button, or an axis of its own),
-//! and the setup kept on this computer, as apex-analog map takes it.
-
-use super::plate::{arg_key, key_arg};
+use super::plate::key_arg;
+use crate::legend::Legend;
 use serde_json::{Map, Value, json};
 use steelmc_common::py_g;
 
-/// What a key can do: label, apex-analog map output, short label for the keycap. Sticks and triggers follow how far
-/// the key is pressed; buttons press at the key's actuation point.
 pub const OUTPUTS: [(&str, &str, &str); 25] = [
     ("Left stick up", "ly-", "LS\u{2191}"),
     ("Left stick down", "ly+", "LS\u{2193}"),
@@ -34,16 +30,13 @@ pub const OUTPUTS: [(&str, &str, &str); 25] = [
     ("D-pad left", "dpad-left", "D\u{2190}"),
     ("D-pad right", "dpad-right", "D\u{2192}"),
 ];
-/// apex-analog's plain axes: axis:1 to axis:64, eight to a virtual device.
 pub const AXIS_LIMIT: u32 = 64;
 
-/// The setup before anything is kept: no keys, no toggle, and the response curve apex-analog starts with.
 pub fn defaults() -> Value {
     json!({"keys": {}, "toggle": null, "toggle_on": "00ff00", "toggle_off": "ff0000", "deadzone": 0.3, "full": 3.5,
            "curve": 1.0, "type_too": false})
 }
 
-/// (number, half) for a plain axis output: half is "" for the whole axis, "+" or "-" for one of two keys sharing it.
 pub fn axis_of(out: &str) -> Option<(u32, &str)> {
     let rest = out.strip_prefix("axis:")?;
     let digits = rest.trim_end_matches(['+', '-']);
@@ -85,7 +78,6 @@ pub fn valid_output(out: &str) -> bool {
     OUTPUTS.iter().any(|(_, o, _)| *o == out) || axis_of(out).is_some_and(|(n, _)| (1..=AXIS_LIMIT).contains(&n))
 }
 
-/// The lowest free axis numbers, as outputs.
 pub fn next_axes(taken: &[&str], count: usize) -> Result<Vec<String>, String> {
     let used: Vec<u32> = taken.iter().filter_map(|o| axis_of(o).map(|(n, _)| n)).collect();
     let free: Vec<u32> = (1..=AXIS_LIMIT).filter(|n| !used.contains(n)).collect();
@@ -95,21 +87,17 @@ pub fn next_axes(taken: &[&str], count: usize) -> Result<Vec<String>, String> {
     Ok(free[..count].iter().map(|n| format!("axis:{n}")).collect())
 }
 
-/// The setup as apex-analog map rules, one per line, by key.
-pub fn controller_rules(keys: &Map<String, Value>) -> String {
+pub fn controller_rules(keys: &Map<String, Value>, legend: &Legend) -> String {
     let mut rules: Vec<(&String, &Value)> = keys.iter().collect();
     rules.sort_by(|a, b| a.0.cmp(b.0));
-    rules.iter().map(|(k, out)| format!("{}={}", key_arg(k), out.as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n")
+    let line = |(k, out): &(&String, &Value)| {
+        format!("{}={}", legend.show_name(k, &['=', '#']), out.as_str().unwrap_or_default())
+    };
+    rules.iter().map(line).collect::<Vec<_>>().join("\n")
 }
 
-/// The key a rule names, as the plate knows it: GRAVE or ` both mean `, w means W.
-fn rule_key(name: &str) -> String {
-    let upper = name.to_uppercase();
-    arg_key(&upper).or_else(|| arg_key(name)).map_or(upper, str::to_owned)
-}
-
-/// KEY=OUTPUT lines back into a setup. The error names the first line that's wrong.
-pub fn parse_controller_rules(text: &str, keys: &[String]) -> Result<Map<String, Value>, String> {
+pub fn parse_controller_rules(text: &str, keys: &[String], legend: &Legend) -> Result<Map<String, Value>, String> {
+    let there = |name: &str| keys.iter().any(|k| k == name);
     let mut mapping = Map::new();
     for (number, line) in text.lines().enumerate().map(|(i, l)| (i + 1, l)) {
         let line = line.split('#').next().unwrap_or("").trim();
@@ -119,7 +107,7 @@ pub fn parse_controller_rules(text: &str, keys: &[String]) -> Result<Map<String,
             None => (&line[first.len_utf8()..], false, ""),
         };
         let name = format!("{first}{rest}");
-        let key = rule_key(name.trim());
+        let key = legend.read_name(name.trim(), there);
         if !sep || !keys.contains(&key) {
             return Err(format!(
                 "Line {number}: {} should be KEY=OUTPUT, with a key that has a sensor.",
@@ -149,12 +137,10 @@ pub fn parse_controller_rules(text: &str, keys: &[String]) -> Result<Map<String,
     Ok(mapping)
 }
 
-/// Python's repr of a string, as the rules' messages quote it.
 fn py_repr(text: &str) -> String {
     steelmc_common::py_repr(text)
 }
 
-/// The setup as an apex-analog map command line.
 pub fn controller_args(config: &Value) -> Vec<String> {
     let mut keys: Vec<(&String, &Value)> = config["keys"].as_object().into_iter().flatten().collect();
     keys.sort_by(|a, b| a.0.cmp(b.0));
@@ -175,7 +161,6 @@ pub fn controller_args(config: &Value) -> Vec<String> {
     argv
 }
 
-/// A kept setup, with anything unknown or not a controller output left out.
 pub fn from_file(data: &Value) -> Value {
     let mut config = defaults();
     let Some(kept) = data.as_object() else { return config };

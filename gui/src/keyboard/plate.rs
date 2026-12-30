@@ -6,6 +6,7 @@ pub const DEPTHS: [f64; 20] =
 pub const RAPID_TRIGGER_MODE: i64 = 2;
 pub const DEFAULT_DEPTH: usize = 5;
 pub const UNIT: f64 = 46.0;
+pub const WASD: [&str; 4] = ["W", "A", "S", "D"];
 
 /// These would otherwise break apex-analog's comma list or its argument parser, or start a comment in the rules box.
 const KEY_ARGS: [(&str, &str); 12] = [

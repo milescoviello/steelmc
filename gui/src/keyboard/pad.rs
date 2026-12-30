@@ -4,7 +4,8 @@ use super::controller::{
     axis_of, controller_label, controller_rules, controller_short, next_axes, parse_controller_rules,
 };
 use super::device::Call;
-use super::plate::{Shape, key_label};
+use super::plate::{Shape, WASD};
+use crate::legend::Legend;
 use crate::text::plural;
 use crate::widgets::choice::Choice;
 use crate::widgets::number::Spin;
@@ -54,16 +55,21 @@ fn text(v: &Value) -> String {
     v.as_str().unwrap_or("").to_owned()
 }
 
-fn labels(names: &[String]) -> String {
-    names.iter().take(6).map(|n| key_label(n)).collect::<Vec<_>>().join(" ")
+fn toggles(legend: &Legend) -> Vec<(String, Option<String>)> {
+    let key = |k: char| (format!("SteelSeries + {}", legend.label(&k.to_string())), Some(k.to_string()));
+    std::iter::once(("No toggle".to_owned(), None)).chain(TOGGLE_KEYS.chars().map(key)).collect()
+}
+
+pub fn quick_label(name: &str, legend: &Legend) -> String {
+    name.replacen(&WASD.join(" "), &legend.labels(WASD), 1)
 }
 
 impl Pad {
-    fn new() -> Pad {
-        let mut toggle = Choice::new(std::iter::once(("No toggle".to_owned(), None)));
-        toggle.items.extend(TOGGLE_KEYS.chars().map(|k| (format!("SteelSeries + {k}"), Some(k.to_string()))));
+    fn new(legend: &Legend) -> Pad {
+        let mut board = Board::new();
+        board.relabel(legend);
         Pad {
-            board: Board::new(),
+            board,
             config: super::controller::defaults(),
             running: false,
             sensor_keys: HashSet::new(),
@@ -75,7 +81,7 @@ impl Pad {
             shared_enabled: false,
             type_again_enabled: false,
             table: Vec::new(),
-            toggle,
+            toggle: Choice::new(toggles(legend)),
             toggle_on: "00ff00".to_owned(),
             toggle_off: "ff0000".to_owned(),
             deadzone: 0.0,
@@ -86,6 +92,21 @@ impl Pad {
             status: Status::default(),
             shown: false,
         }
+    }
+
+    fn labels(&self, names: &[String]) -> String {
+        self.board.legend.labels(names.iter().take(6).map(String::as_str))
+    }
+
+    pub(super) fn relabel(&mut self, legend: &Legend) {
+        let sensors: Vec<String> = self.sensor_keys.iter().cloned().collect();
+        if let Ok(typed) = parse_controller_rules(&self.rules, &sensors, &self.board.legend) {
+            self.rules = controller_rules(&typed, legend);
+        }
+        self.board.relabel(legend);
+        self.toggle.items = toggles(legend);
+        self.show_state();
+        self.selection_changed();
     }
 
     pub fn keys(&self) -> Map<String, Value> {
@@ -112,20 +133,24 @@ impl Pad {
         self.curve = CURVE.fit(config["curve"].as_f64().unwrap_or(0.0));
         self.type_too = config["type_too"].as_bool().unwrap_or(false);
         let keys = self.keys();
-        self.rules = controller_rules(&keys);
-        self.state = if running {
-            match toggle {
-                Some(t) => format!("Running. SteelSeries + {t} turns it off and on."),
+        self.rules = controller_rules(&keys, &self.board.legend);
+        self.show_state();
+        (if running { "Stop" } else { "Start" }).clone_into(&mut self.run_text);
+        self.run_enabled = running || !keys.is_empty();
+        self.selection_changed();
+    }
+
+    fn show_state(&mut self) {
+        self.state = if self.running {
+            match self.config["toggle"].as_str() {
+                Some(t) => format!("Running. SteelSeries + {} turns it off and on.", self.board.legend.label(t)),
                 None => "Running. Pause turns it off and on.".to_owned(),
             }
-        } else if keys.is_empty() {
+        } else if self.keys().is_empty() {
             "Nothing set up yet.".to_owned()
         } else {
             "Not running.".to_owned()
         };
-        (if running { "Stop" } else { "Start" }).clone_into(&mut self.run_text);
-        self.run_enabled = running || !keys.is_empty();
-        self.selection_changed();
     }
 
     fn show_caps(&mut self) {
@@ -153,7 +178,7 @@ impl Pad {
         let chosen = self.board.selected();
         self.picked_label = match chosen.len() {
             0 => "Pick keys on the keyboard".to_owned(),
-            1..=6 => format!("Picked {}", labels(&chosen)),
+            1..=6 => format!("Picked {}", self.labels(&chosen)),
             n => format!("{n} keys picked"),
         };
         self.roles_enabled = !chosen.is_empty();
@@ -196,7 +221,7 @@ pub enum PadAction {
 
 impl KeyboardPage {
     pub fn open_controller(&mut self) {
-        let pad = self.pad.get_or_insert_with(Pad::new);
+        let pad = self.pad.get_or_insert_with(|| Pad::new(&self.board.legend));
         let sensors: Vec<String> = self.settings.keys().cloned().collect();
         pad.loaded(&self.controller_config, self.controller_on, &sensors);
         pad.shown = true;
@@ -217,8 +242,10 @@ impl KeyboardPage {
             return false;
         }
         if let Some(toggle) = settings["toggle"].as_str().filter(|t| mapping.contains_key(*t)) {
-            let message =
-                format!("{toggle} is the toggle key, so it can't be on the controller too. Pick another toggle.");
+            let message = format!(
+                "{} is the toggle key, so it can't be on the controller too. Pick another toggle.",
+                pad.board.legend.label(toggle)
+            );
             pad.status.say(message, "bad");
             return false;
         }
@@ -257,18 +284,18 @@ impl KeyboardPage {
             PadAction::Role(out) if !names.is_empty() => {
                 let mut mapping = keys.clone();
                 mapping.extend(names.iter().map(|n| (n.clone(), Value::from(out.as_str()))));
-                Some((mapping, format!("{}: {}.", labels(&names), controller_label(&out)), true))
+                Some((mapping, format!("{}: {}.", pad.labels(&names), controller_label(&out)), true))
             }
             PadAction::OwnAxes | PadAction::SharedAxis => self.pad_axes(&action, &names, &keys),
             PadAction::TypeAgain => {
                 let gone: Vec<String> = names.iter().filter(|n| keys.contains_key(*n)).cloned().collect();
                 let mapping =
                     keys.iter().filter(|(k, _)| !gone.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
-                Some((mapping, format!("{} type again.", labels(&gone)), true))
+                Some((mapping, format!("{} type again.", pad.labels(&gone)), true))
             }
             PadAction::Remove(key) => {
                 let mapping = keys.iter().filter(|(k, _)| **k != key).map(|(k, v)| (k.clone(), v.clone())).collect();
-                self.pad_submit(mapping, format!("{} types again.", key_label(&key)), true);
+                self.pad_submit(mapping, format!("{} types again.", self.board.legend.label(&key)), true);
                 None
             }
             PadAction::Quick(name) => {
@@ -327,8 +354,8 @@ impl KeyboardPage {
             mapping.insert(bottom.clone(), Value::from(format!("axis:{number}-")));
             let message = format!(
                 "Axis {number}: {} moves it up, {} down, and it rests in the middle.",
-                key_label(top),
-                key_label(bottom)
+                self.board.legend.label(top),
+                self.board.legend.label(bottom)
             );
             return Some((mapping, message, true));
         }
@@ -353,7 +380,7 @@ impl KeyboardPage {
             let Ok(outs) = next_axes(&[], every.len()) else { return };
             let mapping = every.iter().zip(outs).map(|(k, out)| (k.clone(), Value::from(out))).collect();
             let how = match &toggle {
-                Some(t) => format!(": SteelSeries + {t} turns it off."),
+                Some(t) => format!(": SteelSeries + {} turns it off.", self.board.legend.label(t)),
                 None => ". Pause turns it off, or set a toggle.".to_owned(),
             };
             let message = format!(
@@ -370,13 +397,13 @@ impl KeyboardPage {
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         mapping.extend(layout.iter().map(|(k, out)| ((*k).to_owned(), Value::from(*out))));
-        self.pad_submit(mapping, format!("{name}."), true);
+        self.pad_submit(mapping, format!("{}.", quick_label(name, &self.board.legend)), true);
     }
 
     fn pad_rules(&mut self) {
         let Some(pad) = self.pad.as_mut() else { return };
         let sensors: Vec<String> = pad.sensor_keys.iter().cloned().collect();
-        match parse_controller_rules(&pad.rules, &sensors) {
+        match parse_controller_rules(&pad.rules, &sensors, &pad.board.legend) {
             Ok(mapping) => {
                 let message = format!("Using {} rule{}.", mapping.len(), plural(mapping.len()));
                 self.pad_submit(mapping, message, true);

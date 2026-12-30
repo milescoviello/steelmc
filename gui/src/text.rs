@@ -1,4 +1,4 @@
-//! How actions and settings read on screen.
+use crate::legend::Legend;
 
 pub const MEDIA_LABELS: [(&str, &str); 7] = [
     ("play-pause", "Play or pause"),
@@ -10,7 +10,6 @@ pub const MEDIA_LABELS: [(&str, &str); 7] = [
     ("volume-down", "Volume down"),
 ];
 
-/// Python's `str.capitalize`: the first letter upper case, the rest lower.
 pub fn capitalize(text: &str) -> String {
     let mut chars = text.chars();
     chars
@@ -22,9 +21,9 @@ fn media_label(name: &str) -> String {
     MEDIA_LABELS.iter().find(|(n, _)| *n == name).map_or_else(|| name.to_owned(), |(_, label)| (*label).to_owned())
 }
 
-/// `alt+tab` -> `Alt+Tab`, `mouse6` -> `Button 6`, for showing on a keycap.
-pub fn pretty_action(action: &str) -> String {
-    let part = |p: &str| if p.chars().count() == 1 { p.to_uppercase() } else { capitalize(p) };
+pub fn pretty_action(action: &str, legend: &Legend) -> String {
+    let named = |p: &str| if p.chars().count() == 1 { p.to_uppercase() } else { capitalize(p) };
+    let part = |p: &str| legend.action_label(p).unwrap_or_else(|| named(p));
     match action {
         "none" => "Nothing".to_owned(),
         "dpi" => "Next DPI".to_owned(),
@@ -36,12 +35,10 @@ pub fn pretty_action(action: &str) -> String {
     }
 }
 
-/// A timer in the words of the mouse's menus: Off, 30 s, 5 min.
 pub fn timer_label(ms: i64) -> String {
     aerox::cli::format_timer(ms.clamp(0, i64::from(u32::MAX)) as u32).replace("off", "Off")
 }
 
-/// "s" after a count other than one.
 pub fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }

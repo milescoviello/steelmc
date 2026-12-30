@@ -10,6 +10,7 @@ use steelmc_app::ask::Confirm;
 use steelmc_app::keyboard::controller::{controller_rules, parse_controller_rules};
 use steelmc_app::keyboard::plate::{NUMPAD_X, Shape, UNIT, key_arg, layout};
 use steelmc_app::keyboard::{KeyboardPage, NameAsk};
+use steelmc_app::legend::Legend;
 use steelmc_app::other::input::at;
 use steelmc_app::widgets::number::Spin;
 use steelmc_common::Json;
@@ -430,6 +431,7 @@ fn every_key_drawn_is_spelled_as_apex_analog_reads_it() {
     let keys: Value = serde_json::from_str(include_str!("../../apex-analog/tests/app_keys.json")).unwrap();
     let sends = keys["sends"].as_array().unwrap();
     let skips = keys["skips"].as_array().unwrap();
+    let us = Legend::default();
     for (shape, with_sensors) in [(Shape::Ansi, 61), (Shape::Iso, 62)] {
         let mut sent = Vec::new();
         for (name, _) in layout(shape) {
@@ -441,6 +443,6 @@ fn every_key_drawn_is_spelled_as_apex_analog_reads_it() {
         }
         assert_eq!(sent.len(), with_sensors, "{shape:?}");
         let setup: Map<String, Value> = sent.iter().map(|name| (name.clone(), json!("a"))).collect();
-        assert_eq!(parse_controller_rules(&controller_rules(&setup), &sent), Ok(setup), "{shape:?}");
+        assert_eq!(parse_controller_rules(&controller_rules(&setup, &us), &sent, &us), Ok(setup), "{shape:?}");
     }
 }

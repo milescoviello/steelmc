@@ -1,5 +1,5 @@
 use super::KeyboardPage;
-use super::plate::DEPTHS;
+use super::plate::{DEPTHS, WASD};
 use super::screen::{HEIGHT, WIDTH};
 use super::view_plate::show_screen;
 use super::words::{EFFECTS, FEATURES};
@@ -60,8 +60,8 @@ impl KeyboardPage {
     fn actuation_panel(&mut self, ui: &mut Ui) {
         heading(ui, &self.selection_label.clone());
         line(ui, 30.0, |ui| {
-            let picks: [(&str, Option<&[&str]>); 3] =
-                [("W A S D", Some(&["W", "A", "S", "D"])), ("All", None), ("None", Some(&[]))];
+            let wasd = self.board.legend.labels(WASD);
+            let picks: [(&str, Option<&[&str]>); 3] = [(&wasd, Some(&WASD)), ("All", None), ("None", Some(&[]))];
             for (text, names) in picks {
                 if Button::new(text).show(ui).clicked() {
                     self.pick(names);
@@ -132,7 +132,8 @@ impl KeyboardPage {
                 }
                 let set = Button::new("Set pairs");
                 let width = ui.available_width() - set.width(ui) - 8.0;
-                let field = line_edit(ui, &mut self.rapid_pairs, "A/D W/S", Some(width)).on_hover_text(&tip);
+                let example = format!("{} {}", self.show_pair("A", "D", ""), self.show_pair("W", "S", ""));
+                let field = line_edit(ui, &mut self.rapid_pairs, &example, Some(width)).on_hover_text(&tip);
                 if entered(ui, &field) | set.show(ui).clicked() {
                     self.apply_rapid_tap();
                 }

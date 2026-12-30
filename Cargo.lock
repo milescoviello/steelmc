@@ -2877,6 +2877,7 @@ dependencies = [
  "steelmc-common",
  "steelmc-devices",
  "steelmc-hid",
+ "steelmc-keymap",
  "steelmc-update",
 ]
 
@@ -2912,6 +2913,15 @@ version = "0.1.5"
 dependencies = [
  "libc",
  "serde_json",
+]
+
+[[package]]
+name = "steelmc-keymap"
+version = "0.1.5"
+dependencies = [
+ "serde_json",
+ "x11rb",
+ "xkeysym",
 ]
 
 [[package]]
