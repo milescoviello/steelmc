@@ -9978,6 +9978,7 @@
     "polling_rate": {
      "type": "choice",
      "label": "Polling rate (Hz)",
+     "saves": true,
      "command": [
       4,
       0
@@ -10052,6 +10053,7 @@
     "polling_rate": {
      "type": "choice",
      "label": "Polling rate (Hz)",
+     "saves": true,
      "command": [
       4,
       0

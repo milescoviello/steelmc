@@ -34,6 +34,10 @@ impl Covered<'_> {
         self.product.get("tested_in").is_some_and(Json::truthy) && !added_since.is_some_and(Json::truthy)
     }
 
+    pub fn saves(&self, setting: &str) -> bool {
+        self.family.get("settings").and_then(|s| s.get(setting)).is_some_and(saves_itself)
+    }
+
     /// What was added since the product was tried on a real one, as each setting's `untried` names it.
     pub fn untried(&self) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
@@ -44,6 +48,10 @@ impl Covered<'_> {
         }
         names
     }
+}
+
+pub fn saves_itself(spec: &Json) -> bool {
+    spec.get("saves").is_some_and(Json::truthy)
 }
 
 /// Every definition, read once.

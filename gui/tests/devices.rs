@@ -8,12 +8,12 @@ use std::sync::{Arc, Mutex};
 use steelmc_app::ask::Confirm;
 use steelmc_app::other::guided::Stage;
 use steelmc_app::other::input::{Input, at};
-use steelmc_app::other::{Detail, DevicesPage, GearDevices, Scan, name_of};
+use steelmc_app::other::{Detail, DevicesPage, GearDevices, Scan, Then, name_of};
 use steelmc_app::runner::Runner;
 use steelmc_common::Json;
 use steelmc_devices::Error;
 use steelmc_devices::check::{self, Back, Outcome, Restored, SKIPPED, Trial};
-use steelmc_devices::definitions::Covered;
+use steelmc_devices::definitions::{Covered, Definitions};
 use support::{arg_bool, arg_i64, arg_str};
 
 struct State {
@@ -442,6 +442,56 @@ fn a_setting_the_device_refuses_is_marked_failed_and_the_check_goes_on() {
     let guided = page.guided.as_ref().unwrap();
     assert_eq!(guided.outcomes[1].1, Outcome::Failed("The Rival 3 didn't answer.".into()));
     assert_eq!(guided.stage, Stage::Offer(2));
+}
+
+fn apex_shown(confirm: Confirm) -> (DevicesPage, Arc<Mutex<State>>) {
+    let definitions = Definitions::load();
+    let covered = definitions.find("1202").expect("the Apex");
+    let found = Json::obj([
+        ("id", Json::from("1038:1202")),
+        ("product", Json::from("SteelSeries Apex Gaming Keyboard")),
+        ("kind", Json::from("keyboard")),
+    ]);
+    let state = Arc::new(Mutex::new(State {
+        found: vec![found.clone()],
+        covered: Json::obj([("1202", Json::List(vec![covered.family.clone(), covered.product.clone()]))]),
+        report: Json::Null,
+        calls: Vec::new(),
+        fail: None,
+        polling: None,
+    }));
+    let mut page = DevicesPage::new(
+        Runner::inline(Box::new(FakeGear(state.clone()))),
+        confirm,
+        Box::new(|_| true),
+        std::rc::Rc::new(|_| Json::obj::<String>([])),
+    );
+    page.refresh();
+    page.pump();
+    page.show_device(Some(found));
+    (page, state)
+}
+
+#[test]
+fn a_setting_the_device_saves_by_itself_is_asked_about_first() {
+    let (mut page, state) = apex_shown(Confirm::Ask);
+    let index = |page: &DevicesPage, name: &str| page.inputs.iter().position(|s| s.name == name).expect("a setting");
+    set_input(&mut page, "polling_rate", &json!("500"));
+    page.apply(index(&page, "polling_rate"));
+    page.pump();
+    assert!(calls(&state).is_empty(), "nothing is sent before the answer");
+    let question = page.asking.take().expect("a question");
+    assert_eq!(question.yes, "Set and save");
+    assert!(matches!(question.then, Then::Set(_)));
+    page.agreed(question.then);
+    page.pump();
+    assert_eq!(calls(&state), [json!(["set", "1202", "polling_rate", "500"])]);
+
+    set_input(&mut page, "brightness", &json!(3));
+    page.apply(index(&page, "brightness"));
+    page.pump();
+    assert!(page.asking.is_none());
+    assert_eq!(calls(&state), [json!(["set", "1202", "brightness", "3"])]);
 }
 
 fn click(page: &mut DevicesPage, ctx: &egui::Context, pos: Pos2) {

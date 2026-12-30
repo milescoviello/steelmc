@@ -1,4 +1,4 @@
-use crate::definitions::Covered;
+use crate::definitions::{Covered, saves_itself};
 use crate::encode::{frames, parse_color};
 use crate::gear::Gear;
 use crate::polling::nearest;
@@ -103,6 +103,9 @@ fn is_lighting(spec: &Json) -> bool {
 }
 
 fn trial(name: &str, spec: &Json, last_set: &Json, reset: Option<&str>) -> Result<Trial, String> {
+    if saves_itself(spec) {
+        return Err(SAVES_ITSELF.to_owned());
+    }
     let label = spec.get("label").map_or_else(|| name.to_owned(), Json::py_str);
     let set_here = last_set.get(name).filter(|v| v.truthy()).map(|v| (v.py_str(), "last set here"));
     let known = set_here.clone().or_else(|| spec.get("default").map(|v| (v.py_str(), "its default")));
@@ -270,6 +273,7 @@ pub fn run<T: Transport>(
 
 pub const STOPPED: &str = "not tried: the check was stopped";
 pub const SKIPPED: &str = "not tried: skipped";
+pub const SAVES_ITSELF: &str = "not tried: the device saves this one at once, and the check saves nothing";
 
 pub fn next(plan: &[(String, Result<Trial, String>)], outcomes: &mut Vec<(String, Outcome)>) -> Option<usize> {
     while let Some((name, trial)) = plan.get(outcomes.len()) {

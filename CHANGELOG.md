@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- **The polling rate of the first Apex keyboards** (Apex, Apex 350, Apex [RAW], Apex 300, Guild Wars 2 Keyboard, OMEN Keyboard): the keyboard saves a new rate at once, with the colours and brightness it has at that moment. `steelmc-devices` and the app now ask first, and the guided check leaves it out. Before, the check said it saved nothing, and then saved its test colour.
+
 ## 0.1.6
 
 The app shows your own mouse, keyboard and headset, and speaks the layout of your keyboard.

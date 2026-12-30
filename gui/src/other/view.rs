@@ -38,8 +38,8 @@ impl DevicesPage {
     }
 
     pub(super) fn ask_to_save(&mut self, ctx: &Context) {
-        if let Some(pid) = crate::ask::dialog(ctx, &mut self.asking) {
-            self.save_now(pid);
+        if let Some(then) = crate::ask::dialog(ctx, &mut self.asking) {
+            self.agreed(then);
         }
     }
 
