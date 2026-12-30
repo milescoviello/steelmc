@@ -102,6 +102,10 @@ Experimental means the commands come from the device's own firmware or from how 
 
 ![Rebinding Caps Lock to Esc](docs/bindings.png)
 
+**Switch by app.** Pick an app that's open, and the setup and lighting it gets. The keyboard changes when that app comes to the front, on KDE, Hyprland, Sway and X11.
+
+![A setup and lighting for each app](docs/apps.png)
+
 **Controller.** Keys become sticks, triggers, buttons, or axes of their own, up to 64. A toggle key turns it on and off while the SteelSeries key is held.
 
 ![W, A, S and D picked for a stick](docs/controller.png)
