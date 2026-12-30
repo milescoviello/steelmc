@@ -156,13 +156,8 @@ struct SampleScreen;
 
 impl Screen for SampleScreen {
     fn frame(&mut self) -> Result<Value, KeyboardError> {
-        let mut fb = vec![0u8; 640];
-        for (page, used) in [(0usize, 0.12), (2, 0.4), (4, 0.36)] {
-            for x in 0..(100.0 * used) as usize + 2 {
-                fb[page * 128 + 20 + x] = 0x7e;
-            }
-        }
-        Ok(serde_json::json!({"ok": true, "fb": steelmc_common::base64(&fb), "source": "idle", "blanked": false,
+        let frame = include_str!("stats-screen.b64").replace('\n', "");
+        Ok(serde_json::json!({"ok": true, "fb": frame, "source": "idle", "blanked": false,
                               "blank_reason": null, "released": false, "forced_mode": null}))
     }
 
@@ -204,15 +199,22 @@ fn recorded_device(name: &str) -> Value {
     all["device"].clone()
 }
 
+fn sample_headset() -> Value {
+    let mut headset = recorded_device("headset.json");
+    headset["preset"] = Value::from(arctis::protocol::CUSTOM);
+    headset["bands"] = serde_json::json!([4.0, 3.5, 2.5, 1.0, -0.5, -1.0, 0.5, 1.5, 2.5, 3.0]);
+    headset
+}
+
 type Shot = (&'static str, fn(&mut App));
 
 const SHOTS: [Shot; 15] = [
-    ("sample-mouse.png", |_| {}),
+    ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
         app.mouse.show_lost("The mouse isn't connected. It's off, asleep or out of range: move it and retry.");
     }),
-    ("sample-keyboard.png", |app| {
+    ("keyboard.png", |app| {
         app.tab = Tab::Keyboard;
         app.keyboard.pick(Some(&["W", "A", "S", "D"]));
         "61 keys checked. Rest offset 10 to 32 counts, noise up to 1.8, typical range 2488.\nNothing looks wrong."
@@ -227,12 +229,12 @@ const SHOTS: [Shot; 15] = [
         app.keyboard.begin_drag(from);
         app.keyboard.continue_drag(to);
     }),
-    ("sample-keyboard-bindings.png", |app| {
+    ("bindings.png", |app| {
         app.keyboard.end_drag();
         app.keyboard.set_mode("bindings");
         app.keyboard.pick(Some(&["CAPS"]));
     }),
-    ("sample-controller.png", |app| {
+    ("controller.png", |app| {
         app.keyboard.set_mode("actuation");
         app.keyboard.open_controller();
         if let Some(pad) = app.keyboard.pad.as_mut() {
@@ -241,10 +243,10 @@ const SHOTS: [Shot; 15] = [
             pad.shown = false;
         }
     }),
-    ("sample-headset.png", |app| app.tab = Tab::Headset),
-    ("sample-sound.png", |app| app.tab = Tab::Sound),
+    ("headset.png", |app| app.tab = Tab::Headset),
+    ("sound.png", |app| app.tab = Tab::Sound),
     ("sample-devices.png", |app| app.tab = Tab::Other),
-    ("sample-devices-rival.png", |app| {
+    ("devices.png", |app| {
         let rival = app.other.found.first().cloned();
         app.other.show_device(rival);
     }),
@@ -278,7 +280,7 @@ impl eframe::App for Shooter {
             ctx.send_viewport_cmd(ViewportCommand::Close);
             return;
         }
-        if SHOTS[self.shot].0 == "sample-controller.png" {
+        if SHOTS[self.shot].0 == "controller.png" {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(steelmc_app::theme::CHASSIS)).show(ctx, |ui| {
                 let pad = self.app.keyboard.pad.as_mut().expect("the window was opened");
                 steelmc_app::keyboard::pad_view::window(ui, pad, &mut Vec::new());
@@ -333,7 +335,7 @@ fn main() -> eframe::Result {
                 mouse: Box::new(SampleMouse(recorded_device("mouse.json"))),
                 keyboard: Box::new(SampleKeyboard(at(&ordered_device("keyboard.json"), "keyboard").clone())),
                 screen: Box::new(SampleScreen),
-                headset: Box::new(SampleHeadset(recorded_device("headset.json"))),
+                headset: Box::new(SampleHeadset(sample_headset())),
                 sound: Box::new(SampleSound),
                 gear: Box::new(SampleGear(ordered_device("devices.json"))),
                 updates: Box::new(NoUpdate),
