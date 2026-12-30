@@ -2,7 +2,9 @@ use std::collections::VecDeque;
 use std::io;
 use std::time::Duration;
 use steelmc_common::Json;
-use steelmc_devices::check::{Back, Look, Outcome, Owner, Restored, Trial, plan, results_table, run, tried_text};
+use steelmc_devices::check::{
+    Back, Look, Outcome, Owner, Restored, SAVES_ITSELF, Trial, plan, results_table, run, tried_text,
+};
 use steelmc_devices::definitions::Definitions;
 use steelmc_devices::encode::frames;
 use steelmc_devices::gear::Gear;
@@ -111,6 +113,17 @@ fn each_setting_gets_a_small_change_and_what_was_there_goes_back() {
         value("ss_key", "a", default("ss")),
     ];
     assert_eq!(without_labels(trials("1612", &Json::obj::<String>([]))), want);
+}
+
+#[test]
+fn a_setting_the_device_saves_by_itself_is_left_out() {
+    let names = |pid: &str| -> Vec<(String, bool)> {
+        let left_out = |t: &Result<Trial, String>| *t == Err(SAVES_ITSELF.to_owned());
+        trials(pid, &Json::obj::<String>([])).iter().map(|(name, t)| (name.clone(), left_out(t))).collect()
+    };
+    let is = |name: &str, left_out: bool| (name.to_owned(), left_out);
+    assert_eq!(names("1202"), [is("brightness", false), is("color", false), is("polling_rate", true)]);
+    assert_eq!(names("1200"), [is("brightness", false), is("polling_rate", true)]);
 }
 
 #[test]

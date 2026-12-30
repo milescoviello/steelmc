@@ -13,6 +13,7 @@ use crate::widgets::panel::Status;
 use input::{Input, Setting, at};
 use steelmc_common::Json;
 use steelmc_devices::Error;
+use steelmc_devices::definitions::Covered as Covers;
 
 pub type Remembered = std::rc::Rc<dyn Fn(&str) -> Json>;
 pub type Scan = (Vec<Json>, Vec<Covered>);
@@ -40,6 +41,20 @@ pub enum Detail {
     Settings { title: String, pid: String, warning: String, untested: bool, can_read: bool, can_save: bool },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pid: String,
+    name: String,
+    value: Option<String>,
+    typed: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Then {
+    Save(String),
+    Set(Change),
+}
+
 const OWN_TABS: [(&str, &str); 3] = [("mouse", "Mouse"), ("keyboard", "Keyboard"), ("headset", "Headset")];
 
 pub fn pid_of(found: &Json) -> String {
@@ -60,7 +75,7 @@ type Job = Runner<Box<dyn GearDevices>, DevicesPage>;
 pub struct DevicesPage {
     runner: Job,
     pub confirm: Confirm,
-    pub asking: Option<Question<String>>,
+    pub asking: Option<Question<Then>>,
     pub open_url: Box<dyn FnMut(&str) -> bool>,
     remembered: Remembered,
     pub found: Vec<Json>,
@@ -212,7 +227,7 @@ impl DevicesPage {
         };
         let tried = at(&product, "tested_in");
         let untested = !tried.truthy();
-        let untried = steelmc_devices::definitions::Covered { family: &family, product: &product }.untried();
+        let untried = Covers { family: &family, product: &product }.untried();
         let tried = if tried.truthy() && untried.is_empty() {
             format!("Every setting here was tried on a real one, and worked ({}). ", tried.py_str())
         } else if tried.truthy() {
@@ -249,6 +264,34 @@ impl DevicesPage {
             self.status.say("Say what to set it to first.", "bad");
             return;
         }
+        let saves = self.covering(&pid).is_some_and(|(_, family, product)| Covers { family, product }.saves(&name));
+        let change = Change { pid, name, value, typed };
+        if !saves {
+            self.set_now(change);
+            return;
+        }
+        let question = Question {
+            title: "Save to device",
+            text: format!(
+                "This device saves a new {} to its memory at once, with everything else set on it now. Go on?",
+                change.name
+            ),
+            yes: "Set and save",
+            then: Then::Set(change),
+        };
+        if let Some(then) = self.confirm.ask(&mut self.asking, question) {
+            self.agreed(then);
+        }
+    }
+
+    pub fn agreed(&mut self, then: Then) {
+        match then {
+            Then::Save(pid) => self.save_now(pid),
+            Then::Set(change) => self.set_now(change),
+        }
+    }
+
+    fn set_now(&mut self, Change { pid, name, value, typed }: Change) {
         self.submit(move |gear| {
             let sent = gear.set(&pid, &name, value.as_deref());
             Box::new(move |page: &mut DevicesPage| match sent {
@@ -279,10 +322,10 @@ impl DevicesPage {
             title: "Save to device",
             text: "Write the current settings to the device's memory, so they last after it loses power?".to_owned(),
             yes: "Save",
-            then: pid.clone(),
+            then: Then::Save(pid.clone()),
         };
-        if let Some(pid) = self.confirm.ask(&mut self.asking, question) {
-            self.save_now(pid);
+        if let Some(then) = self.confirm.ask(&mut self.asking, question) {
+            self.agreed(then);
         }
     }
 

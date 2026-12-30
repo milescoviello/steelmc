@@ -1,6 +1,6 @@
 use crate::check::{self, Owner};
-use crate::definitions::{Covered, DEDICATED, Definitions, catalog};
-use crate::encode::button_actions;
+use crate::definitions::{Covered, DEDICATED, Definitions, catalog, saves_itself};
+use crate::encode::{button_actions, frames};
 use crate::gear::{Gear, remembered};
 use crate::polling;
 use crate::scan::{Found, describe, interfaces, probe_report, report, report_url, report_url_with, scan};
@@ -71,6 +71,8 @@ enum Command {
         setting: String,
         #[arg(allow_negative_numbers = true)]
         value: Option<String>,
+        #[arg(long, help = "don't ask before a setting that the device saves at once")]
+        yes: bool,
     },
     #[command(hide = true)]
     UdevRules,
@@ -163,7 +165,8 @@ pub fn describe_setting(name: &str, s: &Json) -> String {
         "zones" => format!("one colour, or {} colours comma separated, one per zone", field("zones")),
         _ => "not supported yet".to_owned(),
     };
-    format!("  {name:22} {}: {values}", field("label"))
+    let saved = if saves_itself(s) { "; the device saves it at once" } else { "" };
+    format!("  {name:22} {}: {values}{saved}", field("label"))
 }
 
 fn covered<'a>(definitions: &'a Definitions, id: &str) -> Result<(String, Covered<'a>), Error> {
@@ -299,6 +302,33 @@ fn show<T: Transport>(
     Ok(())
 }
 
+fn agreed(
+    command: &Command,
+    definitions: &Definitions,
+    err: &mut dyn Write,
+    input: &mut dyn BufRead,
+) -> Result<(), Error> {
+    let Command::Set { id, setting, value, yes: false } = command else { return Ok(()) };
+    let (_, covered) = covered(definitions, id)?;
+    let Some(spec) = covered.family.get("settings").and_then(|s| s.get(setting)).filter(|s| saves_itself(s)) else {
+        return Ok(());
+    };
+    frames(spec, value.as_deref())?;
+    let _ = write!(
+        err,
+        "The {} saves a new {setting} to its memory at once, with everything else set on it now. Go on? [y/N] ",
+        covered.name()
+    );
+    let _ = err.flush();
+    let mut answer = String::new();
+    let read = input.read_line(&mut answer).is_ok();
+    if read && answer.trim().to_lowercase().starts_with('y') {
+        Ok(())
+    } else {
+        Err(Error::Message("nothing was sent.".to_owned()))
+    }
+}
+
 fn gear_command<T: Transport>(
     command: &Command,
     json: bool,
@@ -322,7 +352,9 @@ fn gear_command<T: Transport>(
         Command::Show { .. } => show(out, json, &mut gear, &pid, covered, system),
         Command::Set { setting, value, .. } => {
             let sent = gear.set(setting, value.as_deref())?;
-            let keep = if gear.has_save() {
+            let keep = if covered.saves(setting) {
+                " The device saved it, with everything else set on it now."
+            } else if gear.has_save() {
                 " It lasts until the device loses power. steelmc-devices save keeps it."
             } else {
                 ""
@@ -541,7 +573,9 @@ pub fn main_with<T: Transport>(
         }
         Some(
             command @ (Command::Settings { .. } | Command::Show { .. } | Command::Save { .. } | Command::Set { .. }),
-        ) => match gear_command(command, args.json, &definitions, system, open, pause, out) {
+        ) => match agreed(command, &definitions, err, input)
+            .and_then(|()| gear_command(command, args.json, &definitions, system, open, pause, out))
+        {
             Ok(()) => 0,
             Err(e) => {
                 let _ = writeln!(err, "steelmc-devices: {e}");
