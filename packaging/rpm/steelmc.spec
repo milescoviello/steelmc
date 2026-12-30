@@ -2,7 +2,7 @@
 %global debug_package %{nil}
 
 Name:           steelmc
-Version:        0.1.5
+Version:        0.1.6
 Release:        1%{?dist}
 Summary:        Configure SteelSeries mice, keyboards, headsets and more
 

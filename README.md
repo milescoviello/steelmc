@@ -124,6 +124,8 @@ Experimental means the commands come from the device's own firmware or from how 
 
 **Your device on its own tab.** The Mouse, Keyboard and Headset tabs show the one you have. With two of a kind, pick one at the top.
 
+![A Rival 3 on the Mouse tab, with a list to pick another mouse](docs/own-device.png)
+
 **Other devices.** Everything SteelSeries that's plugged in, with a control for each setting. **Test this device** tries them one at a time with you watching, puts each back, and ends with a report to send.
 
 ![A Rival 3's settings](docs/devices.png)
