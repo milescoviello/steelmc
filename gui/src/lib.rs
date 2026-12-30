@@ -5,6 +5,8 @@ pub mod font;
 pub mod headset;
 pub mod keyboard;
 pub mod layout;
+pub mod legend;
+pub mod lettering;
 pub mod mouse;
 pub mod other;
 pub mod pick;
@@ -21,6 +23,7 @@ use headset::{HeadsetDevice, HeadsetPage};
 use keyboard::KeyboardPage;
 use keyboard::device::KeyboardDevice;
 use keyboard::screen::Screen;
+use lettering::{Desktop, Lettering};
 use mouse::{MouseDevice, MousePage};
 use other::{DevicesPage, GearDevices};
 use runner::Runner;
@@ -44,6 +47,7 @@ pub struct Devices {
     pub remembered: Box<dyn Fn(&str) -> steelmc_common::Json>,
     pub updates: Box<dyn update::Updates>,
     pub tray: Box<dyn tray::BatteryTray>,
+    pub desktop: Desktop,
 }
 
 impl Devices {
@@ -58,6 +62,7 @@ impl Devices {
             remembered: Box::new(other::device::last_set),
             updates: Box::new(update::Releases),
             tray: Box::new(tray::SteelmcTray),
+            desktop: Box::new(steelmc_keymap::Keymap::of_desktop),
         }
     }
 }
@@ -104,6 +109,7 @@ pub struct App {
     pub other: DevicesPage,
     pub update_bar: UpdateBar,
     pub tray: TraySwitch,
+    pub lettering: Lettering,
     pub tab: Tab,
 }
 
@@ -135,8 +141,10 @@ impl App {
         update_bar.look();
         let mut tray = TraySwitch::new(Runner::thread(devices.tray, wake()));
         tray.look();
+        let mut lettering = Lettering::new(Runner::thread(devices.desktop, wake()));
+        lettering.look();
         let keyboard_drawn = keyboard::view::Drawn::default();
-        App { mouse, keyboard, keyboard_drawn, headset, sound, other, update_bar, tray, tab: Tab::Mouse }
+        App { mouse, keyboard, keyboard_drawn, headset, sound, other, update_bar, tray, lettering, tab: Tab::Mouse }
     }
 
     fn tabs(&mut self, ui: &mut egui::Ui, top: f32) {
@@ -167,6 +175,13 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        if ctx.input(|i| i.events.contains(&egui::Event::WindowFocused(true))) {
+            self.lettering.look();
+        }
+        if let Some(legend) = self.lettering.changed(ctx) {
+            self.mouse.relabel(&legend);
+            self.keyboard.relabel(&legend);
+        }
         CentralPanel::default().frame(Frame::new().fill(CHASSIS)).show(ctx, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             let top = self.update_bar.show_height(ui);

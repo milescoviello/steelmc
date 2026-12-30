@@ -1,5 +1,5 @@
 use super::device::Call;
-use super::plate::{DEPTHS, key_label};
+use super::plate::DEPTHS;
 use super::words::{EFFECTS, FEATURES};
 use super::{KeyboardPage, NameAsk, Then};
 use crate::ask::Question;
@@ -53,14 +53,15 @@ impl KeyboardPage {
     /// Clicking rapid tap's box has flipped it already.
     pub fn apply_rapid_tap(&mut self) {
         let (on, pairs) = (self.rapid_tap, self.rapid_pairs.replace(',', " "));
-        let pairs: Vec<String> = pairs.split_whitespace().map(str::to_owned).collect();
+        let typed: Vec<&str> = pairs.split_whitespace().collect();
+        let pairs: Vec<String> = typed.iter().map(|p| self.read_pair(p)).collect();
         if on && pairs.is_empty() {
             self.rapid_tap = false;
             self.status.say("Rapid tap needs a pair of keys, like A/D.", "bad");
             return;
         }
         let message = if on {
-            format!("Rapid tap on for {}: the last one pressed wins.", pairs.join(" "))
+            format!("Rapid tap on for {}: the last one pressed wins.", typed.join(" "))
         } else {
             "Rapid tap off.".to_owned()
         };
@@ -150,7 +151,7 @@ impl KeyboardPage {
             let read = keyboard.call(&Call::Report(name));
             Box::new(move |page: &mut KeyboardPage| {
                 page.report = match read {
-                    Ok(text) => text,
+                    Ok(text) => page.named_in(&text),
                     Err(e) => e.to_string(),
                 };
             })
@@ -176,14 +177,15 @@ impl KeyboardPage {
             self.status.say("Say what the shortcut should do first.", "bad");
             return;
         }
+        let value = if kind == "keys" { self.board.legend.read_action(&value) } else { value };
         self.shortcut_value.clear();
-        let message = format!("Saved the shortcut on {}.", key_label(&key));
+        let message = format!("Saved the shortcut on {}.", self.board.legend.label(&key));
         self.apply(Call::AddShortcut(key, kind, value), message);
     }
 
     pub fn remove_shortcut(&mut self) {
         if let Some(key) = self.shortcut_target() {
-            let message = format!("Removed the shortcut on {}.", key_label(&key));
+            let message = format!("Removed the shortcut on {}.", self.board.legend.label(&key));
             self.apply(Call::RemoveShortcut(key), message);
         }
     }

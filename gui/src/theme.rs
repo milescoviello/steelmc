@@ -1,6 +1,4 @@
-//! The look: a dark machined chassis, recessed wells and keycap buttons, the same on every desktop. Text uses the
-//! desktop's own sans-serif font, found the way the rest of the desktop finds it (fontconfig).
-
+use eframe::egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
 use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, TextStyle};
 use std::sync::{Arc, OnceLock};
 
@@ -18,7 +16,6 @@ pub const LIGHT: Color32 = rgb(0x004d_5156);
 pub const TEXT: Color32 = rgb(0x00ec_eef0);
 pub const MUTED: Color32 = rgb(0x00a6_abb1);
 pub const ACCENT: Color32 = rgb(0x0054_80ff);
-/// A key on its way down, before it fires.
 pub const ACCENT_DIM: Color32 = rgb(0x0037_509f);
 pub const WARN: Color32 = rgb(0x00e3_a53a);
 pub const BAD: Color32 = rgb(0x00f4_806b);
@@ -39,7 +36,6 @@ fn body_pt() -> f32 {
     *BODY_PT.get().unwrap_or(&10.0)
 }
 
-/// The desktop's text size, and a point and a point and a half smaller for keycaps.
 pub fn body_size() -> f32 {
     body_pt() * PX_PER_PT
 }
@@ -64,7 +60,6 @@ pub fn body_font() -> FontId {
     FontId::proportional(body_size())
 }
 
-/// Fonts, text sizes and colours for the whole app.
 pub fn apply(ctx: &egui::Context) {
     let (family, points) = crate::font::desktop_font();
     BODY_PT.get_or_init(|| points);
@@ -119,8 +114,14 @@ fn style(style: &mut egui::Style) {
     v.widgets.open = v.widgets.active;
 }
 
-/// The characters the app shows beyond the usual letters: arrows and the ellipsis, as hex for fontconfig.
 const SYMBOLS: &str = "2026 2190 2191 2192 2193";
+
+pub fn add_letters(ctx: &egui::Context, font: crate::font::Font) {
+    let data = FontData { index: font.index, ..FontData::from_owned(font.bytes) };
+    let last = |family| InsertFontFamily { family, priority: FontPriority::Lowest };
+    let families = vec![last(FontFamily::Proportional), last(FontFamily::Name("bold".into()))];
+    ctx.add_font(FontInsert::new(&font.path, data, families));
+}
 
 /// The desktop's font, regular and semibold, ahead of egui's own fonts (which still cover any glyph they lack).
 fn fonts(desktop: &str) -> FontDefinitions {

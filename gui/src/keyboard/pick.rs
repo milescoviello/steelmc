@@ -1,6 +1,6 @@
 use super::KeyboardPage;
 use super::load::depth_index;
-use super::plate::{DEPTHS, key_label};
+use super::plate::DEPTHS;
 use super::words::{SHORTCUT_KINDS, SHORTCUT_TAKEN, shortcut_label};
 use crate::text::plural;
 use crate::widgets::number::Spin;
@@ -50,7 +50,7 @@ impl KeyboardPage {
         let chosen = self.selected_keys();
         self.selection_label = match chosen.len() {
             0 => "Pick keys to change".to_owned(),
-            1..=6 => format!("Picked {}", chosen.iter().map(|n| key_label(n)).collect::<Vec<_>>().join(" ")),
+            1..=6 => format!("Picked {}", self.board.legend.labels(chosen.iter().map(String::as_str))),
             n => format!("{n} keys picked"),
         };
         self.pick_enabled = !chosen.is_empty();
@@ -101,8 +101,8 @@ impl KeyboardPage {
     fn show_shortcut_key(&mut self) {
         let (chosen, target) = (self.selected_keys(), self.shortcut_target());
         self.shortcut_key = match (&target, chosen.as_slice()) {
-            (Some(target), _) => shortcut_label(target),
-            (None, [one]) => format!("{} is the keyboard's own", key_label(one)),
+            (Some(target), _) => shortcut_label(target, &self.board.legend),
+            (None, [one]) => format!("{} is the keyboard's own", self.board.legend.label(one)),
             _ => "Pick one key".to_owned(),
         };
         self.shortcut_save_enabled = target.is_some();

@@ -79,10 +79,7 @@ impl KeyboardPage {
         self.app_rules = data["app_rules"].clone();
         self.apps_on = jobs.iter().any(|j| j.on && j.program() == "auto");
         self.show_app_rules();
-        let mut listed: Vec<(&String, &Value)> = self.shortcuts.iter().collect();
-        listed.sort_by(|a, b| a.0.cmp(b.0));
-        self.shortcut_list =
-            listed.iter().map(|(k, v)| format!("{}: {}", shortcut_label(k), py_text(v))).collect::<Vec<_>>().join("\n");
+        self.show_shortcuts();
         self.selection_changed();
         if info["changes"] == "experimental" {
             let model = info["model"].as_str().unwrap_or("keyboard");
@@ -105,6 +102,13 @@ impl KeyboardPage {
         } else if self.status.text.is_empty() {
             self.status.say("Changes apply right away. Save to keep them after a replug.", "");
         }
+    }
+
+    pub(super) fn show_shortcuts(&mut self) {
+        let mut listed: Vec<(&String, &Value)> = self.shortcuts.iter().collect();
+        listed.sort_by(|a, b| a.0.cmp(b.0));
+        let line = |(k, v): (&String, &Value)| format!("{}: {}", shortcut_label(k, &self.board.legend), py_text(v));
+        self.shortcut_list = listed.into_iter().map(line).collect::<Vec<_>>().join("\n");
     }
 
     fn show_protection(&mut self, protection: &Value) {
@@ -135,11 +139,8 @@ impl KeyboardPage {
         self.rapid_tap = rapid_tap["on"] == true;
         let pairs = rapid_tap["pairs"].as_array().cloned().unwrap_or_default();
         if !pairs.is_empty() {
-            let pair = |p: &Value| {
-                let mode = p["mode"].as_str().unwrap_or("");
-                let base = format!("{}/{}", py_text(&p["a"]), py_text(&p["b"]));
-                if mode == "last" { base } else { format!("{base}:{mode}") }
-            };
+            let pair =
+                |p: &Value| self.show_pair(&py_text(&p["a"]), &py_text(&p["b"]), p["mode"].as_str().unwrap_or(""));
             self.rapid_pairs = pairs.iter().map(pair).collect::<Vec<_>>().join(" ");
         }
     }
@@ -235,13 +236,17 @@ impl KeyboardPage {
         for name in self.board.names() {
             let entry = self.binding_entry(&name, Some(&layer));
             self.board.set_live(&name, entry.is_some());
+            let legend = self.board.legend.clone();
             let cap = self.board.cap_mut(&name);
             if let Some(entry) = entry.filter(Json::truthy) {
                 let default = at(&entry, "default").truthy();
-                cap.set_detail(binding_label(&entry, &layer), None, !default);
+                cap.set_detail(binding_label(&entry, &layer, &legend), None, !default);
                 let action = at(&entry, "action").py_str();
-                let action =
-                    if action.starts_with("builtin:") { "one of the keyboard's own functions" } else { &action };
+                let action = if action.starts_with("builtin:") {
+                    "one of the keyboard's own functions".to_owned()
+                } else {
+                    legend.show_action(&action)
+                };
                 let changed = if default { "" } else { " (changed)" };
                 cap.tip = format!("{when}: {action}{changed}");
             } else {

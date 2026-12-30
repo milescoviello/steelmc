@@ -1,4 +1,4 @@
-use super::plate::key_label;
+use crate::legend::Legend;
 use crate::other::input::at;
 use crate::text::pretty_action;
 use serde_json::Value;
@@ -48,7 +48,6 @@ pub const FEATURES: [(&str, &str, &str); 2] = [
          needs a restart to find it.",
     ),
 ];
-/// Keys the keyboard keeps for its own settings while its SteelSeries key is held.
 pub const SHORTCUT_TAKEN: [&str; 5] = ["Q", "I", "O", "T", "LGUI"];
 pub const SHORTCUT_KINDS: [(&str, &str, &str); 7] = [
     ("Press keys", "keys", "ctrl+c"),
@@ -59,7 +58,6 @@ pub const SHORTCUT_KINDS: [(&str, &str, &str); 7] = [
     ("Brightness up", "brightness+", ""),
     ("Brightness down", "brightness-", ""),
 ];
-/// What the screen can be pinned to: the daemon's own names, in the order its hotkey cycles them.
 pub const SCREEN_MODES: [(&str, &str); 5] = [
     ("Automatic", "auto"),
     ("System stats", "idle"),
@@ -80,8 +78,12 @@ pub fn screen_source(name: &str) -> String {
     SCREEN_SOURCES.iter().find(|(n, _)| *n == name).map_or(name, |(_, s)| *s).to_owned()
 }
 
-pub fn shortcut_label(key: &str) -> String {
-    if key == "SS" { "Tap the SteelSeries key alone".to_owned() } else { format!("SteelSeries + {}", key_label(key)) }
+pub fn shortcut_label(key: &str, legend: &Legend) -> String {
+    if key == "SS" {
+        "Tap the SteelSeries key alone".to_owned()
+    } else {
+        format!("SteelSeries + {}", legend.label(key))
+    }
 }
 
 pub fn control_label(name: &str) -> Option<&'static str> {
@@ -92,7 +94,7 @@ fn text(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
-pub fn binding_label(entry: &Json, layer: &str) -> String {
+pub fn binding_label(entry: &Json, layer: &str, legend: &Legend) -> String {
     let action = at(entry, "action").as_str().unwrap_or("");
     if at(entry, "default").truthy() && (layer == "base" || action == "none") {
         return String::new();
@@ -106,7 +108,7 @@ pub fn binding_label(entry: &Json, layer: &str) -> String {
     if let Some(media) = action.strip_prefix("media:") {
         return CAP_MEDIA.iter().find(|(m, _)| *m == media).map_or(media, |(_, label)| *label).to_owned();
     }
-    let label = pretty_action(action);
+    let label = pretty_action(action, legend);
     label.strip_prefix("Key ").map_or(label.clone(), str::to_owned)
 }
 
@@ -144,8 +146,8 @@ impl Job {
     }
 }
 
-/// `(\S+)\s+(on|off)\s+(.*?)\s+\((.*)\)`, matched the way Python's regex engine does: the gap before the command
-/// as long as it can be, the command as short as it can be.
+/// A recorded case splits a line the way Python's `(\S+)\s+(on|off)\s+(.*?)\s+\((.*)\)` does, the first gap greedy and
+/// the command not.
 fn job(line: &str) -> Option<Job> {
     let name_end = line.find(char::is_whitespace)?;
     let (name, rest) = line.split_at(name_end);

@@ -98,7 +98,7 @@ Experimental means the commands come from the device's own firmware or from how 
 
 ## The app
 
-**Keyboard.** Each key shows where it fires, and fills as you press it. Click keys or drag a box around them to set their actuation, rapid trigger or protection. Under Bindings, click a key, the wheel or the button under it to change what it does: normally, while the SteelSeries key is held, or on a deeper press. Bindings live on the keyboard, so they work on any computer.
+**Keyboard.** Each key shows where it fires, and fills as you press it. Click keys or drag a box around them to set their actuation, rapid trigger or protection. Under Bindings, click a key, the wheel or the button under it to change what it does: normally, while the SteelSeries key is held, or on a deeper press. Bindings live on the keyboard, so they work on any computer. Keys are named as in your desktop's keyboard layout, in any language.
 
 ![Rebinding Caps Lock to Esc](docs/bindings.png)
 

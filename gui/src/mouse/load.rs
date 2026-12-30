@@ -1,4 +1,5 @@
 use super::MousePage;
+use crate::legend::Legend;
 use crate::other::ON_OTHER_DEVICES;
 use crate::text::{pretty_action, timer_label};
 use aerox::Error;
@@ -90,17 +91,24 @@ impl MousePage {
     }
 
     pub(super) fn show_buttons(&mut self, buttons: &Value) {
-        self.buttons.clear();
-        for b in buttons.as_array().into_iter().flatten() {
-            let name = b["name"].as_str().unwrap_or("").to_owned();
-            let action = b["action"].as_str().unwrap_or("");
-            let default = flag(&b["default"]);
-            self.cap_mut(&name).set_detail(pretty_action(action), None, !default);
-            self.buttons.insert(name, b.clone());
+        let named = buttons.as_array().into_iter().flatten();
+        self.buttons = named.map(|b| (b["name"].as_str().unwrap_or("").to_owned(), b.clone())).collect();
+        self.show_actions();
+    }
+
+    fn show_actions(&mut self) {
+        for (name, b) in self.buttons.clone() {
+            let action = pretty_action(b["action"].as_str().unwrap_or(""), &self.picker.legend);
+            self.cap_mut(&name).set_detail(action, None, !flag(&b["default"]));
         }
         if let Some(name) = self.selected.clone() {
             self.select_button(&name);
         }
+    }
+
+    pub fn relabel(&mut self, legend: &Legend) {
+        self.picker.relabel(legend);
+        self.show_actions();
     }
 
     pub(super) fn set_battery(&mut self, battery: &Value) {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+The app speaks the layout of your keyboard.
+
+**New**
+
+- **Keys are named as your keyboard layout names them**, whichever it is: a German keyboard shows Z, Y, Ä, Ö and Ü where they are, and a Russian or Hebrew one its own letters. What you type follows it too, so `ctrl+z` for a button or a key, `W/S` for rapid tap and the controller's rules mean the keys you see. The app asks the desktop for the layout, and takes the first if there are several. The command line still uses US names.
+
 ## 0.1.5
 
 Setups that switch with the app in front get a window of their own. A mouse or headset that's off no longer shows as full or starting up.

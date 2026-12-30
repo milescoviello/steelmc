@@ -1,7 +1,7 @@
 use super::device::Call;
-use super::plate::key_label;
 use super::words::{BIND_LAYERS, binding_changes, control_label};
 use super::{Changed, KeyboardPage};
+use crate::legend::Legend;
 use crate::other::input::at;
 use crate::text::pretty_action;
 use steelmc_common::Json;
@@ -11,11 +11,11 @@ fn lower_first(text: &str) -> String {
     chars.next().map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
 
-fn shown_action(action: &str) -> String {
+fn shown_action(action: &str, legend: &Legend) -> String {
     if action.starts_with("builtin:") {
         return "one of the keyboard's own functions".to_owned();
     }
-    let label = pretty_action(action);
+    let label = pretty_action(action, legend);
     label.strip_prefix("Key ").map_or(label.clone(), str::to_owned)
 }
 
@@ -24,11 +24,15 @@ impl KeyboardPage {
         self.bind_control.clone().map_or_else(|| self.selected_keys(), |control| vec![control])
     }
 
-    pub(super) fn target_label(names: &[String]) -> String {
+    fn name_of(&self, key: &str) -> String {
+        control_label(key).map_or_else(|| self.board.legend.label(key), str::to_owned)
+    }
+
+    fn target_label(&self, names: &[String]) -> String {
         if names.len() > 6 {
             return format!("{} keys", names.len());
         }
-        names.iter().map(|n| control_label(n).map_or_else(|| key_label(n), str::to_owned)).collect::<Vec<_>>().join(" ")
+        names.iter().map(|n| self.name_of(n)).collect::<Vec<_>>().join(" ")
     }
 
     fn when(&self) -> String {
@@ -52,7 +56,7 @@ impl KeyboardPage {
         if missing.is_empty() {
             return None;
         }
-        let label = Self::target_label(&missing);
+        let label = self.target_label(&missing);
         Some(if layer == "deep" {
             format!("{label} can't do anything on a deeper press: no sensor.")
         } else {
@@ -66,7 +70,7 @@ impl KeyboardPage {
         self.bind_title = if names.is_empty() {
             "Pick a key to rebind".to_owned()
         } else {
-            format!("{}, {}", Self::target_label(&names), self.when())
+            format!("{}, {}", self.target_label(&names), self.when())
         };
         let ok = !names.is_empty() && refusal.is_none() && self.bindings.as_ref().is_some_and(Json::truthy);
         self.bind_apply_enabled = ok;
@@ -124,8 +128,8 @@ impl KeyboardPage {
             changed
                 .iter()
                 .map(|(key, entry)| {
-                    let name = control_label(key).map_or_else(|| key_label(key), str::to_owned);
-                    let text = format!("{name}: {}", shown_action(&at(entry, "action").py_str()));
+                    let name = self.name_of(key);
+                    let text = format!("{name}: {}", shown_action(&at(entry, "action").py_str(), &self.board.legend));
                     Changed { text, remove: Some((key.clone(), name, layer.clone())) }
                 })
                 .collect()
@@ -173,14 +177,14 @@ impl KeyboardPage {
             self.status.say("Say what it should do first.", "bad");
             return;
         }
-        let message = format!("{} now does {}.", Self::target_label(&names), pretty_action(&action));
+        let message = format!("{} now does {}.", self.target_label(&names), pretty_action(&action, &self.board.legend));
         self.apply(Call::Bind(names, action, layer), message);
     }
 
     pub fn reset_binding(&mut self) {
         let (names, layer) = (self.bind_targets(), self.bind_layer_name());
         if !names.is_empty() && self.bind_refusal(&names).is_none() {
-            let message = format!("{} is back to normal.", Self::target_label(&names));
+            let message = format!("{} is back to normal.", self.target_label(&names));
             self.apply(Call::Bind(names, "default".to_owned(), layer), message);
         }
     }
@@ -191,7 +195,7 @@ impl KeyboardPage {
             return;
         }
         let where_ = if mm == 0.0 { "the bottom".to_owned() } else { format!("{mm:.1} mm") };
-        let message = format!("The deeper press on {} starts at {where_}.", Self::target_label(&names));
+        let message = format!("The deeper press on {} starts at {where_}.", self.target_label(&names));
         self.apply(Call::SetDeep(names, mm), message);
     }
 

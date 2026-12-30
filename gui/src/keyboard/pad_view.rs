@@ -1,10 +1,6 @@
-//! The Controller window on screen: the keyboard to pick keys on, what they can be, the setup as it is, and how it
-//! responds.
-
 use super::KeyboardPage;
 use super::controller::controller_label;
-use super::pad::{CLEAR_ALL, CURVE, DEADZONE, EVERY_KEY, FULL, LAYOUTS, Pad, PadAction};
-use super::plate::key_label;
+use super::pad::{CLEAR_ALL, CURVE, DEADZONE, EVERY_KEY, FULL, LAYOUTS, Pad, PadAction, quick_label};
 use super::view_plate::{plate_size, show_board};
 use crate::layout::at;
 use crate::theme::CHASSIS;
@@ -18,7 +14,6 @@ use eframe::egui::{
     CentralPanel, Context, Frame, Rect, ScrollArea, TextEdit, Ui, ViewportBuilder, ViewportId, pos2, vec2,
 };
 
-/// What the picked keys can be, grouped as on a pad.
 const ROLE_GROUPS: [(&str, &[(&str, &str)]); 8] = [
     ("Left stick", &[("\u{2191}", "ly-"), ("\u{2193}", "ly+"), ("\u{2190}", "lx-"), ("\u{2192}", "lx+")]),
     ("Right stick", &[("\u{2191}", "ry-"), ("\u{2193}", "ry+"), ("\u{2190}", "rx-"), ("\u{2192}", "rx+")]),
@@ -37,7 +32,6 @@ const RULES_TIP: &str = "One KEY=OUTPUT per line, as apex-analog map takes them.
                          axis:64, and axis:N+ with axis:N- for two keys sharing one. # starts a comment.";
 
 impl KeyboardPage {
-    /// The Controller window, while it's open.
     pub fn show_controller(&mut self, ctx: &Context) {
         if !self.pad.as_ref().is_some_and(|p| p.shown) {
             return;
@@ -62,7 +56,6 @@ impl KeyboardPage {
     }
 }
 
-/// The window's contents filling `ui`; what was pressed goes in `actions`.
 pub fn window(ui: &mut Ui, pad: &mut Pad, actions: &mut Vec<PadAction>) {
     let r = ui.max_rect();
     let area = Rect::from_min_max(r.min + vec2(14.0, 12.0), r.max - vec2(14.0, 12.0));
@@ -146,7 +139,7 @@ fn setup(ui: &mut Ui, pad: &mut Pad, actions: &mut Vec<PadAction>) {
         line(ui, 30.0, |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             for name in pair {
-                if Button::new(name).min_width(half).show(ui).clicked() {
+                if Button::new(&quick_label(name, &pad.board.legend)).min_width(half).show(ui).clicked() {
                     actions.push(PadAction::Quick((*name).to_owned()));
                 }
             }
@@ -157,7 +150,8 @@ fn setup(ui: &mut Ui, pad: &mut Pad, actions: &mut Vec<PadAction>) {
     ScrollArea::vertical().min_scrolled_height(200.0).show(ui, |ui| {
         for (key, does) in pad.table.clone() {
             line(ui, 30.0, |ui| {
-                let picked = ui.add(eframe::egui::Label::new(key_label(&key)).sense(eframe::egui::Sense::click()));
+                let picked =
+                    ui.add(eframe::egui::Label::new(pad.board.legend.label(&key)).sense(eframe::egui::Sense::click()));
                 muted(ui, &does);
                 if picked.clicked() {
                     pad.board.pick_only(std::slice::from_ref(&key));
@@ -210,7 +204,9 @@ fn settings(ui: &mut Ui, pad: &mut Pad, actions: &mut Vec<PadAction>) {
     }
     muted(ui, "Rules, for typing it all at once");
     let width = ui.available_width();
-    let hint = eframe::egui::RichText::new("W=ly-\nS=ly+\nLSHIFT=axis:1+\nLCTRL=axis:1-").color(crate::theme::OFF_TEXT);
+    let [up, down] = ["W", "S"].map(|key| pad.board.legend.label(key));
+    let hint = format!("{up}=ly-\n{down}=ly+\nLSHIFT=axis:1+\nLCTRL=axis:1-");
+    let hint = eframe::egui::RichText::new(hint).color(crate::theme::OFF_TEXT);
     let rules = TextEdit::multiline(&mut pad.rules)
         .hint_text(hint)
         .frame(false)
@@ -224,7 +220,6 @@ fn settings(ui: &mut Ui, pad: &mut Pad, actions: &mut Vec<PadAction>) {
     }
 }
 
-/// A button at the right end of its own row; true when clicked.
 fn right_button(ui: &mut Ui, text: &str) -> bool {
     line(ui, 30.0, |ui| {
         ui.with_layout(eframe::egui::Layout::right_to_left(eframe::egui::Align::Center), |ui| {
@@ -234,7 +229,6 @@ fn right_button(ui: &mut Ui, text: &str) -> bool {
     })
 }
 
-/// The table's header: Key, then what it does.
 fn table_header(ui: &mut Ui) {
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), 24.0));
     crate::widgets::paint::fill(ui.painter(), rect, crate::theme::CAP);
