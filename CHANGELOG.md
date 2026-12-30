@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
+
+Setups that switch with the app in front get a window of their own. A mouse or headset that's off no longer shows as full or starting up.
 
 **New**
 
