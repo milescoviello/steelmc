@@ -33,7 +33,7 @@ pub enum Detail {
     Nothing,
     Elsewhere { title: String, note: String },
     Unsupported { title: String },
-    Settings { title: String, pid: String, warning: String, can_read: bool, can_save: bool },
+    Settings { title: String, pid: String, warning: String, untested: bool, can_read: bool, can_save: bool },
 }
 
 pub const ON_OTHER_DEVICES: &str = "Its settings are on the Other devices tab.";
@@ -180,6 +180,7 @@ impl DevicesPage {
             return;
         };
         let tried = at(&product, "tested_in");
+        let untested = !tried.truthy();
         let untried = steelmc_devices::definitions::Covered { family: &family, product: &product }.untried();
         let tried = if tried.truthy() && untried.is_empty() {
             format!("Every setting here was tried on a real one, and worked ({}). ", tried.py_str())
@@ -202,7 +203,7 @@ impl DevicesPage {
         let can_save = at(&family, "save").truthy();
         let last = (self.remembered)(&pid);
         self.inputs = input::settings(&family, &last);
-        self.detail = Detail::Settings { title, pid, warning: tried + &checked, can_read, can_save };
+        self.detail = Detail::Settings { title, pid, warning: tried + &checked, untested, can_read, can_save };
     }
 
     pub fn apply(&mut self, index: usize) {

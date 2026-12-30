@@ -2,6 +2,7 @@
 
 mod support;
 
+use eframe::egui::{self, Event, Modifiers, PointerButton, Pos2, Rect};
 use serde_json::{Map, Value, json};
 use std::sync::{Arc, Mutex};
 use steelmc_app::ask::Confirm;
@@ -442,4 +443,34 @@ fn a_setting_the_device_refuses_is_marked_failed_and_the_check_goes_on() {
     let guided = page.guided.as_ref().unwrap();
     assert_eq!(guided.outcomes[1].1, Outcome::Failed("The Rival 3 didn't answer.".into()));
     assert_eq!(guided.stage, Stage::Offer(2));
+}
+
+fn click(page: &mut DevicesPage, ctx: &egui::Context, pos: Pos2) {
+    let screen = Rect::from_min_size(Pos2::ZERO, egui::vec2(1285.0, 900.0));
+    let button =
+        |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    for event in [Event::PointerMoved(pos), button(true), button(false)] {
+        let input = egui::RawInput { screen_rect: Some(screen), events: vec![event], ..Default::default() };
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().frame(egui::Frame::new()).show(ctx, |ui| page.show(ui));
+        });
+        page.pump();
+    }
+}
+
+#[test]
+fn a_device_nobody_has_tried_offers_its_test_right_under_saying_so() {
+    let (mut page, _) = rival_shown();
+    assert!(matches!(&page.detail, Detail::Settings { untested: true, .. }));
+    let ctx = egui::Context::default();
+    steelmc_app::theme::apply(&ctx);
+    let started_at = (60..250).step_by(6).find(|&down| {
+        click(&mut page, &ctx, Pos2::new(440.0, down as f32));
+        page.guided.is_some()
+    });
+    assert!(started_at.is_some_and(|down| down < 180), "{started_at:?}");
+
+    let tested = page.found.iter().find(|f| at(f, "id").py_str() == "1038:1630").cloned();
+    page.show_device(Some(tested.expect("the recording has one")));
+    assert!(matches!(&page.detail, Detail::Settings { untested: false, .. }));
 }

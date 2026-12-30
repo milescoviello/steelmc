@@ -1,5 +1,3 @@
-//! The other devices page on screen: what's plugged in on the left, the picked one's settings on the right.
-
 use super::input::{Input, Setting};
 use super::{Detail, DevicesPage, name_of};
 use crate::layout::{at, page_rect, rows_with};
@@ -12,7 +10,8 @@ use eframe::egui::{Align, Layout, Rect, Ui, pos2, vec2};
 
 const REPORT_TIP: &str = "Opens a GitHub issue in your browser with what Linux knows about this device filled in. \
                           Nothing is sent until you press Submit there.";
-const CHECK_TIP: &str = "Tries each setting with you watching, one at a time, and puts it back. Nothing is saved to \
+const TEST: &str = "Test this device";
+const TEST_TIP: &str = "Tries each setting with you watching, one at a time, and puts it back. Nothing is saved to \
                          the device. At the end, Report how it went sends the results.";
 
 impl DevicesPage {
@@ -70,20 +69,22 @@ impl DevicesPage {
                 }
             }
             Detail::Settings { title, .. } if self.guided.is_some() => self.check_panel(ui, &title),
-            Detail::Settings { title, warning, can_read, can_save, .. } => {
+            Detail::Settings { title, warning, untested, can_read, can_save, .. } => {
                 heading(ui, &title);
                 note(ui, &warning);
+                if untested {
+                    self.ask_for_a_test(ui);
+                }
                 note(ui, &self.readout.clone());
                 if can_read && Button::new("Read battery and status").show(ui).clicked() {
                     self.read_status();
                 }
                 self.grid(ui);
-                self.report_row(ui, can_save);
+                self.report_row(ui, untested, can_save);
             }
         }
     }
 
-    /// Label, field and button for each setting, the fields lined up in one column.
     fn grid(&mut self, ui: &mut Ui) {
         let font = crate::theme::body_font();
         let labels =
@@ -109,7 +110,16 @@ impl DevicesPage {
         }
     }
 
-    fn report_row(&mut self, ui: &mut Ui, can_save: bool) {
+    fn ask_for_a_test(&mut self, ui: &mut Ui) {
+        line(ui, 30.0, |ui| {
+            if Button::new(TEST).primary().show(ui).on_hover_text(TEST_TIP).clicked() {
+                self.start_check();
+            }
+            muted(ui, "You'd be the first. Each setting is tried while you watch, then put back.");
+        });
+    }
+
+    fn report_row(&mut self, ui: &mut Ui, untested: bool, can_save: bool) {
         let area = ui.max_rect();
         let row = Rect::from_min_max(pos2(area.left(), area.bottom() - 30.0), area.max);
         at(ui, row, |ui| {
@@ -117,7 +127,7 @@ impl DevicesPage {
                 if Button::new("Report how it went").show(ui).on_hover_text(REPORT_TIP).clicked() {
                     self.send_report();
                 }
-                if Button::new("Check each setting").show(ui).on_hover_text(CHECK_TIP).clicked() {
+                if !untested && Button::new(TEST).show(ui).on_hover_text(TEST_TIP).clicked() {
                     self.start_check();
                 }
                 if can_save {

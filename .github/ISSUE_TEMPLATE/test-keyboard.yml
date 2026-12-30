@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **The easiest way:** plug it in, open the app's Other devices tab, pick it and press **Check each setting**. It tries everything one at a time, asks what you see, puts it back, and writes the report for you. `steelmc-devices check` does the same in a terminal. If you did that, you don't need this form.
+        **The easiest way:** plug it in, open the app's Other devices tab, pick it and press **Test this device** (**Check each setting** in 0.1.4 and older). It tries everything one at a time, asks what you see, puts it back, and writes the report for you. `steelmc-devices check` does the same in a terminal. If you did that, you don't need this form.
 
         **To go through it yourself,** use the same tab, or `steelmc-devices settings ID` for the names and `steelmc-devices set ID NAME VALUE` to change one. `steelmc-devices` shows your device's ID.
 
