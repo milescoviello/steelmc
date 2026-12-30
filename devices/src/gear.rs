@@ -1,5 +1,6 @@
 use crate::definitions::Covered;
 use crate::encode::{Value, bytes, frames, strip};
+use crate::scan::{Taken, taken};
 use crate::{Error, System};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -122,6 +123,20 @@ fn lost(e: &io::Error) -> Error {
     Error::Lost(e.to_string())
 }
 
+fn no_node(name: &str, interface: i64, taken: Option<Taken>) -> Error {
+    Error::Message(match taken {
+        Some(Taken::ByProgram) => format!(
+            "Another program has taken the {name}'s control interface ({interface:02x}) from the system. Close it, plug \
+             the device in again and retry."
+        ),
+        Some(Taken::NoDriver) => format!(
+            "The {name} is plugged in, but the system has no driver on its control interface ({interface:02x}). Another \
+             program or its udev rule may have taken it: turn that off, plug the device in again and retry."
+        ),
+        None => format!("The {name} isn't plugged in, or its control interface isn't there."),
+    })
+}
+
 impl<'a, T: Transport> Gear<'a, T> {
     pub fn open(
         pid: &str,
@@ -132,11 +147,9 @@ impl<'a, T: Transport> Gear<'a, T> {
     ) -> Result<Gear<'a, T>, Error> {
         let name = covered.name();
         let number = |key: &str| covered.product.get(key).and_then(Json::as_i64);
-        let node =
-            find_node(&system.hidraw, pid, number("interface").unwrap_or(-1), number("usage_page"), number("usage"))
-                .ok_or_else(|| {
-                    Error::Message(format!("The {name} isn't plugged in, or its control interface isn't there."))
-                })?;
+        let interface = number("interface").unwrap_or(-1);
+        let node = find_node(&system.hidraw, pid, interface, number("usage_page"), number("usage"))
+            .ok_or_else(|| no_node(&name, interface, taken(&system.usb, pid, interface)))?;
         let device = open(&node).map_err(|e| match e {
             OpenError::Permission(node) => Error::Message(format!(
                 "No permission for {}. Run devices/install.sh to add the udev rule.",
