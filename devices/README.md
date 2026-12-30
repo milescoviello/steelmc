@@ -53,6 +53,14 @@ steelmc-devices set 2202 equalizer 2,1,0,0,0,0,0,1,2,3
 steelmc-devices show 2202
 ```
 
+**An Arctis 7 (2019, `1038:12ad`) whose receiver disappears on Linux 7.3 or later.** Several owners report that once the headset is off, its receiver drops off USB until it's plugged in again, and that the kernel's own driver for it is the cause ([ublue-os/bazzite#6411](https://github.com/ublue-os/bazzite/issues/6411)). Nothing in steelmc can bring it back. What they report helps is not loading that driver, then restarting:
+
+```
+echo "blacklist hid_steelseries_arctis" | sudo tee /etc/modprobe.d/arctis7.conf
+```
+
+Sound and the microphone keep working. The desktop no longer shows the headset's battery by itself.
+
 ## Settings for many more keyboards
 
 `families/keyboards.json` covers 37 more Apex keyboards. On the Hall-effect boards (the Apex Pro Mini, Apex Pro TKL 2022 and 2024, and their wireless versions) that's the actuation point, rapid trigger and its sensitivity, and rapid tap, per key or for every key at once, and on the Apex Pro TKL Wireless each key's colour too, held until reset or the keyboard turns off. Others get what their firmware takes: key colours, lighting zones, brightness, the idle dimmer and timeout, which saved config is active, which key opens the SteelSeries layer, the lock key lights, and the polling rate. The wireless boards report their battery.
