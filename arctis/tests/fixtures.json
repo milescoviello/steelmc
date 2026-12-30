@@ -179,7 +179,7 @@
   "status": 0
  },
  {
-  "name": "status-starting",
+  "name": "status-nothing-heard",
   "argv": [
    "status"
   ],
@@ -210,12 +210,12 @@
     "55000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
    ]
   ],
-  "stdout": "The transmitter is starting up. Try again in a moment.\n",
+  "stdout": "Headset: not heard from. Turn it on, or bring it closer. If the transmitter was only just plugged in, try again in a moment.\n",
   "stderr": "",
   "status": 0
  },
  {
-  "name": "status-starting-json",
+  "name": "status-nothing-heard-json",
   "argv": [
    "--json"
   ],

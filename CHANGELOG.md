@@ -13,6 +13,7 @@
 **Fixed**
 
 - `apex-analog auto` says why it can't work and stops, on a desktop that doesn't tell which window is focused or without `kdotool` or `xdotool`. It used to stay on the default rule for ever.
+- The Arctis 9's transmitter was said to be starting up for as long as the headset was off. It says the headset isn't heard from now.
 - Starting `steelmc-tray` twice no longer shows two icons and every notification twice.
 
 **Tried on a real one**

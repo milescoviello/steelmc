@@ -235,7 +235,7 @@ type Shot = (&'static str, fn(&mut App));
 
 const APPS_WINDOW: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(860.0, 560.0) };
 
-const SHOTS: [Shot; 16] = [
+const SHOTS: [Shot; 17] = [
     ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -281,6 +281,7 @@ const SHOTS: [Shot; 16] = [
         }
     }),
     ("headset.png", |app| app.tab = Tab::Headset),
+    ("sample-headset-off.png", |app| app.headset.show_status(&serde_json::json!({"ready": false}))),
     ("sound.png", |app| app.tab = Tab::Sound),
     ("sample-devices.png", |app| app.tab = Tab::Other),
     ("devices.png", |app| {
