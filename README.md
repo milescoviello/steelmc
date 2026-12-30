@@ -1,27 +1,77 @@
 # steelmc
 
-A SteelSeries GG alternative for Linux: set up Apex keyboards, Rival and Aerox mice, and Arctis headsets. Actuation, rapid trigger, DPI, lighting, screens, EQ and ChatMix, from an app or the command line. Not affiliated with SteelSeries.
+**A SteelSeries GG alternative for Linux.** Set up Apex keyboards, Rival and Aerox mice, and Arctis headsets: actuation, rapid trigger, key bindings, DPI, lighting, keyboard screens, EQ and ChatMix, from an app or the command line. No account, no vendor software. Not affiliated with SteelSeries.
 
-Project page: [milescoviello.com/projects/steelmc](https://milescoviello.com/projects/steelmc/)
+![The keyboard page: where each key fires, two keys being pressed, and the keyboard's own screen](docs/keyboard.png)
 
-![The keyboard page, with sample data: a key bound on the SteelSeries layer, and the keyboard's screen mirrored](docs/bindings.png)
+[Install](#install) · [Does it work with mine?](#does-it-work-with-mine) · [The app](#the-app) · [Command line](#command-line) · [Help test your device](#help-test-your-device) · [Project page](https://milescoviello.com/projects/steelmc/)
 
-| Folder | What it is | Device |
-|---|---|---|
-| [`devices`](devices/README.md) | `steelmc-devices`: which SteelSeries devices are plugged in, and settings for 80 more mice, 55 more headsets, 108 more keyboards (71 of them in MSI laptops), 28 MSI lighting devices, 11 mousepads, 2 microphones and 2 speakers: DPI, polling, lighting, buttons, actuation, rapid trigger, sidetone, EQ, battery, ChatMix | Any, and most Rival, Sensei, Prime, Kana, Kinzu and Aerox mice, Apex keyboards, Arctis headsets, QcK Prism pads and Alias mics |
-| [`gui`](gui) | `steelmc`: one window for all of it | All of these |
-| [`audio`](audio/README.md) | `steelmc-audio`: separate Game and Chat outputs balanced by the headset's ChatMix dial, and EQ for the headset's output and mic, through PipeWire | Arctis headsets whose dial needs software mixing, and any output or mic for the EQ |
-| [`tray`](tray) | `steelmc-tray`: each wireless device's battery in the tray, and a notification when one runs low | Wireless mice and headsets |
-| [`aerox`](aerox/README.md) | `aerox`: battery, DPI, polling, sleep, button bindings, lighting | Aerox 9 Wireless mouse |
-| [`arctis`](arctis/README.md) | `arctis`: battery, ChatMix, sidetone, mic gain, EQ, surround and the sleep timer | Arctis 9 Wireless headset |
-| [`apex-analog`](apex-analog/README.md) | `apex-analog`: live key depth, actuation, rapid trigger, rapid tap, key bindings, lighting, shortcuts, and using key depth as analog input | Apex Pro Gen 3 keyboard, and the first Apex Pro and Apex Pro TKL, partly experimental |
-| [`apex-oled`](apex-oled/README.md) | `apex-oled`: the keyboard's screen: system stats, lyrics, notifications, custom frames | Apex Pro Gen 3 keyboard, full size or TKL, and the first Apex Pro; most other Apex keyboards with a screen, experimental |
+## What it does
 
-[DEVICES.md](DEVICES.md) lists every device, with how sure each one is: what was tried on a real one, on which firmware, and when.
+- **Apex keyboards:** where each key fires, rapid trigger, rapid tap and protection. Rebind any key on three layers, right on the keyboard. Lighting effects, and what its screen shows. Turn keys into a game controller.
+- **Rival, Aerox, Sensei and Prime mice:** DPI steps, polling rate, buttons, lighting, sleep timers and battery.
+- **Arctis headsets:** sidetone, mic, EQ, battery and ChatMix. Separate Game and Chat outputs that follow the headset's dial.
+- **And more:** QcK Prism mousepads, Alias microphones, Arena speakers, and the lights in MSI laptops and monitors.
+
+On keyboards and mice, a change lasts until the device is unplugged or turned off, and stays only when you press save.
 
 ## Install
 
-**Any distro:**
+Pick your distro. Once it's added, steelmc updates with the rest of the system.
+
+<details>
+<summary><b>Fedora</b> 43, 44 and 45</summary>
+
+```
+sudo dnf copr enable milescoviello/steelmc
+sudo dnf install steelmc
+```
+</details>
+
+<details>
+<summary><b>Arch</b>, CachyOS and EndeavourOS</summary>
+
+```
+curl -fsSL https://download.opensuse.org/repositories/home:/milescoviello/Arch/x86_64/home_milescoviello_Arch.key | sudo pacman-key --add -
+sudo pacman-key --lsign-key FF84266A1EF58C1CABF75AB545B175AC3400FFF2
+printf '\n[home_milescoviello_Arch]\nServer = https://download.opensuse.org/repositories/home:/milescoviello/Arch/x86_64\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu steelmc
+```
+</details>
+
+<details>
+<summary><b>Ubuntu</b> 26.04</summary>
+
+```
+curl -fsSL https://download.opensuse.org/repositories/home:/milescoviello/xUbuntu_26.04/Release.key | gpg --dearmor | sudo tee /etc/apt/keyrings/steelmc.gpg > /dev/null
+echo 'deb [signed-by=/etc/apt/keyrings/steelmc.gpg] https://download.opensuse.org/repositories/home:/milescoviello/xUbuntu_26.04/ /' | sudo tee /etc/apt/sources.list.d/steelmc.list
+sudo apt update
+sudo apt install steelmc
+```
+</details>
+
+<details>
+<summary><b>Debian</b> 13</summary>
+
+```
+curl -fsSL https://download.opensuse.org/repositories/home:/milescoviello/Debian_13/Release.key | gpg --dearmor | sudo tee /etc/apt/keyrings/steelmc.gpg > /dev/null
+echo 'deb [signed-by=/etc/apt/keyrings/steelmc.gpg] https://download.opensuse.org/repositories/home:/milescoviello/Debian_13/ /' | sudo tee /etc/apt/sources.list.d/steelmc.list
+sudo apt update
+sudo apt install steelmc
+```
+</details>
+
+<details>
+<summary><b>openSUSE</b> Tumbleweed and Leap 16</summary>
+
+```
+sudo zypper addrepo https://download.opensuse.org/repositories/home:/milescoviello/openSUSE_Tumbleweed/home:milescoviello.repo    # Leap: 16.0 instead of openSUSE_Tumbleweed
+sudo zypper refresh
+sudo zypper install steelmc
+```
+</details>
+
+**Any other distro, or an older Debian or Ubuntu:** download a package from the [releases page](https://github.com/milescoviello/steelmc/releases) (.deb, .rpm or Arch, for Intel/AMD and ARM, on anything since 2018), or build it from a clone:
 
 ```
 git clone https://github.com/milescoviello/steelmc
@@ -29,58 +79,65 @@ cd steelmc
 ./install.sh
 ```
 
-It installs anything missing with the distro's own packages (Rust's cargo, which builds everything here, and libjpeg-turbo, FreeType and raqm for the keyboard's screen) on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo, Void and Alpine. It asks for the password once for the udev rules, so the devices open without sudo, and it puts SteelMC in the app menu. Everything is built from the clone, so `git pull` and `./install.sh` update it. `./install.sh --yes` doesn't ask anything, and `./install.sh --systemd` starts the keyboard screen's daemon with a systemd user unit instead of an autostart entry. To install just some tools, run the `install.sh` in their folders.
+`install.sh` works on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo, Void and Alpine. It installs what's missing with the distro's own packages, builds everything, and asks for your password once, so the devices open without sudo. `./install.sh --yes` asks nothing else, and `./install.sh --systemd` starts the keyboard screen's daemon with systemd. To install one tool, run the `install.sh` in its folder.
 
-**Any distro, system-wide:** `make && sudo make install` builds the app and the tools and puts them under `/usr/local`, and `sudo make uninstall` takes them out again. Packagers: `make && make DESTDIR="$pkgdir" PREFIX=/usr install`. [`packaging`](packaging/README.md) has the recipes for the AUR and Fedora's Copr.
+Then open **SteelMC** from the app menu, or run `steelmc`. Replug the device if it doesn't show up straight away.
 
-Everything here is written in Rust and builds with cargo, Rust 1.85 or newer. The app opens on any Wayland or X11 desktop: it draws with OpenGL (EGL on Wayland, GLX on X11) and finds the desktop's font with fontconfig. `apex-oled` loads libjpeg-turbo's TurboJPEG, FreeType and raqm when it runs.
+**Updating:** from a package repository, it updates with the rest of the system. Otherwise run `steelmc-update`, or press Update when the app says a new version is out. It updates steelmc the way it was installed, and checks every download against the release's checksums. The app asks GitHub at most once a day, and `STEELMC_NO_UPDATE_CHECK=1` turns that off.
 
-**Updating:** `steelmc-update` updates steelmc the way it was installed. In a clone, it pulls and runs `install.sh` again. With a package, it gets the newest release's package for the distro and the machine (x86_64 or aarch64), checks it against the release's SHA256SUMS and installs it with the package manager. A copy from a package repository updates with the rest of the system, and `steelmc-git` from the AUR with the AUR helper: it says so instead. After `make install`, it gets the release's source, builds it with `make` and runs `make install` again. `steelmc-update --check` only says whether there's something new. When steelmc came from a package or `make install`, the app also shows a slim line at the top when a new release is out: Update runs `steelmc-update`, and Not now hides it until the next release. The app asks GitHub once a day at most, and `STEELMC_NO_UPDATE_CHECK=1` turns that off.
+## Does it work with mine?
+
+steelmc covers more than 290 SteelSeries devices. [DEVICES.md](DEVICES.md) lists each one, with what was tried on a real one, on which firmware, and when.
+
+| | |
+|---|---|
+| **Tried on a real one** | Apex Pro Gen 3, Apex Pro, Apex Pro TKL Wireless, Aerox 9 Wireless, Rival 5, Arctis 9 Wireless |
+| **Experimental** | 79 more mice, 59 more headsets, 107 more keyboards (71 of them in MSI laptops), 28 MSI lighting devices, 11 mousepads, 2 microphones, 2 speakers |
+
+Experimental means the commands come from the device's own firmware or from how the model is known to work, but nobody has reported trying them yet. The app says so before the first change. With one of these, [you can help](#help-test-your-device).
 
 ## The app
 
-Run `steelmc`, or find SteelMC in the application menu.
+**Keyboard.** Each key shows where it fires, and fills as you press it. Click keys or drag a box around them to set their actuation, rapid trigger or protection. Under Bindings, click a key, the wheel or the button under it to change what it does: normally, while the SteelSeries key is held, or on a deeper press. Bindings live on the keyboard, so they work on any computer.
 
-**Mouse:** rebind any button, set DPI stages, polling rate and sleep time, and change lighting. Changes apply as they are made and last until the mouse powers off. **Save to mouse** keeps them, and **Undo changes** goes back to how things were when the page loaded.
+![Rebinding Caps Lock to Esc](docs/bindings.png)
 
-![The mouse page](docs/real-mouse.png)
+**Controller.** Keys become sticks, triggers, buttons, or axes of their own, up to 64. A toggle key turns it on and off while the SteelSeries key is held.
 
-**Headset:** shows whether the headset is connected, its battery, ChatMix and mic. Set sidetone, mic gain, surround, when it turns itself off, and the EQ, as a preset or ten bands. Save to transmitter keeps them.
+![W, A, S and D picked for a stick](docs/controller.png)
 
-![The headset page, with sample data](docs/headset.png)
+**Mouse.** Rebind any button, and set the DPI steps, polling rate, sleep time and lighting.
 
-**Sound:** makes separate Game and Chat outputs, so a game and a voice chat each have their own volume, set by the headset's ChatMix dial or by a slider. It puts an equalizer on the headset and another on its mic, and says where it all plays. It works through PipeWire and changes nothing on the headset. [`steelmc-audio`](audio/README.md) does the same from the command line.
+![The mouse page](docs/mouse.png)
 
-**Other devices:** lists every SteelSeries device plugged in. For the ones the definitions in `devices/` cover, it reads battery, connection and ChatMix and shows a control for every setting, and says whether its commands were checked against its own firmware. Changes there are experimental. **Check each setting** tries them one at a time with you watching, puts each back, and ends with a report to send, which is how a device moves up in [DEVICES.md](DEVICES.md).
+**Headset.** Battery, ChatMix and mic at a glance. Set sidetone, mic gain, surround, when it turns itself off, and the EQ.
 
-![Another device's settings, with sample data](docs/devices.png)
+![The headset page](docs/headset.png)
 
-**Keyboard:**
-- Each key shows where it fires, fills as it is pressed, and sinks once it passes that point.
-- Drag across keys to pick several, or drag from an empty spot (beside the keys too) to box them, then set their actuation or rapid trigger and its distance.
-- **Rapid tap**: of two keys held together, the last one pressed wins, for clean strafing. Pairs like A/D W/S.
-- The keyboard's screen is mirrored live. The page chooses what it shows, turn it off, or send it a message.
-- **Bindings** rebinds any key on the keyboard itself, numpad and wheel included, so it works with no software running. Click a key, the wheel or the button under it on the picture to pick it. Each key has three layers: normally, while the SteelSeries key is held, and on a deeper press.
-- Keys bound on the SteelSeries layer glow while it's held, like the keyboard's own; pick the glow colour.
-- A lighting effect can reach the Aerox 9 Wireless too (The mouse too): its zones follow the keyboard's left, middle and right. **Your bindings** lists every change with a Remove button.
-- Shortcuts fire while the SteelSeries key is held and another key is pressed. The keys the keyboard keeps for itself light up red while it is held, and can't be used.
-- **Controller…** opens a window that turns keys into a game controller: any stick direction, trigger or button, an axis of their own (up to 64), or two keys sharing one axis. Holding the SteelSeries key and a chosen toggle key turns it off and on, and that key glows to show which.
+**Sound.** Separate Game and Chat outputs, set by the headset's dial or a slider, an equalizer for the headset and one for its mic. It works through PipeWire and changes nothing on the headset.
 
-![The Controller window, with sample data](docs/controller.png)
+![The sound page](docs/sound.png)
 
-![The keyboard page, with sample data](docs/keyboard.png)
+**Other devices.** Everything SteelSeries that's plugged in, with a control for each setting. **Check each setting** tries them one at a time with you watching, puts each back, and ends with a report to send.
 
-![Keys filling live as they're pressed](docs/keyboard-live.png)
+![A Rival 3's settings](docs/devices.png)
 
-![Dragging a box across the keys](docs/real-drag-select.png)
+**Battery in the tray:** `steelmc-tray autostart on` shows each wireless device's battery in the tray from your next login, and says when one gets low.
 
-![The keyboard's screen mirrored in the app](docs/real-screen-mirror.png)
+## Command line
 
-![Keys filling as they're pressed, with the screen's mode menu open](docs/real-live-depth.png)
+Everything the app does, and a good deal more.
 
-The last three are from a slightly older build, where the enlarged screen view was cut off at the sides.
-
-**Battery in the tray:** `steelmc-tray` puts each wireless device's battery in the tray: the Aerox 9 Wireless, the Arctis 9 (its voltage, since it gives no percentage), and any other device whose definition reads its battery. It looks once a minute, and with `notify-send` (libnotify) installed it says so when one falls to 20%, and again at 10%. Clicking it opens SteelMC. `steelmc-tray autostart on` starts it at login, and `steelmc-tray --once` just prints the levels. On a desktop without a tray, the notifications still come.
+| Tool | What it's for |
+|---|---|
+| [`apex-analog`](apex-analog/README.md) | Apex Pro keyboards: key depth, actuation, rapid trigger, bindings, lighting effects, macros, setups that switch by app, lights from games (GameSense), and keys as a controller, mouse or MIDI |
+| [`apex-oled`](apex-oled/README.md) | The keyboard's screen: system stats, lyrics, notifications, video, or anything you draw |
+| [`aerox`](aerox/README.md) | Aerox 9 Wireless |
+| [`arctis`](arctis/README.md) | Arctis 9 Wireless |
+| [`steelmc-devices`](devices/README.md) | Every other device: list them, change settings, check them, make a report |
+| [`steelmc-audio`](audio/README.md) | Game and Chat outputs, and the EQ for the headset and its mic |
+| [`steelmc-tray`](tray) | Batteries in the tray, and a notification when one runs low |
+| `steelmc-update` | Updates steelmc the way it was installed |
 
 ## Help test your device
 
@@ -93,23 +150,14 @@ You can do part of it and add to it later.
 
 ## Safety
 
-These tools come from reading each device's firmware, because commands aren't what they look like: on the mouse, some with the "read" bit set restore defaults and save to flash. Each tool only sends commands whose handlers have been read, and stops on firmware it hasn't seen. Writing to flash always takes an explicit save.
+These tools come from reading each device's firmware, because commands aren't what they look like: on one mouse, some with the "read" bit set restore the defaults and save them. Each tool only sends commands whose handlers have been read, and stops on firmware it hasn't seen. Writing to flash always takes an explicit save. Each tool's README lists every command it can send.
 
-## Size and speed
+## Building and packaging
 
-The release build of the app is 12.4 MB, and each tool 0.8 to 2.5 MB (x86_64; aarch64's are a little smaller). A package with all of them is 10 to 12 MB. They need glibc 2.28 or newer.
+Everything is in Rust, 1.85 or newer. `make && sudo make install` puts it under `/usr/local`, and `sudo make uninstall` takes it out again. Packagers: `make && make DESTDIR="$pkgdir" PREFIX=/usr install`. [`packaging`](packaging/README.md) has the recipes for Arch, Fedora, openSUSE, Debian and Ubuntu.
 
-At rest, with GPU rendering on Wayland, the app uses under 0.1% of a CPU core on the mouse, headset and Other devices pages. On the keyboard page it uses 0.8%: it asks for the keyboard's screen every 400 ms to mirror it. It takes 110 to 175 MB of memory. apex-analog's daemon uses 1.8% of a core with the heatmap lighting and typing recording on ([apex-analog's README](apex-analog/README.md#whats-been-tested)).
+The app opens on any Wayland or X11 desktop: it draws with OpenGL and finds the desktop's font with fontconfig. `apex-oled` loads libjpeg-turbo, FreeType and raqm when it runs. The programs need glibc 2.28 or newer.
 
-## Tests
+**Size and speed:** the app is 12.4 MB, each tool 0.8 to 2.5 MB, and a package with all of them 10 to 12 MB. At rest the app uses under 0.1% of a CPU core, 0.8% on the keyboard page, and 110 to 175 MB of memory. With the heatmap lighting and typing recording on, `apex-analog`'s daemon uses 1.8% of a core.
 
-`./check.sh` runs the Rust workspace's formatting, lints and tests, with no device attached and nothing on screen.
-The tools and the app were ported from Python (#20): each one's tests replay every case recorded from its Python
-version, so the Rust sends the same reports and shows the same output. The Python is gone, and the recordings stay as
-the reference.
-
-```
-cargo test --workspace                  # everything
-cargo test -p steelmc                   # the app: every page, step by step
-cargo test -p apex-analog               # creates virtual input devices if it's allowed to
-```
+**Tests:** `./check.sh` runs formatting, lints and every test, with no device attached and nothing on screen. The pictures here are drawn by `cargo run -p steelmc --example screenshots -- FOLDER`, with sample data.
