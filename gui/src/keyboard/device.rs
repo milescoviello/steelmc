@@ -5,7 +5,7 @@ use super::plate::key_arg;
 use super::words::parse_jobs;
 use serde_json::{Value, json};
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use steelmc_common::{Json, py_g};
@@ -52,6 +52,8 @@ pub enum Call {
     Save,
     Report(String),
     SetController(Value, bool),
+    SetAppRules(Value, bool),
+    OpenWindows,
 }
 
 impl Call {
@@ -80,6 +82,8 @@ impl Call {
             Call::Save => json!(["save"]),
             Call::Report(name) => json!(["report", name]),
             Call::SetController(config, run) => json!(["set_controller", config, run]),
+            Call::SetAppRules(rules, run) => json!(["set_app_rules", rules, run]),
+            Call::OpenWindows => json!(["open_windows"]),
         }
     }
 }
@@ -88,6 +92,7 @@ impl Call {
 pub struct Analog {
     pub exe: Option<PathBuf>,
     pub controller: PathBuf,
+    pub app_rules: PathBuf,
 }
 
 fn on_path(program: &str) -> Option<PathBuf> {
@@ -95,7 +100,7 @@ fn on_path(program: &str) -> Option<PathBuf> {
     std::env::split_paths(&path).map(|dir| dir.join(program)).find(|p| is_program(p))
 }
 
-fn is_program(path: &std::path::Path) -> bool {
+fn is_program(path: &Path) -> bool {
     std::fs::metadata(path)
         .is_ok_and(|m| m.is_file() && std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111 != 0)
 }
@@ -105,7 +110,11 @@ impl Analog {
         let home = std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/bin/apex-analog"));
         let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("apex-analog")));
         let exe = on_path("apex-analog").or_else(|| [home, beside].into_iter().flatten().find(|p| is_program(p)));
-        Analog { exe, controller: controller_path() }
+        Analog {
+            exe,
+            controller: config_file("steelmc/controller.json"),
+            app_rules: config_file("apex-analog/auto.json"),
+        }
     }
 
     fn run(&self, args: &[String], timeout: Duration) -> Result<String, KeyboardError> {
@@ -134,7 +143,7 @@ enum Ran {
     NoStart(std::io::Error),
 }
 
-fn run_for(exe: &std::path::Path, args: &[String], timeout: Duration) -> Result<(bool, String, String), Ran> {
+fn run_for(exe: &Path, args: &[String], timeout: Duration) -> Result<(bool, String, String), Ran> {
     let mut child = Command::new(exe)
         .args(args)
         .stdin(Stdio::null())
@@ -172,16 +181,40 @@ fn key_args(names: &[String]) -> String {
     names.iter().map(|n| key_arg(n)).collect::<Vec<_>>().join(",")
 }
 
-fn kept_controller(path: &std::path::Path) -> Value {
+fn kept_controller(path: &Path) -> Value {
     let kept = std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok());
     controller::from_file(&kept.unwrap_or(Value::Null))
 }
 
-pub fn controller_path() -> PathBuf {
+fn kept_app_rules(path: &Path) -> Value {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return json!({}),
+        Err(e) => return json!({"unreadable": format!("Couldn't read {}: {e}", path.display())}),
+    };
+    match serde_json::from_str::<Value>(&text) {
+        Ok(rules) if rules.is_object() => rules,
+        Ok(_) => json!({"unreadable": format!("{} doesn't hold rules. Fix it or move it away.", path.display())}),
+        Err(e) => {
+            json!({"unreadable": format!("{} has a mistake in it: {e}. Fix it or move it away.", path.display())})
+        }
+    }
+}
+
+fn keep_json(path: &Path, value: &Value) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let unfinished = path.with_extension("json.tmp");
+    std::fs::write(&unfinished, serde_json::to_string_pretty(value).expect("a Value is JSON"))?;
+    std::fs::rename(unfinished, path)
+}
+
+fn config_file(name: &str) -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|d| !d.is_empty())
         .map_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"), PathBuf::from);
-    base.join("steelmc").join("controller.json")
+    base.join(name)
 }
 
 impl Analog {
@@ -203,20 +236,21 @@ impl Analog {
 
     fn set_controller(&self, config: &Value, run: bool) -> Result<String, KeyboardError> {
         let path = &self.controller;
-        let keep =
-            |e: std::io::Error| KeyboardError(format!("Couldn't keep the controller setup in {}: {e}", path.display()));
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder).map_err(keep)?;
-        }
-        let text = serde_json::to_string_pretty(config).expect("a setup is JSON");
-        std::fs::write(path.with_extension("json.tmp"), text).map_err(keep)?;
-        std::fs::rename(path.with_extension("json.tmp"), path).map_err(keep)?;
+        keep_json(path, config)
+            .map_err(|e| KeyboardError(format!("Couldn't keep the controller setup in {}: {e}", path.display())))?;
         let keys = config["keys"].as_object().is_some_and(|k| !k.is_empty());
         if keys && run {
             let argv = controller::controller_args(config);
             return self.run(&argv, Duration::from_secs(25));
         }
         self.run_args(&["off", "map"])
+    }
+
+    fn set_app_rules(&self, rules: &Value, run: bool) -> Result<String, KeyboardError> {
+        let path = &self.app_rules;
+        keep_json(path, rules)
+            .map_err(|e| KeyboardError(format!("Couldn't keep the apps in {}: {e}", path.display())))?;
+        if run { self.run_args(&["auto"]) } else { Ok(String::new()) }
     }
 }
 
@@ -246,7 +280,8 @@ impl KeyboardDevice for Analog {
         let bindings = self.run_args(&["bindings", "--json"]).ok().and_then(|t| Json::parse(&t).ok());
         let data = json!({"info": info, "jobs": jobs, "presets": presets, "shortcuts": shortcuts,
                           "protection": protection,
-                          "controller": kept_controller(&self.controller)});
+                          "controller": kept_controller(&self.controller),
+                          "app_rules": kept_app_rules(&self.app_rules)});
         Ok((data, bindings))
     }
 
@@ -282,6 +317,8 @@ impl KeyboardDevice for Analog {
                 Ok(text.trim().split("\n\n").next().unwrap_or("").to_owned())
             }
             Call::SetController(config, run) => self.set_controller(config, *run),
+            Call::SetAppRules(rules, run) => self.set_app_rules(rules, *run),
+            Call::OpenWindows => self.run_args(&["auto", "--windows"]),
         }
     }
 

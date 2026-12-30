@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**New**
+
+- **Switch by app** on the app's Keyboard tab: pick an open app and the saved setup and lighting it gets, and the keyboard changes when that app comes to the front. Until now this was only a file written by hand, for `apex-analog auto`.
+- A rule for `apex-analog auto` can name the app itself, with `"app"`, and not only a part of its window's title. `apex-analog auto --windows` lists the apps that are open.
+
+**Fixed**
+
+- `apex-analog auto` says why it can't work and stops, on a desktop that doesn't tell which window is focused or without `kdotool` or `xdotool`. It used to stay on the default rule for ever.
+
 **Tried on a real one**
 
 - **The first Apex Pro** (`1038:1610`): its owner reports that the volume wheel, the button under it and where a deeper press starts work too. Moving the SteelSeries layer to another key, its glow colour and how long protection lasts are the only ones left untried.

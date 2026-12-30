@@ -260,18 +260,23 @@ apex-analog preset list
 
 ## Switch by app
 
+In the steelmc app: **Keyboard**, then **Switch by app**. Pick an app that's open, and the setup and lighting it gets. Or write the same rules by hand:
+
 ```
 apex-analog auto --example > ~/.config/apex-analog/auto.json     # then edit it
+apex-analog auto --windows                                       # the apps that are open, for a rule's "app"
 apex-analog auto
 ```
 
-It follows the focused window and applies that app's preset and lighting, and the mouse's and headset's settings too: a rule's `"mouse"` runs `aerox` with it and `"headset"` runs `arctis`, one command or a list, each time that rule takes over.
+It follows the focused window and applies the first rule that fits: `"app"` is the app itself, and `"window"` a part of the window's title. A rule with both needs both. `"default"` is for every other app; without a preset there, the keys keep the last one's.
+
+A rule sets the keyboard's preset and lighting, and the mouse and headset too: its `"mouse"` runs `aerox` with it and `"headset"` runs `arctis`, one command or a list, each time that rule takes over.
 
 ```json
-{"window": "BeamNG", "preset": "gaming", "lights": "ripple", "mouse": "dpi 800", "headset": ["eq bass", "sidetone low"]}
+{"app": "steam_app_284160", "preset": "gaming", "lights": "ripple", "mouse": "dpi 800", "headset": ["eq bass", "sidetone low"]}
 ```
 
-It asks the desktop which window that is: KDE through `kdotool`, Hyprland through `hyprctl`, Sway through `swaymsg`, and other X11 sessions through `xdotool`. GNOME on Wayland doesn't tell other programs, so there it says so. Run from a systemd unit, it needs the session's variables (`WAYLAND_DISPLAY`, `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`) in the user manager, as most desktops put them.
+It asks the desktop which window that is: KDE through `kdotool`, Hyprland through `hyprctl`, Sway through `swaymsg`, and other X11 sessions through `xdotool`. GNOME on Wayland doesn't tell other programs, so there it says so and stops. Run from a systemd unit, it needs the session's variables (`WAYLAND_DISPLAY`, `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`) in the user manager, as most desktops put them.
 
 ## Macros
 

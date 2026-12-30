@@ -300,6 +300,12 @@ impl KeyboardPage {
                 self.delete_preset();
             }
         });
+        let (_, place) = ui.allocate_space(vec2(ui.available_width(), 30.0));
+        let tip = "Change the setup and lighting by themselves when an app comes to the front";
+        let by_app = Button::new("Switch by app\u{2026}").picked(self.apps_on);
+        if by_app.show_in(ui, place).on_hover_text(tip).clicked() {
+            self.open_apps();
+        }
         self.shortcuts_part(ui);
     }
 

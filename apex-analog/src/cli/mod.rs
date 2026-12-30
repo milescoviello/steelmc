@@ -1,4 +1,5 @@
 mod admin;
+mod auto;
 mod binds;
 mod extras;
 mod gamesense;
@@ -365,6 +366,9 @@ enum Command {
         /// print an example rules file
         #[arg(long)]
         example: bool,
+        /// list the open windows, with the app each belongs to, for a rule's "app"
+        #[arg(long, conflicts_with = "example")]
+        windows: bool,
         /// updates per second
         #[arg(long)]
         hz: Option<f64>,
@@ -521,6 +525,7 @@ fn needs_daemon(command: &Command) -> bool {
             | Command::IdleRate { .. }
             | Command::Help { .. }
             | Command::Macro { .. }
+            | Command::Auto { windows: true, .. }
     )
 }
 
@@ -610,7 +615,7 @@ fn job_name(command: &Command) -> Option<&'static str> {
         }
         Command::Overlay { watch: false, .. } => Some("overlay"),
         Command::Oled { watch: false, .. } => Some("oled"),
-        Command::Auto { watch: false, example: false, .. } => Some("auto"),
+        Command::Auto { watch: false, example: false, windows: false, .. } => Some("auto"),
         Command::Gamesense { watch: false, .. } => Some("gamesense"),
         Command::Gamepad { args } if !args.watch => Some("gamepad"),
         Command::Map { args } if !args.watch => Some("map"),
@@ -652,7 +657,9 @@ fn run(command: Command, ctx: &mut Context) -> Result<i32, Error> {
         }
         Command::Overlay { port, keys, hz, watch: _ } => extras::overlay(ctx, port, &keys, hz),
         Command::Oled { map, hz, watch: _ } => extras::oled(ctx, map, hz),
-        Command::Auto { config, example, hz, watch: _ } => extras::auto(ctx, config.as_deref(), example, hz),
+        Command::Auto { example: true, .. } => Ok(auto::example(ctx)),
+        Command::Auto { windows: true, .. } => auto::open_windows(ctx),
+        Command::Auto { config, hz, .. } => auto::auto(ctx, config.as_deref(), hz),
         Command::Gamesense { port, watch: _ } => gamesense::gamesense(ctx, port),
         Command::Magnet => extras::magnet(ctx),
         Command::Typeprint { action } => extras::typeprint(ctx, action),

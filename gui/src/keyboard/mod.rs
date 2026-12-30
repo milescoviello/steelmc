@@ -7,6 +7,8 @@ pub mod stream;
 pub mod words;
 
 mod act;
+pub mod apps;
+pub mod apps_view;
 mod bind;
 mod load;
 pub mod pad;
@@ -82,6 +84,9 @@ pub struct KeyboardPage {
     pub controller_config: Value,
     pub controller_on: bool,
     pub pad: Option<pad::Pad>,
+    pub app_rules: Value,
+    pub apps_on: bool,
+    pub apps: Option<apps::Apps>,
     bind_control: Option<String>,
     pub connection: String,
     pub firmware: String,
@@ -184,6 +189,9 @@ impl KeyboardPage {
             controller_config: controller::defaults(),
             controller_on: false,
             pad: None,
+            app_rules: Value::Null,
+            apps_on: false,
+            apps: None,
             bind_control: None,
             connection: "Looking for the keyboard".to_owned(),
             firmware: String::new(),
