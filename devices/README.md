@@ -72,9 +72,12 @@ steelmc-devices set 1642 actuation 1.8,w=0.5,a=0.5  # W and A at 0.5 mm, the res
 steelmc-devices set 1642 rapid_trigger on
 steelmc-devices set 1612 color ff8000               # an Apex 7, every key orange
 steelmc-devices set 1630 color blue,w=red           # an Apex Pro TKL Wireless through its dongle
+steelmc-devices set 1202 extra_keys on              # the first Apex: its macro keys send something
 ```
 
-For 22 of these, every command was checked against the keyboard's own firmware, as SteelSeries GG ships it, before it went in: `settings` says which firmware. The rest have firmware that can't be read (or none in GG), so their commands come from GG's device files alone, and `settings` says that too. The same check marks 41 of the mice, 20 of the headsets and most of the mousepads above. A setting added after a model was tried on a real one is marked `untried` with what it is, so `settings`, `set` and the device table keep saying it hasn't been tried until a report covers it. For a few, which USB interface they use is a guess from their siblings, so the udev rule leaves them out (a wrong guess could open the interface keystrokes travel on) and they need sudo until someone reports `steelmc-devices probe` from a real one.
+The macro keys of the first Apex keyboards (Apex, 350, [RAW], 300, Guild Wars 2, OMEN) send nothing until `extra_keys` is on, and it's off again after a replug. Linux then sees them as keys without a name, so a desktop can use them only once a udev hwdb file gives them one.
+
+For 26 of these, every command was checked against the keyboard's own firmware, as SteelSeries GG ships it, before it went in: `settings` says which firmware. The rest have firmware that can't be read (or none in GG), so their commands come from GG's device files alone, and `settings` says that too. The same check marks 41 of the mice, 20 of the headsets and most of the mousepads above. A setting added after a model was tried on a real one is marked `untried` with what it is, so `settings`, `set` and the device table keep saying it hasn't been tried until a report covers it. For a few, which USB interface they use is a guess from their siblings, so the udev rule leaves them out (a wrong guess could open the interface keystrokes travel on) and they need sudo until someone reports `steelmc-devices probe` from a real one.
 
 ## Mousepads, microphones, and a few more
 

@@ -35,7 +35,15 @@ impl Covered<'_> {
     }
 
     pub fn saves(&self, setting: &str) -> bool {
-        self.family.get("settings").and_then(|s| s.get(setting)).is_some_and(saves_itself)
+        self.setting(setting).is_some_and(saves_itself)
+    }
+
+    pub fn never_saves(&self, setting: &str) -> bool {
+        self.setting(setting).is_some_and(never_saved)
+    }
+
+    fn setting(&self, name: &str) -> Option<&Json> {
+        self.family.get("settings").and_then(|s| s.get(name))
     }
 
     /// What was added since the product was tried on a real one, as each setting's `untried` names it.
@@ -52,6 +60,10 @@ impl Covered<'_> {
 
 pub fn saves_itself(spec: &Json) -> bool {
     spec.get("saves").is_some_and(Json::truthy)
+}
+
+pub fn never_saved(spec: &Json) -> bool {
+    spec.get("unsaved").is_some_and(Json::truthy)
 }
 
 /// Every definition, read once.

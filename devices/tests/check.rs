@@ -122,8 +122,11 @@ fn a_setting_the_device_saves_by_itself_is_left_out() {
         trials(pid, &Json::obj::<String>([])).iter().map(|(name, t)| (name.clone(), left_out(t))).collect()
     };
     let is = |name: &str, left_out: bool| (name.to_owned(), left_out);
-    assert_eq!(names("1202"), [is("brightness", false), is("color", false), is("polling_rate", true)]);
-    assert_eq!(names("1200"), [is("brightness", false), is("polling_rate", true)]);
+    assert_eq!(
+        names("1202"),
+        [is("brightness", false), is("color", false), is("extra_keys", false), is("polling_rate", true)]
+    );
+    assert_eq!(names("1200"), [is("brightness", false), is("extra_keys", false), is("polling_rate", true)]);
 }
 
 #[test]
