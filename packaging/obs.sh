@@ -53,4 +53,13 @@ CHANGELOG
 sum=$(sha256sum "$out/$name.tar.gz" | cut -d' ' -f1)
 sed -e 's|^source=.*|source=("$pkgname-$pkgver.tar.gz")|' -e "s|^sha256sums=.*|sha256sums=('$sum')|" \
     packaging/aur/steelmc/PKGBUILD > "$out/PKGBUILD"
+# a worker with less than this runs out of room building the app
+cat > "$out/_constraints" <<'CONSTRAINTS'
+<constraints>
+  <hardware>
+    <disk><size unit="G">16</size></disk>
+    <memory><size unit="G">6</size></memory>
+  </hardware>
+</constraints>
+CONSTRAINTS
 ls -l "$out"
