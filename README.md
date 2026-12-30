@@ -122,7 +122,7 @@ Experimental means the commands come from the device's own firmware or from how 
 
 ![A Rival 3's settings](docs/devices.png)
 
-**Battery in the tray:** `steelmc-tray autostart on` shows each wireless device's battery in the tray from your next login, and says when one gets low.
+**Batteries in the tray**, at the top right, shows each wireless device's battery in the desktop's tray after every login, and says when one gets low.
 
 ## Command line
 

@@ -1,7 +1,3 @@
-//! A slim line above the tabs when a newer release is out. Quiet: it looks at most once a day, says nothing when
-//! offline or up to date, and Not now hides it until the next version. Update runs steelmc-update, which fetches and
-//! checks the new package; the package manager asks for the password.
-
 use crate::runner::Runner;
 use crate::theme::{ACCENT, EDGE, TEXT, body_font};
 use crate::widgets::button::{Button, flat};
@@ -10,19 +6,19 @@ use eframe::egui::{Align, Align2, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2
 
 pub const HEIGHT: f32 = 31.0;
 
-/// Where the app learns of a new release, off the GUI thread: a slow network must never hold up a page.
+/// Off the GUI thread: a slow network must never hold up a page.
 pub trait Updates: Send {
-    /// The version to offer, if there is one.
     fn check(&mut self) -> Option<String>;
 }
 
-/// steelmc-update running: its exit status once it's done (None until then; Some(None) when it was killed).
+pub type CodeUnlessKilled = Option<i32>;
+
 pub trait Running {
-    fn exit_status(&mut self) -> Option<Option<i32>>;
+    fn once_done(&mut self) -> Option<CodeUnlessKilled>;
 }
 
 impl Running for std::process::Child {
-    fn exit_status(&mut self) -> Option<Option<i32>> {
+    fn once_done(&mut self) -> Option<CodeUnlessKilled> {
         match self.try_wait() {
             Ok(Some(status)) => Some(status.code()),
             Ok(None) => None,
@@ -31,7 +27,6 @@ impl Running for std::process::Child {
     }
 }
 
-/// Starts steelmc-update with these arguments.
 pub type Launch = Box<dyn FnMut(&[&str]) -> std::io::Result<Box<dyn Running>>>;
 
 pub struct UpdateBar {
@@ -111,8 +106,7 @@ impl UpdateBar {
         }
     }
 
-    /// What finished: the check, or steelmc-update. True while steelmc-update runs, so the window looks again soon.
-    pub fn tick(&mut self) -> bool {
+    pub fn tick_still_updating(&mut self) -> bool {
         loop {
             let done = self.runner.finished();
             if done.is_empty() {
@@ -122,14 +116,13 @@ impl UpdateBar {
                 apply(self);
             }
         }
-        if let Some(status) = self.running.as_mut().and_then(|r| r.exit_status()) {
+        if let Some(status) = self.running.as_mut().and_then(|r| r.once_done()) {
             self.finished(status.unwrap_or(1));
         }
         self.running.is_some()
     }
 
-    /// The bar across the top of `ui`, when it's shown; how tall it was.
-    pub fn show(&mut self, ui: &mut Ui) -> f32 {
+    pub fn show_height(&mut self, ui: &mut Ui) -> f32 {
         if !self.shown {
             return 0.0;
         }
@@ -151,16 +144,11 @@ impl UpdateBar {
     }
 }
 
-/// steelmc-update beside this program (where make install and the packages put both), or on PATH.
 pub fn launch_steelmc_update(args: &[&str]) -> std::io::Result<Box<dyn Running>> {
-    let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("steelmc-update")));
-    let program =
-        beside.filter(|p| p.is_file()).map_or_else(|| "steelmc-update".into(), std::path::PathBuf::into_os_string);
-    let child = std::process::Command::new(program).args(args).spawn()?;
+    let child = std::process::Command::new(crate::installed("steelmc-update")).args(args).spawn()?;
     Ok(Box::new(child))
 }
 
-/// The newest release on GitHub, looked at at most once a day as steelmc-update's app check decides.
 pub struct Releases;
 
 impl Updates for Releases {
@@ -181,7 +169,7 @@ impl Updates for Releases {
     }
 }
 
-/// Not now, kept in steelmc-update's state file. If it can't be written the banner comes back next time, so say so.
+/// If it can't be written the banner comes back next time, so say so.
 pub fn dismiss(version: &str) {
     if let Err(e) = steelmc_update::app::dismiss(&steelmc_update::app::state_path(), version) {
         eprintln!("steelmc: couldn't keep Not now for {version} ({e}); the update notice will show again");

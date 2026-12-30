@@ -12,6 +12,7 @@ pub mod runner;
 pub mod sound;
 pub mod text;
 pub mod theme;
+pub mod tray;
 pub mod update;
 pub mod widgets;
 
@@ -25,6 +26,7 @@ use other::{DevicesPage, GearDevices};
 use runner::Runner;
 use sound::{SoundDevice, SoundPage};
 use theme::{ACCENT, CHASSIS, EDGE, MUTED, TEXT, bold_font};
+use tray::TraySwitch;
 use update::UpdateBar;
 use widgets::paint::{fill, text_width};
 
@@ -41,6 +43,7 @@ pub struct Devices {
     pub gear: Box<dyn GearDevices>,
     pub remembered: Box<dyn Fn(&str) -> steelmc_common::Json>,
     pub updates: Box<dyn update::Updates>,
+    pub tray: Box<dyn tray::BatteryTray>,
 }
 
 impl Devices {
@@ -54,8 +57,15 @@ impl Devices {
             gear: Box::new(other::device::Steelmc::new()),
             remembered: Box::new(other::device::last_set),
             updates: Box::new(update::Releases),
+            tray: Box::new(tray::SteelmcTray),
         }
     }
+}
+
+/// Beside this program first, where every install puts both: one started from a menu may not have that folder on PATH.
+fn installed(program: &str) -> std::ffi::OsString {
+    let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|folder| folder.join(program)));
+    beside.filter(|p| p.is_file()).map_or_else(|| program.into(), std::path::PathBuf::into_os_string)
 }
 
 fn open_url(url: &str) -> bool {
@@ -93,6 +103,7 @@ pub struct App {
     pub sound: SoundPage,
     pub other: DevicesPage,
     pub update_bar: UpdateBar,
+    pub tray: TraySwitch,
     pub tab: Tab,
 }
 
@@ -122,8 +133,10 @@ impl App {
         let launch: update::Launch = Box::new(update::launch_steelmc_update);
         let mut update_bar = UpdateBar::new(Runner::thread(devices.updates, wake()), Box::new(update::dismiss), launch);
         update_bar.look();
+        let mut tray = TraySwitch::new(Runner::thread(devices.tray, wake()));
+        tray.look();
         let keyboard_drawn = keyboard::view::Drawn::default();
-        App { mouse, keyboard, keyboard_drawn, headset, sound, other, update_bar, tab: Tab::Mouse }
+        App { mouse, keyboard, keyboard_drawn, headset, sound, other, update_bar, tray, tab: Tab::Mouse }
     }
 
     fn tabs(&mut self, ui: &mut egui::Ui, top: f32) {
@@ -147,6 +160,7 @@ impl App {
             }
             x += width;
         }
+        self.tray.show(ui, Rect::from_min_max(pos2(x + 16.0, bar.top()), bar.max - vec2(14.0, 0.0)));
         ui.allocate_rect(bar, Sense::hover());
     }
 }
@@ -155,7 +169,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         CentralPanel::default().frame(Frame::new().fill(CHASSIS)).show(ctx, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            let top = self.update_bar.show(ui);
+            let top = self.update_bar.show_height(ui);
             self.tabs(ui, top);
             ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
             let page = Rect::from_min_max(
@@ -173,7 +187,8 @@ impl eframe::App for App {
         self.keyboard.show_controller(ctx);
         self.keyboard.show_apps(ctx);
         self.other.pump();
-        if self.update_bar.tick() {
+        self.tray.pump();
+        if self.update_bar.tick_still_updating() {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
         let next = [
