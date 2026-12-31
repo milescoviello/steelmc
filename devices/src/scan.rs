@@ -1,6 +1,3 @@
-//! Which SteelSeries devices are plugged in, and everything Linux shows about them, read from /sys only: nothing here
-//! opens a device.
-
 use crate::definitions::{DEDICATED, Definitions};
 use crate::encode::{is_space, strip};
 use crate::{System, VERSION};
@@ -14,14 +11,13 @@ pub const VENDOR: &str = "1038";
 const ISSUES: &str = "https://github.com/milescoviello/steelmc/issues/new";
 /// GitHub turns away much longer links.
 pub const URL_LIMIT: usize = 7500;
+const LONG_ITEM: u8 = 0xFE;
 
-/// A file's text, stripped, or None when it can't be read.
-fn read(path: &Path) -> Option<String> {
+pub(crate) fn read(path: &Path) -> Option<String> {
     fs::read(path).ok().map(|bytes| strip(&String::from_utf8_lossy(&bytes)).to_owned())
 }
 
-/// The entries of a folder whose names start with `prefix`, hidden ones left out, sorted by name.
-fn children(dir: &Path, prefix: &str) -> Vec<PathBuf> {
+pub(crate) fn children(dir: &Path, prefix: &str) -> Vec<PathBuf> {
     let mut found: Vec<(String, PathBuf)> = fs::read_dir(dir)
         .map(|entries| {
             entries
@@ -39,7 +35,6 @@ fn base_name(path: &Path) -> String {
     path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// One SteelSeries device found in /sys: what's printed or written as JSON, and where it is.
 #[derive(Clone, Debug)]
 pub struct Found {
     pub info: Json,
@@ -55,13 +50,11 @@ impl Found {
         self.field("id").py_str()
     }
 
-    /// The product ID alone.
     pub fn pid(&self) -> String {
         self.id().split(':').nth(1).unwrap_or_default().to_owned()
     }
 }
 
-/// Every SteelSeries USB device plugged in, with what the catalog knows about it.
 pub fn scan(usb: &Path, catalog: &Json, definitions: &Definitions) -> Vec<Found> {
     let covered: Vec<&str> = definitions.covered().map(|(pid, _)| pid).collect();
     let tried = |pid: &str| definitions.find(pid).is_some_and(|c| c.product.get("tested_in").is_some_and(Json::truthy));
@@ -104,8 +97,6 @@ pub fn scan(usb: &Path, catalog: &Json, definitions: &Definitions) -> Vec<Found>
     found
 }
 
-/// What a HID report descriptor says, decoded only as far as a report needs: which usage pages, and how big each
-/// report is.
 pub fn describe_hid(descriptor: &[u8]) -> Vec<(&'static str, Json)> {
     let mut pages: Vec<u64> = Vec::new();
     let mut reports: Vec<((u64, &str), u128)> = Vec::new();
@@ -113,8 +104,7 @@ pub fn describe_hid(descriptor: &[u8]) -> Vec<(&'static str, Json)> {
     let mut i = 0;
     while i < descriptor.len() {
         let prefix = descriptor[i];
-        if prefix == 0xFE {
-            // a long item: skip it
+        if prefix == LONG_ITEM {
             i += 3 + descriptor.get(i + 1).map_or(0, |n| usize::from(*n));
             continue;
         }
@@ -177,7 +167,6 @@ pub fn describe_hid(descriptor: &[u8]) -> Vec<(&'static str, Json)> {
     ]
 }
 
-/// A device's USB interfaces, and each one's HID nodes with their report descriptors.
 pub fn interfaces(device: &Path) -> Json {
     let mut out = Vec::new();
     for interface in children(device, &format!("{}:", base_name(device))) {
@@ -254,12 +243,10 @@ fn level_words(support: &Json) -> String {
     }
 }
 
-/// The first truthy of a device's fields, as text.
 fn first_of(found: &Found, keys: &[&str], otherwise: &str) -> String {
     keys.iter().map(|k| found.field(k)).find(|v| v.truthy()).map_or_else(|| otherwise.to_owned(), Json::py_str)
 }
 
-/// One line about a device: what it is, and which tool here works with it.
 pub fn describe(found: &Found) -> String {
     let name = first_of(found, &["product", "name"], "Unknown SteelSeries device");
     let part = found.field("part");
@@ -279,7 +266,6 @@ pub fn describe(found: &Found) -> String {
     )
 }
 
-/// Everything Linux knows about a device, for a report on one that isn't supported yet.
 pub fn probe_report(found: &Found) -> String {
     let mut lines = vec![describe(found), format!("  port {}", found.field("port").py_str())];
     let (name, product) = (found.field("name"), found.field("product"));
@@ -322,7 +308,7 @@ pub fn probe_report(found: &Found) -> String {
     lines.join("\n")
 }
 
-/// Python's `str.splitlines()`.
+/// The recorded reports were split by Python's `str.splitlines()`, which knows more line breaks than Rust.
 pub fn split_lines(text: &str) -> Vec<&str> {
     let breaks = |c: char| {
         matches!(c, '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}'..='\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}')
@@ -341,7 +327,6 @@ pub fn split_lines(text: &str) -> Vec<&str> {
     lines
 }
 
-/// steelmc's version, the distro and the kernel: what a report needs to know about this computer, and nothing else.
 pub fn system_line(system: &System) -> String {
     let mut pretty = String::new();
     for line in split_lines(&read(&system.os_release).unwrap_or_default()) {
@@ -353,7 +338,6 @@ pub fn system_line(system: &System) -> String {
     format!("steelmc {VERSION}, {pretty}, kernel {}", system.kernel)
 }
 
-/// A device report for an issue: this computer in one line, what Linux sees of the device, and what was set here.
 pub fn report(found: &Found, last: &Json, system: &System) -> String {
     let mut lines = vec![system_line(system), String::new(), probe_report(found)];
     if last.truthy() {
@@ -364,7 +348,6 @@ pub fn report(found: &Found, last: &Json, system: &System) -> String {
     lines.join("\n")
 }
 
-/// Python's `urllib.parse.quote_plus`.
 fn quote_plus(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for b in text.bytes() {
@@ -384,12 +367,10 @@ fn issue_url(fields: &[(&str, &str)]) -> String {
     format!("{ISSUES}?{}", query.join("&"))
 }
 
-/// A link that opens a new GitHub issue with the report filled in. Nothing is sent until it's submitted there.
 pub fn report_url(found: &Found, text: &str) -> String {
     report_url_with(found, None, text)
 }
 
-/// A report link with what was tried filled in too, as a guided check does.
 pub fn report_url_with(found: &Found, tried: Option<&str>, text: &str) -> String {
     let name = first_of(found, &["product", "name"], "SteelSeries device");
     let title = format!("{name} ({})", found.id());

@@ -80,7 +80,7 @@ impl TraySwitch {
 
 pub struct SteelmcTray;
 
-fn steelmc_tray(args: &[&str]) -> Result<String, String> {
+pub fn steelmc_tray(args: &[&str]) -> Result<String, String> {
     let out = Command::new(crate::installed("steelmc-tray"))
         .args(args)
         .stdin(Stdio::null())
@@ -90,7 +90,8 @@ fn steelmc_tray(args: &[&str]) -> Result<String, String> {
         return Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned());
     }
     let said = String::from_utf8_lossy(&out.stderr);
-    Err(said.trim().lines().last().unwrap_or("steelmc-tray failed.").to_owned())
+    let last = said.trim().lines().last().unwrap_or("steelmc-tray failed.");
+    Err(last.strip_prefix("steelmc-tray: ").unwrap_or(last).to_owned())
 }
 
 impl BatteryTray for SteelmcTray {

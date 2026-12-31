@@ -36,6 +36,10 @@ impl Covered<'_> {
         self.setting(setting).is_some_and(never_saved)
     }
 
+    pub fn default_of(&self, setting: &str) -> Option<&Json> {
+        self.setting(setting).and_then(|s| s.get("default"))
+    }
+
     fn setting(&self, name: &str) -> Option<&Json> {
         self.family.get("settings").and_then(|s| s.get(name))
     }

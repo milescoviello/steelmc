@@ -3,6 +3,7 @@ pub mod cli;
 pub mod definitions;
 pub mod encode;
 pub mod gear;
+pub mod keep;
 pub mod polling;
 pub mod scan;
 pub mod table;

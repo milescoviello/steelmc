@@ -17,6 +17,9 @@ use eframe::egui::{Align, Context, Label, Layout, Rect, RichText, ScrollArea, Se
 const REPORT_TIP: &str = "Opens a GitHub issue in your browser with what Linux knows about this device filled in. \
                           Nothing is sent until you press Submit there.";
 const ISO_TIP: &str = "With a tall Enter and a key between left Shift and Z. This keyboard doesn't say which it is.";
+const KEEP: &str = "Set it again after a replug";
+const KEEP_TIP: &str = "The keyboard forgets this one when it loses power, and can't save it. With this on, steelmc sets \
+                        it again each time the keyboard is plugged in, and at every login.";
 const TEST: &str = "Test this device";
 const FIRST_TO_TEST: &str = "You'd be the first. Each setting is tried while you watch, then put back.";
 const TEST_TIP: &str = "Tries each setting with you watching, one at a time, and puts it back. Nothing is saved to \
@@ -240,17 +243,29 @@ impl DevicesPage {
                 }
                 let width = ui.available_width();
                 ui.push_id(i, |ui| field_for(ui, setting, width));
-                continue;
-            }
-            line(ui, 32.0, |ui| {
-                cell(ui, labels, |ui| muted(ui, &setting.shown_label()));
-                let field = ui.available_width() - SET_WIDTH;
-                let row = Layout::left_to_right(Align::Center);
-                ui.allocate_ui_with_layout(vec2(field, 32.0), row, |ui| {
-                    ui.push_id(i, |ui| field_for(ui, setting, field));
+            } else {
+                line(ui, 32.0, |ui| {
+                    cell(ui, labels, |ui| muted(ui, &setting.shown_label()));
+                    let field = ui.available_width() - SET_WIDTH;
+                    let row = Layout::left_to_right(Align::Center);
+                    ui.allocate_ui_with_layout(vec2(field, 32.0), row, |ui| {
+                        ui.push_id(i, |ui| field_for(ui, setting, field));
+                    });
+                    set_button(ui, setting, i, set);
                 });
-                set_button(ui, setting, i, set);
-            });
+            }
+            if setting.forgotten {
+                self.keep_row(ui);
+            }
+        }
+    }
+
+    fn keep_row(&mut self, ui: &mut Ui) {
+        let mut on = self.kept.unwrap_or(false);
+        let shown = ui.add_enabled_ui(self.kept.is_some(), |ui| checkbox(ui, &mut on, KEEP));
+        shown.response.on_hover_text(KEEP_TIP);
+        if shown.inner {
+            self.keep(on);
         }
     }
 

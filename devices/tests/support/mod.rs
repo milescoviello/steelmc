@@ -1,10 +1,7 @@
-//! What the devices tests share: the made-up /sys trees the recordings were made on.
-
 use serde_json::Value;
 use std::path::Path;
 use steelmc_hid::unhex;
 
-/// Builds one recorded /sys tree under `root`.
 pub fn build(root: &Path, entries: &[Value]) {
     std::fs::create_dir_all(root).expect("root");
     for entry in entries {

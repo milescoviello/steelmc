@@ -168,7 +168,7 @@ pub fn describe_setting(name: &str, s: &Json) -> String {
     let saved = if saves_itself(s) {
         "; the device saves it at once"
     } else if never_saved(s) {
-        "; save doesn't keep it"
+        "; save doesn't keep it, steelmc-tray keep on does"
     } else {
         ""
     };
@@ -361,7 +361,8 @@ fn gear_command<T: Transport>(
             let keep = if covered.saves(setting) {
                 " The device saved it, with everything else set on it now."
             } else if covered.never_saves(setting) {
-                " It lasts until the device loses power, and save doesn't keep it."
+                " It lasts until the device loses power, and save doesn't keep it. With steelmc-tray keep on, it's set \
+                 again each time."
             } else if gear.has_save() {
                 " It lasts until the device loses power. steelmc-devices save keeps it."
             } else {

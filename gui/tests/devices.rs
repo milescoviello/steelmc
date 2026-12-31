@@ -23,6 +23,7 @@ struct State {
     calls: Vec<Value>,
     fail: Option<String>,
     polling: Option<u32>,
+    keeps: bool,
 }
 
 struct FakeGear(Arc<Mutex<State>>);
@@ -65,6 +66,16 @@ impl GearDevices for FakeGear {
     fn apply(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error> {
         self.failing()?;
         self.state().calls.push(json!(["apply", pid, name, value]));
+        Ok(())
+    }
+
+    fn keeps(&mut self) -> Result<bool, Error> {
+        Ok(self.state().keeps)
+    }
+
+    fn keep(&mut self, on: bool) -> Result<(), Error> {
+        self.failing()?;
+        self.state().keeps = on;
         Ok(())
     }
 
@@ -202,6 +213,7 @@ fn run(device: &Json, start: &Map<String, Value>, case: &Value) -> Vec<String> {
         calls: Vec::new(),
         fail: None,
         polling: None,
+        keeps: false,
     }));
     let remembered = at(device, "remembered").clone();
     let mut page = DevicesPage::new(
@@ -250,6 +262,7 @@ fn a_part_without_a_tab_of_its_own_points_into_the_list() {
         calls: Vec::new(),
         fail: None,
         polling: None,
+        keeps: false,
     }));
     let mut page = DevicesPage::new(
         Runner::inline(Box::new(FakeGear(state))),
@@ -282,6 +295,7 @@ fn rival_shown() -> (DevicesPage, Arc<Mutex<State>>) {
         calls: Vec::new(),
         fail: None,
         polling: None,
+        keeps: false,
     }));
     let remembered = at(&device, "remembered").clone();
     let mut page = DevicesPage::new(
@@ -459,6 +473,7 @@ fn apex_shown(confirm: Confirm) -> (DevicesPage, Arc<Mutex<State>>) {
         calls: Vec::new(),
         fail: None,
         polling: None,
+        keeps: false,
     }));
     let mut page = DevicesPage::new(
         Runner::inline(Box::new(FakeGear(state.clone()))),
@@ -494,17 +509,53 @@ fn a_setting_the_device_saves_by_itself_is_asked_about_first() {
     assert_eq!(calls(&state), [json!(["set", "1202", "brightness", "3"])]);
 }
 
+const SCREEN: Rect = Rect { min: Pos2::ZERO, max: Pos2::new(1285.0, 900.0) };
+
+fn draw(page: &mut DevicesPage, ctx: &egui::Context, events: Vec<Event>) -> egui::FullOutput {
+    let input = egui::RawInput { screen_rect: Some(SCREEN), events, ..Default::default() };
+    ctx.run(input, |ctx| {
+        egui::CentralPanel::default().frame(egui::Frame::new()).show(ctx, |ui| page.show(ui));
+    })
+}
+
+fn place_of(page: &mut DevicesPage, ctx: &egui::Context, text: &str) -> Pos2 {
+    draw(page, ctx, Vec::new());
+    let shown = draw(page, ctx, Vec::new()).shapes.into_iter().find_map(|drawn| match drawn.shape {
+        egui::Shape::Text(t) if t.galley.text() == text => Some((drawn.clip_rect, t.visual_bounding_rect().center())),
+        _ => None,
+    });
+    let (visible, place) = shown.unwrap_or_else(|| panic!("{text} isn't drawn"));
+    assert!(visible.contains(place), "{text} is out of sight");
+    place
+}
+
 fn click(page: &mut DevicesPage, ctx: &egui::Context, pos: Pos2) {
-    let screen = Rect::from_min_size(Pos2::ZERO, egui::vec2(1285.0, 900.0));
     let button =
         |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
     for event in [Event::PointerMoved(pos), button(true), button(false)] {
-        let input = egui::RawInput { screen_rect: Some(screen), events: vec![event], ..Default::default() };
-        let _ = ctx.run(input, |ctx| {
-            egui::CentralPanel::default().frame(egui::Frame::new()).show(ctx, |ui| page.show(ui));
-        });
+        draw(page, ctx, vec![event]);
         page.pump();
     }
+}
+
+#[test]
+fn a_setting_the_keyboard_forgets_can_be_set_again_after_every_replug() {
+    let (mut page, state) = apex_shown(Confirm::Ask);
+    page.pump();
+    let forgotten: Vec<&str> = page.inputs.iter().filter(|s| s.forgotten).map(|s| s.name.as_str()).collect();
+    assert_eq!((forgotten, page.kept), (vec!["extra_keys"], Some(false)));
+    let ctx = egui::Context::default();
+    steelmc_app::theme::apply(&ctx);
+    let place = place_of(&mut page, &ctx, "Set it again after a replug");
+    click(&mut page, &ctx, place);
+    assert!(page.kept == Some(true) && state.lock().unwrap().keeps);
+    click(&mut page, &ctx, place);
+    assert!(page.kept == Some(false) && !state.lock().unwrap().keeps);
+
+    state.lock().unwrap().fail = Some("No space left on device".to_owned());
+    page.keep(true);
+    page.pump();
+    assert_eq!((page.kept, page.status.text.as_str()), (Some(false), "No space left on device"));
 }
 
 #[test]

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**New**
+
+- **The macro keys of the first Apex keyboards can stay on** (Apex, Apex 350, Apex [RAW], Apex 300): tick **Set it again after a replug** under Extra keys, or run `steelmc-tray keep on`. The keyboard forgets them when it loses power, so steelmc turns them on again at each plug-in, at every login and after a suspend. It writes nothing to the keyboard.
+
 **Tried on a real one**
 
 - **The first Apex** (`1038:1202`): its owner reports that brightness, colour and turning on the macro keys work. The polling rate is the only setting left untried.

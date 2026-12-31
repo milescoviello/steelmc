@@ -37,6 +37,12 @@ impl GearDevices for Everything {
     fn apply(&mut self, _: &str, _: &str, _: Option<&str>) -> Result<(), Error> {
         Ok(())
     }
+    fn keeps(&mut self) -> Result<bool, Error> {
+        Ok(false)
+    }
+    fn keep(&mut self, _: bool) -> Result<(), Error> {
+        Ok(())
+    }
     fn save(&mut self, _: &str) -> Result<(), Error> {
         Ok(())
     }

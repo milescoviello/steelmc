@@ -1,4 +1,5 @@
 use super::{GearDevices, Scan};
+use crate::tray::steelmc_tray;
 use steelmc_common::Json;
 use steelmc_devices::definitions::{Covered, Definitions, catalog};
 use steelmc_devices::gear::{Gear, remembered};
@@ -64,6 +65,14 @@ impl GearDevices for Steelmc {
 
     fn save(&mut self, pid: &str) -> Result<(), Error> {
         self.open(pid)?.0.save()
+    }
+
+    fn keeps(&mut self) -> Result<bool, Error> {
+        steelmc_tray(&["keep", "status"]).map(|said| said == "on").map_err(Error::Message)
+    }
+
+    fn keep(&mut self, on: bool) -> Result<(), Error> {
+        steelmc_tray(&["keep", if on { "on" } else { "off" }]).map(drop).map_err(Error::Message)
     }
 
     fn report_url(&mut self, found: &Json) -> Result<String, Error> {

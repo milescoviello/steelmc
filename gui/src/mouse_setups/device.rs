@@ -1,6 +1,6 @@
 use super::Setups;
+use crate::tray::steelmc_tray;
 use serde_json::Value;
-use std::process::{Command, Stdio};
 use steelmc_focus::Window;
 use steelmc_setups::Store;
 use steelmc_setups::mice::{Mice, Real};
@@ -17,20 +17,6 @@ impl Default for Here {
     fn default() -> Here {
         Here::new()
     }
-}
-
-fn helper(state: &str) -> Result<String, String> {
-    let out = Command::new(crate::installed("steelmc-tray"))
-        .args(["mouse-apps", state])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("steelmc-tray couldn't start: {e}"))?;
-    if out.status.success() {
-        return Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned());
-    }
-    let said = String::from_utf8_lossy(&out.stderr);
-    let last = said.trim().lines().last().unwrap_or("steelmc-tray failed.");
-    Err(last.strip_prefix("steelmc-tray: ").unwrap_or(last).to_owned())
 }
 
 impl Setups for Here {
@@ -55,10 +41,10 @@ impl Setups for Here {
     }
 
     fn follows(&mut self) -> bool {
-        helper("status").is_ok_and(|said| said == "on")
+        steelmc_tray(&["mouse-apps", "status"]).is_ok_and(|said| said == "on")
     }
 
     fn follow(&mut self, on: bool) -> Result<(), String> {
-        helper(if on { "on" } else { "off" }).map(drop)
+        steelmc_tray(&["mouse-apps", if on { "on" } else { "off" }]).map(drop)
     }
 }
