@@ -4,6 +4,7 @@ use super::values::Control;
 use crate::legend::Legend;
 use crate::widgets::choice::Choice;
 use steelmc_common::Json;
+use steelmc_devices::definitions::never_saved;
 
 const HINTS: [(&str, &str); 7] = [
     ("dpi_stages", "400,800,1600"),
@@ -32,29 +33,15 @@ pub struct Setting {
     pub keys_in: Option<KeysIn>,
     pub control: Control,
     pub section: Section,
+    pub forgotten: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Input {
     Choice(Choice<String>),
-    Number {
-        value: i64,
-        min: i64,
-        max: i64,
-        step: i64,
-    },
-    Text {
-        text: String,
-        placeholder: String,
-    },
-    /// A list to pick from, or type into.
-    Editable {
-        text: String,
-        items: Vec<String>,
-        placeholder: String,
-        tip: String,
-    },
-    /// Nothing to fill in: the button does it.
+    Number { value: i64, min: i64, max: i64, step: i64 },
+    Text { text: String, placeholder: String },
+    Editable { text: String, items: Vec<String>, placeholder: String, tip: String },
     Action,
 }
 
@@ -85,7 +72,6 @@ impl Setting {
 }
 
 impl Input {
-    /// The text to send, as the Qt app read it from the field: lists as they read, typed text trimmed.
     pub fn value(&self) -> Option<String> {
         match self {
             Input::Choice(choice) => Some(choice.text().to_owned()),
@@ -117,12 +103,11 @@ pub fn settings(family: &Json, last: &Json) -> Vec<Setting> {
                 }
             }
             let section = Section::of(name, &at(s, "type").py_str());
-            Setting { name: name.clone(), label, input, keys_in, control, section }
+            Setting { name: name.clone(), label, input, keys_in, control, section, forgotten: never_saved(s) }
         })
         .collect()
 }
 
-/// Python's `int()` of a number or the text of one.
 fn int(value: &Json) -> Option<i64> {
     match value {
         Json::Int(n) => Some(*n),
@@ -133,7 +118,6 @@ fn int(value: &Json) -> Option<i64> {
     }
 }
 
-/// The text of `value` when it's truthy, else of the first truthy fallback, else empty: Python's `str(a or b or "")`.
 fn text_or(values: &[&Json]) -> String {
     values.iter().find(|v| v.truthy()).map(|v| v.py_str()).unwrap_or_default()
 }
@@ -183,7 +167,6 @@ fn input_for(s: &Json, last: &Json) -> Input {
     }
 }
 
-/// A spin box: the range and step the definition gives, at what was last set, its default, or the bottom.
 fn number(s: &Json, last: &Json) -> Input {
     let range: Vec<i64> = at(s, "input").as_list().unwrap_or_default().iter().filter_map(int).collect();
     let (min, max) = (range.first().copied().unwrap_or(0), range.get(1).copied().unwrap_or(0));

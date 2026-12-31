@@ -137,6 +137,14 @@ impl GearDevices for TabGear {
         self.0.save(pid)
     }
 
+    fn keeps(&mut self) -> Result<bool, steelmc_devices::Error> {
+        self.0.keeps()
+    }
+
+    fn keep(&mut self, on: bool) -> Result<(), steelmc_devices::Error> {
+        self.0.keep(on)
+    }
+
     fn apply(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), steelmc_devices::Error> {
         self.0.apply(pid, name, value)
     }
@@ -185,6 +193,14 @@ impl GearDevices for SampleGear {
     }
 
     fn save(&mut self, _pid: &str) -> Result<(), steelmc_devices::Error> {
+        Ok(())
+    }
+
+    fn keeps(&mut self) -> Result<bool, steelmc_devices::Error> {
+        Ok(true)
+    }
+
+    fn keep(&mut self, _on: bool) -> Result<(), steelmc_devices::Error> {
         Ok(())
     }
 
@@ -374,7 +390,7 @@ type Shot = (&'static str, fn(&mut App));
 
 const APPS_WINDOW: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(860.0, 560.0) };
 
-const SHOTS: [Shot; 27] = [
+const SHOTS: [Shot; 28] = [
     ("mouse.png", |_| {}),
     ("sample-mouse-editing.png", |app| app.mouse.select_button("side 12")),
     ("sample-mouse-asleep.png", |app| {
@@ -458,6 +474,13 @@ const SHOTS: [Shot; 27] = [
         plate.board.pick_only(&["W", "A", "S", "D"].map(str::to_owned));
         "0.8".clone_into(&mut plate.settings[0].value);
         plate.write(0, &mut tab.inputs, &steelmc_app::legend::Legend::default());
+    }),
+    ("sample-keyboard-apex.png", |app| {
+        ALSO_THERE.lock().expect("the list").push("1202");
+        app.keyboard_tab.look();
+        wait_for(app, |app| app.keyboard_tab.pick.items.len() == 3);
+        app.keyboard_tab.pick.pick(&"1038:1202".to_owned());
+        wait_for(app, |app| app.keyboard_tab.gear.kept.is_some());
     }),
     ("sample-headset-nova.png", |app| {
         ALSO_THERE.lock().expect("the list").push("2202");

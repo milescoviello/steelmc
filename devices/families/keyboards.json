@@ -9982,7 +9982,7 @@
     },
     "extra_keys": {
      "type": "choice",
-     "label": "Extra keys (until unplugged)",
+     "label": "Extra keys",
      "unsaved": true,
      "command": [
       2,
@@ -10073,7 +10073,7 @@
     },
     "extra_keys": {
      "type": "choice",
-     "label": "Extra keys (until unplugged)",
+     "label": "Extra keys",
      "unsaved": true,
      "command": [
       2,

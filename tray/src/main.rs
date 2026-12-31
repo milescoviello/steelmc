@@ -10,7 +10,7 @@ use steelmc_tray::alerts::Alerts;
 use steelmc_tray::batteries::{Aerox9, Arctis9, Covered, Reading, Source};
 use steelmc_tray::login::AtLogin;
 use steelmc_tray::view::{icon, lines};
-use steelmc_tray::{instance, login, mouse_apps};
+use steelmc_tray::{instance, keep, login, mouse_apps};
 
 #[derive(Parser)]
 #[command(
@@ -40,6 +40,12 @@ enum Action {
     Stop,
     /// give each mouse the setup its app has in SteelMC, whenever another app comes to the front
     MouseApps {
+        /// on: now and at every login. off: neither. Without either it runs here
+        #[arg(value_parser = ["on", "off", "status"])]
+        state: Option<String>,
+    },
+    /// set again what a keyboard forgets when it loses power and can't save, like the first Apex's extra keys
+    Keep {
         /// on: now and at every login. off: neither. Without either it runs here
         #[arg(value_parser = ["on", "off", "status"])]
         state: Option<String>,
@@ -158,6 +164,8 @@ fn main() -> ExitCode {
         Some(Action::Stop) => return finish(stop()),
         Some(Action::MouseApps { state: None }) => return finish(mouse_apps::run()),
         Some(Action::MouseApps { state: Some(state) }) => return finish(mouse_apps::turn(state)),
+        Some(Action::Keep { state: None }) => return finish(keep::run()),
+        Some(Action::Keep { state: Some(state) }) => return finish(keep::turn(state)),
         None => {}
     }
     let mut sources: Vec<Box<dyn Source>> = vec![

@@ -148,7 +148,7 @@ Everything the app does, and a good deal more.
 | [`arctis`](arctis/README.md) | Arctis 9 Wireless |
 | [`steelmc-devices`](devices/README.md) | Every other device: list them, change settings, check them, make a report |
 | [`steelmc-audio`](audio/README.md) | Game and Chat outputs, and the EQ for the headset and its mic |
-| [`steelmc-tray`](tray) | Batteries in the tray, and a notification when one runs low |
+| [`steelmc-tray`](tray) | Batteries in the tray, and a notification when one runs low. `steelmc-tray keep on` turns the first Apex keyboards' macro keys on again after every replug |
 | `steelmc-update` | Updates steelmc the way it was installed |
 
 ## Help test your device

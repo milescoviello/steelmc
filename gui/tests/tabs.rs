@@ -41,6 +41,12 @@ impl GearDevices for Plugged {
     fn apply(&mut self, _: &str, _: &str, _: Option<&str>) -> Result<(), Error> {
         Ok(())
     }
+    fn keeps(&mut self) -> Result<bool, Error> {
+        Ok(false)
+    }
+    fn keep(&mut self, _: bool) -> Result<(), Error> {
+        Ok(())
+    }
     fn save(&mut self, pid: &str) -> Result<(), Error> {
         self.0.lock().unwrap().calls.push(json!([pid, "save"]));
         Ok(())

@@ -1,8 +1,6 @@
+use crate::helper;
 use crate::login::AtLogin;
-use crate::{instance, login};
 use std::io::{Error, Result};
-use std::os::unix::process::CommandExt;
-use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 use steelmc_setups::Store;
 use steelmc_setups::follow::Follower;
@@ -21,14 +19,9 @@ fn changed_at(path: &std::path::Path) -> Option<SystemTime> {
 }
 
 pub fn run() -> Result<String> {
-    let socket = instance::socket_path(MOUSE_APPS.file);
-    let Some(listener) = instance::become_the_only_one(&socket)? else {
+    if !helper::is_the_only_one(&MOUSE_APPS)? {
         return Ok("It's already running.".to_owned());
-    };
-    std::thread::spawn(move || {
-        instance::wait_for_stop(&listener, &socket);
-        std::process::exit(0);
-    });
+    }
     steelmc_focus::focused().map_err(Error::other)?;
     let path = steelmc_setups::path();
     let (mut follower, mut mice) = (Follower::default(), Real::default());
@@ -53,25 +46,8 @@ pub fn run() -> Result<String> {
 }
 
 pub fn turn(state: &str) -> Result<String> {
-    let (entry, socket) = (login::entry_path(&MOUSE_APPS), instance::socket_path(MOUSE_APPS.file));
-    match state {
-        "on" => {
-            steelmc_focus::focused().map_err(Error::other)?;
-            let program = std::env::current_exe()?;
-            login::turn_on(&MOUSE_APPS, &entry, &program)?;
-            if !instance::is_running(&socket) {
-                // a group of its own, so it outlives the terminal or app it was turned on from
-                let quiet = || Stdio::null();
-                let mut started = Command::new(program);
-                started.arg("mouse-apps").stdin(quiet()).stdout(quiet()).stderr(quiet()).process_group(0).spawn()?;
-            }
-            Ok("On, now and at every login.".to_owned())
-        }
-        "off" => {
-            login::turn_off(&entry)?;
-            instance::stop_the_running_one(&socket)?;
-            Ok("Off.".to_owned())
-        }
-        _ => Ok(if instance::is_running(&socket) { "on" } else { "off" }.to_owned()),
+    if state == "on" {
+        steelmc_focus::focused().map_err(Error::other)?;
     }
+    helper::turn(&MOUSE_APPS, state)
 }

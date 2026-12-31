@@ -33,6 +33,8 @@ pub trait GearDevices: Send {
     fn set(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error>;
     fn apply(&mut self, pid: &str, name: &str, value: Option<&str>) -> Result<(), Error>;
     fn save(&mut self, pid: &str) -> Result<(), Error>;
+    fn keeps(&mut self) -> Result<bool, Error>;
+    fn keep(&mut self, on: bool) -> Result<(), Error>;
     fn report_url(&mut self, found: &Json) -> Result<String, Error>;
     fn check_report_url(&mut self, found: &Json, tried: &str) -> Result<String, Error>;
     fn measure_polling(&mut self, pid: &str) -> Result<u32, Error>;
@@ -60,6 +62,8 @@ pub enum Then {
     Set(Change),
 }
 
+const KEPT: &str = "On. What you set there is set again after each replug and at every login.";
+const NOT_KEPT: &str = "Off. What you set there lasts until the keyboard loses power.";
 const OWN_TABS: [(&str, &str); 3] = [("mouse", "Mouse"), ("keyboard", "Keyboard"), ("headset", "Headset")];
 
 pub fn pid_of(found: &Json) -> String {
@@ -93,6 +97,7 @@ pub struct DevicesPage {
     pub guided: Option<guided::Guided>,
     pub plate: Option<KeysPlate>,
     pub iso: bool,
+    pub kept: Option<bool>,
     only: Option<&'static str>,
     looked: bool,
     legend: Legend,
@@ -121,6 +126,7 @@ impl DevicesPage {
             guided: None,
             plate: None,
             iso: false,
+            kept: None,
             only: None,
             looked: false,
             legend: Legend::default(),
@@ -267,6 +273,9 @@ impl DevicesPage {
             setting.relabel(&Legend::default(), &self.legend);
         }
         self.plate = KeysPlate::of(&family, &self.inputs, self.iso, &self.legend);
+        if self.inputs.iter().any(|setting| setting.forgotten) {
+            self.look_at_kept();
+        }
         self.detail = Detail::Settings { title, pid, warning: tried + &checked, untested, can_read, can_save };
     }
 
@@ -348,6 +357,31 @@ impl DevicesPage {
             Box::new(move |page: &mut DevicesPage| match saved {
                 Ok(()) => page.status.say("Saved.", ""),
                 Err(e) => page.say_failed(&e),
+            })
+        });
+    }
+
+    fn look_at_kept(&mut self) {
+        self.submit(|gear| {
+            let keeps = gear.keeps();
+            Box::new(move |page: &mut DevicesPage| match keeps {
+                Ok(on) => page.kept = Some(on),
+                Err(e) => page.say_failed(&e),
+            })
+        });
+    }
+
+    pub fn keep(&mut self, on: bool) {
+        self.kept = Some(on);
+        self.submit(move |gear| {
+            let turned = gear.keep(on);
+            let now = gear.keeps();
+            Box::new(move |page: &mut DevicesPage| {
+                page.kept = now.ok();
+                match turned {
+                    Ok(()) => page.status.say(if on { KEPT } else { NOT_KEPT }, ""),
+                    Err(e) => page.say_failed(&e),
+                }
             })
         });
     }

@@ -1,5 +1,7 @@
 use std::path::PathBuf;
+use std::time::Duration;
 use steelmc_tray::instance::{become_the_only_one, stop_the_running_one, wait_for_stop};
+use steelmc_tray::keep::was_suspended;
 use steelmc_tray::login::{self, AtLogin};
 
 const TRAY: AtLogin = AtLogin { file: "steelmc-tray", name: "SteelMC tray", comment: "Batteries", arguments: " stop" };
@@ -52,4 +54,13 @@ fn starting_at_login_is_one_file_that_comes_and_goes() {
     login::turn_off(&entry).unwrap();
     assert!(!entry.exists());
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_suspend_is_told_from_a_slow_look_and_a_clock_that_was_set() {
+    let seconds = Duration::from_secs;
+    assert!(was_suspended(seconds(3600), seconds(2)));
+    assert!(!was_suspended(seconds(30), seconds(30)));
+    assert!(!was_suspended(seconds(3), seconds(2)));
+    assert!(!was_suspended(seconds(0), seconds(2)), "set back");
 }
