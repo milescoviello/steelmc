@@ -134,7 +134,7 @@ A device moves up a level only on a report that shows each setting applied and s
 | Apex M750 TKL | 1038:0617 | experimental | not read | not yet |
 | Apex M750 TKL (PUBG) | 1038:0619 | experimental | not read | not yet |
 | Apex M650 | 1038:0615 | experimental | not read | not yet |
-| Apex | 1038:1202 | experimental | 0.56 | not yet |
+| Apex | 1038:1202 | tested | 0.56 | every setting but the polling rate, on 2026-12-31, firmware 0038 ([#202](https://github.com/milescoviello/steelmc/issues/202)) |
 | Apex 350 | 1038:1206 | experimental | 0.64 | not yet |
 | OMEN Keyboard | 1038:120a | experimental | not read | not yet |
 | Apex [RAW] | 1038:1200 | experimental | 1.16 | not yet |

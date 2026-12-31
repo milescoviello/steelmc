@@ -506,7 +506,7 @@ fn check_command<T: Transport>(
     let untried = covered.untried();
     let experimental = match (tried, untried.as_slice()) {
         (true, []) => String::new(),
-        (true, added) => format!(" These haven't been tried on a real one here yet: {}.", added.join(", ")),
+        (true, left) => format!(" These haven't been tried on a real one here yet: {}.", left.join(", ")),
         (false, _) => {
             " Changing its settings is experimental: nobody has tried them on a real one here yet.".to_owned()
         }

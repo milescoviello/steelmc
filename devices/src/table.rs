@@ -1,16 +1,12 @@
-//! DEVICES.md's table of every device the definitions cover, and how sure each one is.
-
 use crate::definitions::{Covered, Definitions};
 use std::fmt::Write;
 use steelmc_common::Json;
 
-/// The lines around the generated table in DEVICES.md.
 pub const START: &str = "<!-- the table below is made by: cargo run -q -p steelmc-devices --example devices_table -->";
 pub const END: &str = "<!-- end of the made table -->";
 
 const ISSUES: &str = "https://github.com/milescoviello/steelmc/issues/";
 
-/// Each kind's heading, in the order they're listed.
 const KINDS: [(&str, &str); 8] = [
     ("keyboard", "Keyboards"),
     ("mouse", "Mice"),
@@ -22,7 +18,6 @@ const KINDS: [(&str, &str); 8] = [
     ("accessory", "Accessories"),
 ];
 
-/// A section per kind, each a table in definition order.
 pub fn markdown(definitions: &Definitions) -> String {
     let mut out = String::new();
     for (kind, heading) in kinds(definitions) {
@@ -34,7 +29,6 @@ pub fn markdown(definitions: &Definitions) -> String {
     out
 }
 
-/// The kinds the definitions have: the known ones in their order, then any other under its own name.
 fn kinds(definitions: &Definitions) -> Vec<(String, String)> {
     let mut found: Vec<String> = Vec::new();
     for (_, covered) in definitions.covered() {
@@ -71,16 +65,14 @@ fn row((pid, covered): (&str, Covered<'_>)) -> String {
     format!("| {name} | 1038:{pid} | {changes} | {firmware} | {tried} |\n")
 }
 
-/// "every setting, on 2026-12-12, firmware 0381 (#52)", the report linked, and the settings added since, which it
-/// didn't cover.
-fn tried(report: &str, on: Option<String>, firmware: Option<String>, added: &[String]) -> String {
+fn tried(report: &str, on: Option<String>, firmware: Option<String>, untried: &[String]) -> String {
     let link = match report.strip_prefix('#') {
         Some(number) => format!("[{report}]({ISSUES}{number})"),
         None => report.to_owned(),
     };
-    let mut words = vec![match added {
+    let mut words = vec![match untried {
         [] => "every setting".to_owned(),
-        added => format!("every setting but {}", added.join(" and ")),
+        left => format!("every setting but {}", left.join(" and ")),
     }];
     words.extend(on.map(|date| format!("on {date}")));
     words.extend(firmware.map(|version| format!("firmware {version}")));

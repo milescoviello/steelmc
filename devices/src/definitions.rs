@@ -1,8 +1,6 @@
-//! The device definitions in families/ and the catalog of every SteelSeries product, built into the program.
-
 use steelmc_common::Json;
 
-/// families/*.json, in name order, as Python's sorted glob reads them.
+/// In name order, since a later definition of a product replaces an earlier one.
 const FAMILIES: [(&str, &str); 5] = [
     ("extras.json", include_str!("../families/extras.json")),
     ("headsets.json", include_str!("../families/headsets.json")),
@@ -12,10 +10,8 @@ const FAMILIES: [(&str, &str); 5] = [
 ];
 const CATALOG: &str = include_str!("../catalog.json");
 
-/// Products a dedicated tool here handles. The general definitions never take over from them.
 pub const DEDICATED: [&str; 9] = ["1640", "1610", "1614", "1858", "185a", "1874", "1876", "12c2", "12c4"];
 
-/// One product a definition covers: its family's settings and commands, and the product's own details.
 #[derive(Clone, Copy, Debug)]
 pub struct Covered<'a> {
     pub family: &'a Json,
@@ -27,11 +23,9 @@ impl Covered<'_> {
         self.product.get("name").map(Json::py_str).unwrap_or_default()
     }
 
-    /// Whether an owner's report covered this setting: the product was tried on a real one, and the setting isn't
-    /// marked `untried` (one added after the report).
     pub fn tried(&self, setting: &str) -> bool {
-        let added_since = self.family.get("settings").and_then(|s| s.get(setting)).and_then(|s| s.get("untried"));
-        self.product.get("tested_in").is_some_and(Json::truthy) && !added_since.is_some_and(Json::truthy)
+        let left_out = self.family.get("settings").and_then(|s| s.get(setting)).and_then(|s| s.get("untried"));
+        self.product.get("tested_in").is_some_and(Json::truthy) && !left_out.is_some_and(Json::truthy)
     }
 
     pub fn saves(&self, setting: &str) -> bool {
@@ -46,7 +40,6 @@ impl Covered<'_> {
         self.family.get("settings").and_then(|s| s.get(name))
     }
 
-    /// What was added since the product was tried on a real one, as each setting's `untried` names it.
     pub fn untried(&self) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
         for (_, spec) in self.family.get("settings").and_then(Json::as_obj).unwrap_or_default() {
@@ -66,11 +59,9 @@ pub fn never_saved(spec: &Json) -> bool {
     spec.get("unsaved").is_some_and(Json::truthy)
 }
 
-/// Every definition, read once.
 #[derive(Debug)]
 pub struct Definitions {
     families: Vec<Json>,
-    /// (product ID, family index, product), where a later definition of a product replaces an earlier one in place.
     products: Vec<(String, usize, Json)>,
 }
 
@@ -94,14 +85,12 @@ impl Definitions {
         Definitions { families, products }
     }
 
-    /// Every product a definition covers, dedicated tools' included, in definition order.
     pub fn all(&self) -> impl Iterator<Item = (&str, Covered<'_>)> {
         self.products
             .iter()
             .map(|(pid, family, product)| (pid.as_str(), Covered { family: &self.families[*family], product }))
     }
 
-    /// The products this tool handles: every one a definition covers, except the dedicated tools'.
     pub fn covered(&self) -> impl Iterator<Item = (&str, Covered<'_>)> {
         self.all().filter(|(pid, _)| !DEDICATED.contains(pid))
     }
@@ -111,7 +100,6 @@ impl Definitions {
     }
 }
 
-/// The catalog's devices, by product ID.
 pub fn catalog() -> Json {
     let file = Json::parse(CATALOG).unwrap_or_else(|e| panic!("catalog.json: {e}"));
     file.get("devices").cloned().unwrap_or(Json::Obj(Vec::new()))

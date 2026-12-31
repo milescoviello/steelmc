@@ -1,6 +1,3 @@
-//! DEVICES.md's table is what the definitions say. After changing a definition:
-//! cargo run -q -p steelmc-devices --example devices_table
-
 use std::path::Path;
 use steelmc_devices::definitions::Definitions;
 use steelmc_devices::table::{END, START, markdown};
@@ -46,4 +43,13 @@ fn a_setting_added_after_the_report_counts_as_untried() {
     assert_eq!(dongle.untried(), ["key colour"]);
     let cable = definitions.find("1632").unwrap();
     assert!(!cable.tried("actuation"));
+}
+
+#[test]
+fn a_setting_the_check_leaves_out_counts_as_untried() {
+    let definitions = Definitions::load();
+    let apex = definitions.find("1202").unwrap();
+    assert!(["brightness", "color", "extra_keys"].iter().all(|setting| apex.tried(setting)));
+    assert!(!apex.tried("polling_rate"));
+    assert_eq!(apex.untried(), ["the polling rate"]);
 }

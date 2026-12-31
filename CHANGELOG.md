@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Tried on a real one**
+
+- **The first Apex** (`1038:1202`): its owner reports that brightness, colour and turning on the macro keys work. The polling rate is the only setting left untried.
+
 ## 0.1.7
 
 Every device has proper controls now, and a mouse can switch its settings with the app in front.
