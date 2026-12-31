@@ -91,8 +91,8 @@ steelmc covers more than 290 SteelSeries devices. [DEVICES.md](DEVICES.md) lists
 
 | | |
 |---|---|
-| **Tried on a real one** | Apex Pro Gen 3, Apex Pro, Apex Pro TKL Wireless, Aerox 9 Wireless, Rival 5, Arctis 9 Wireless |
-| **Experimental** | 79 more mice, 59 more headsets, 107 more keyboards (71 of them in MSI laptops), 28 MSI lighting devices, 11 mousepads, 2 microphones, 2 speakers |
+| **Tried on a real one** | Apex Pro Gen 3, Apex Pro, Apex Pro TKL Wireless, the first Apex, Aerox 9 Wireless, Rival 5, Arctis 9 Wireless |
+| **Experimental** | 79 more mice, 59 more headsets, 106 more keyboards (71 of them in MSI laptops), 28 MSI lighting devices, 11 mousepads, 2 microphones, 2 speakers |
 
 Experimental means the commands come from the device's own firmware or from how the model is known to work, but nobody has reported trying them yet. The app says so before the first change. With one of these, [you can help](#help-test-your-device).
 

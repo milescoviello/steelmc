@@ -9901,7 +9901,10 @@
      "interface": 0,
      "usage_page": 65472,
      "usage": 1,
-     "firmware_checked": "0.56"
+     "firmware_checked": "0.56",
+     "tested_in": "#202",
+     "tested_on": "2026-12-31",
+     "tested_firmware": "0038"
     },
     "1206": {
      "name": "Apex 350",
@@ -10007,7 +10010,8 @@
       "125": 4
      },
      "default": "1000",
-     "packet_length": 32
+     "packet_length": 32,
+     "untried": "the polling rate"
     }
    }
   },
